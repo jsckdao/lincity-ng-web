@@ -319,6 +319,14 @@ window.Module = {
      （`n`、整数、`==` `!=` `&&` `||` `? :` `%`、比较、括号）。只发 en + zh 时
      `nplurals=1` / `nplurals=2; plural=(n != 1)` 就够，但求值器能让"多语言配置"
      真正可扩展。
+     ✅ **已实现并测试**：`src/util/PluralExpression.hpp`（已提交 `ed06d35`，
+     **尚未接入构建**，没有文件 include 它）。原生测试
+     `wasm-deps/p4/plural_eval_test.cpp`（未入库，`wasm-deps/` 被 gitignore）
+     **68 项全过**，覆盖仓库里真实出现的表达式（`zh_CN`/`tr` 用 `0`、
+     `da/de/es/hu/ja/nl/sv` 用 `(n != 1)`、`gd` 用苏格兰盖尔语 4 形式规则）、
+     俄语/波兰语/捷克语、运算符优先级、`!` vs `!=`、除零、32 位回绕、
+     以及 12 个必须被拒绝的畸形输入。永不抛异常（`isValid()` 报告失败，
+     除零返回 0）。
 
 2. `scripts/subset-font.py <src.otf> <dst.otf> [--catalog F]... [--gui-dir D]
    [--gb2312-level1]` —— 中文字体子集化。实测：

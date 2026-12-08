@@ -529,6 +529,51 @@ python3 wasm-deps/p4/check_dump.py wasm-deps/p4/zh_CN.json wasm-deps/p4/dump.txt
 - 主菜单行号（`data/gui/mainmenu.xml`，8 行 3 列，行高 2.5 / 1×7）：
   **1 标题、2 Continue、3 New Game、4 Load、5 Save、6 Options、7 Credits、8 Quit**。
 
+### 四·补五：P5（打磨验收）清单 —— 已核实/待做
+
+**✅ 已确认不需要做的**
+- **音频「点击开始」手势门控** —— SDL3 的 emscripten 音频后端已处理（`state.md` H-106）。
+
+**⬜ 待做（按优先级）**
+1. **缓存策略**（`state.md` H-109）：资源桥现在用 `fetch(url, {cache:'no-store'})`，
+   每次开页面都重下全部资源。要改成「带版本的目录 + `cache:'default'`」或
+   「`no-cache` + ETag」，然后**重新核对 `verify-web.js` 里所有「请求数」类断言**
+   （命中缓存的资源不产生网络请求）。
+2. **HiDPI / 响应式 / 全屏**：
+   - canvas 现在固定 1024×768（`scripts/web/index.html` 的 `width/height` 属性）。
+   - 🔴 **硬约束**（`state.md` A-4/A-5）：canvas 元素**不能**有 border/padding/margin，
+     **CSS 尺寸不能写死**，描边放 wrapper div；不用 `SDL_WINDOW_FILL_DOCUMENT`。
+   - `MainMenu::optionsBackButtonClicked()` 里 `changedResolution` 分支在
+     `__EMSCRIPTEN__` 下已经只存配置不改窗口（注释说明「canvas 由页面决定大小」）。
+   - `getSafeDisplayScale()` / `getVirtualWindowSize()` 已经在用，改动面主要在
+     `index.html` 的 CSS + `initVideo()`。
+   - 全屏：浏览器只允许在用户手势里 `requestFullscreen()`；SDL 的
+     `SDL_SetWindowFullscreen` 在 emscripten 下走的是 `SDL_WINDOW_FILL_DOCUMENT` 语义，
+     与 A-5 冲突 → 建议用页面自己的全屏按钮（工具条里加一个）而不是走 SDL。
+3. **性能**：目前只在无头 Chrome 的 SwiftShader 软件 WebGL 上测过
+   （`state.md` E-79：60.4 fps 是软件渲染的数字），**真实 GPU 未测**。
+   已知开销点：`userdata::scan()` 每帧一次目录遍历（`state.md` F-89）、
+   `World::load()` 同步解析 22MB XML（`state.md` C-43）。
+4. **内存**：343 张瓦片纹理 + 已解码音频常驻；`assets::release()` 的时机已按
+   「解码/上传后立刻释放编码字节」处理。可在 P5 用 `performance.memory` /
+   `performance.measureUserAgentSpecificMemory()`（后者需要 cross-origin isolation，
+   而我们**故意不发 COOP/COEP** → 用不了）粗测。
+5. **静态服务器与缓存头**：`scripts/serve.js` **故意不发 COOP/COEP**
+   （第 9-10、70 行注释），已验证游戏不依赖它们（不用 pthreads / SharedArrayBuffer）。
+   README 要写清楚：**任意静态服务器 + 正确的 MIME（`.wasm` 必须是
+   `application/wasm`）即可**，不需要任何特殊响应头。
+6. **README**：现有 `README.md` 是上游桌面版的构建说明；本分支是 web-only，
+   要改成「怎么构建（`scripts/build-web.sh` + `scripts/prepare-assets.sh`）、
+   怎么托管（把 `web/` 丢到任意静态服务器）、怎么验证（`node scripts/verify-web.js`）、
+   已知限制（帮助文档只有英文、canvas 固定尺寸、真实 GPU 未测）」。
+7. **跨浏览器**：Chrome 已实测（无头）。**Safari / Firefox 未测**。已知的兼容性风险点：
+   - `DecompressionStream`（导入校验用，Safari 16.4+ / Firefox 113+；缺失时自动跳过并提示）。
+   - WebGL2（Safari 15+）。
+   - 资源桥只用了 `fetch` / `Response.ok` / `arrayBuffer()` / `Uint8Array` /
+     `Module._malloc` / `HEAPU8.set` / `stringToNewUTF8`（ES2015 级），风险低。
+8. **可选清理**：229 条 `#. MT:` 机器译文 + 11 个可疑旧译文（见「四·补四」）
+   做一次人工校对；导入时同名覆盖没有提示（`state.md` F-117）。
+
 ## 五、风险与应对
 | 风险 | 应对 |
 |---|---|

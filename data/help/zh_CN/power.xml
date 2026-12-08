@@ -1,0 +1,21 @@
+<?xml version="1.0"?>
+<!-- MT: machine translated (2026-12-08), please review. -->
+<Document style="helpdocument">
+	<p style="htitle">电力</p>
+	<p style="hp">电力分为两种：低压和高压。低压电力通过地下电缆沿着城市的交通网络输送。高压电力通过电力线输送。</p>
+	<p style="hp">低压电力由低科技风车产生，或由变电所提供。它可以为居民区、农场、纺织厂、轻工业和重工业（又称钢铁厂）供电。</p>
+	<p style="hp">高压电力由燃煤、太阳能或风力发电厂产生，可以输送到变电所，也可以直接输送给轻工业和重工业（又称钢铁厂）。</p>
+
+  <p style="hsubtitle">另请参阅：</p>
+	<li><a href="commodities">商品</a></li>
+	<li><a href="windmill">风车</a></li>
+	<li><a href="residential">居民区</a></li>
+	<li><a href="commune">森林</a></li>
+	<li><a href="farm">农场</a></li>
+	<li><a href="powerline">电力线</a></li>
+	<li><a href="powerscoal">燃煤发电站</a></li>
+	<li><a href="powerssolar">太阳能发电站</a></li>
+	<li><a href="substation">变电所</a></li>
+	<li><a href="industryl">轻工业区</a></li>
+	<li><a href="industryh">重工业（钢铁厂）</a></li>
+</Document>

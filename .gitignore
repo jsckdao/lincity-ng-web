@@ -7,5 +7,9 @@
 /web/
 /build-web/
 
+# The cache of the machine translation of the help documents: it is only
+# useful for the machine that translated them (and it is a megabyte).
+/.opencode/tasks/*/mm-cache/
+
 # macOS
 .DS_Store

@@ -36,11 +36,22 @@ IndexedDB.
   byte copy, so the desktop version of LinCity-NG can read it; *Import* adds a
   gzipped savegame (it appears in the "Load" menu of the game); *Delete*
   removes a file.
-* **English and Chinese.** The language is taken from the browser
-  (`navigator.language`) unless the configuration says otherwise, and it can
-  be switched in the options menu while the game is running -- the menu and
-  the in-game interface follow without a reload. The Chinese font is a subset
-  of Noto Sans SC and is only fetched when a Chinese catalogue is used.
+* **Many languages, including Chinese.** The language is taken from the
+  browser (`navigator.language`) unless the configuration says otherwise, and
+  it can be switched in the options menu while the game is running -- the menu
+  and the in-game interface follow without a reload. The list of the languages
+  is built from the message catalogues that are shipped
+  (`web/assets/locale/*.json`), so a language appears as soon as its catalogue
+  is there. The Chinese font is a subset of Noto Sans SC and is only fetched
+  when a Chinese or Japanese catalogue is used.
+* **The help documents are translated as well.** They are not part of the
+  message catalogue: every language has its own directory of XML documents
+  (`data/help/<lang>/`), and the game picks the directory of the current
+  language, falling back to English for a topic that a language does not
+  translate. The build ships the translations of the upstream project (German,
+  Russian, French, Spanish, Greek, Turkish, ... ) and a machine translated
+  Chinese version; the documents are fetched on demand, like every other
+  resource.
 * **Any static server can host it.** The build does not use pthreads or
   `SharedArrayBuffer`, so no `Cross-Origin-Opener-Policy` /
   `Cross-Origin-Embedder-Policy` headers are needed. `.wasm` should be served
@@ -75,6 +86,34 @@ it manages and builds them again.
 
 `bash scripts/build-web.sh --clean` wipes the build directory first.
 
+### The Chinese help documents and the font
+
+The Chinese help documents in `data/help/zh_CN/` were machine translated with
+`scripts/translate-help.py` (it calls the `mmx` client of the MiniMax API and
+caches every request below `.opencode/tasks/help-i18n/mm-cache/`, so a run can
+be interrupted and restarted). The script only replaces the visible text; the
+file names, the elements, the attributes and the links are copied byte for
+byte from the English original, because the game resolves the topic of a link
+from the file name.
+
+The CJK fallback font in `data/fonts/NotoSansSC-Regular.otf` is a subset of
+Noto Sans SC (the full font is not in the repository, only the subset and its
+licence). When the Chinese text changes, the subset has to be generated again
+-- otherwise the new characters would be tofu:
+
+```bash
+python3 scripts/subset-font.py \
+    ~/Library/Fonts/NotoSansSC-Regular.otf \
+    data/fonts/NotoSansSC-Regular.otf \
+    --catalog web/assets/locale/zh_CN.json \
+    --catalog web/assets/locale/ja.json \
+    --gui-dir data/gui --help-dir data/help/zh_CN --gb2312-level1
+```
+
+`scripts/prepare-assets.sh` checks the coverage of the fonts and fails (or
+warns, for the CJK languages) when a character of a catalogue or of a help
+document cannot be drawn.
+
 ## Hosting
 
 Copy the contents of `web/` to any static web server, or serve it locally:
@@ -98,8 +137,9 @@ The script drives a headless Chrome through the game and writes
 directory. It checks, among other things, that the resources are fetched on
 demand, that the savegames survive a reload, that an exported savegame is
 byte for byte the one in IndexedDB, that the language can be switched without
-a reload, that no glyph is missing, and that a foreign static server
-(`python3 -m http.server`) can host the game.
+a reload, that the help documents follow the language of the game, that no
+glyph is missing, and that a foreign static server (`python3 -m http.server`)
+can host the game.
 
 ## Known limitations
 
@@ -111,11 +151,18 @@ a reload, that no glyph is missing, and that a foreign static server
   missing.
 * Performance has only been measured with the software WebGL of a headless
   browser; a real GPU has not been measured.
-* The help documents are only available in English (`data/help/` has no
-  Chinese directory), so the help window falls back to English.
-* The assets are requested with `cache: 'no-store'`, so every page load
-  downloads them again. That is deliberate for development (every request is
-  visible in the Network panel) and should be changed for a deployment.
+* The help documents are machine translated into Chinese and the English
+  texts are the source of the translation, so the Chinese wording is not
+  always the one a native speaker would choose. The files carry a
+  `MT:` comment that marks them for a review.
+* The translations of the upstream project have a few dead links (they point
+  at topics that do not exist, e.g. `indistryh` instead of `industryh`); the
+  help window reports them in the console and stays on the current page.
+* The assets are requested with `cache: 'no-cache'`, so every page load
+  asks the server for them again (a server that sends `ETag` /
+  `Last-Modified` can still answer with "304 Not Modified"). That is
+  deliberate for development (every request is visible in the Network panel)
+  and should be changed for a deployment.
 
 ## Loading games from versions prior to 2.13.0
 

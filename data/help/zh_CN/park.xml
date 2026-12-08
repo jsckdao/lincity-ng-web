@@ -1,0 +1,25 @@
+<?xml version="1.0"?>
+<!-- MT: machine translated (2026-12-08), please review. -->
+<Document style="helpdocument">
+	<p style="htitle">公园</p>
+	<p style="hp">公园非常简单：它们能清除污染。</p>
+	<p style="hp">许多区域会产生污染，包括道路、铁路、煤矿以及轻工业和重工业。有些区域产生的污染比其他区域更多。</p>
+	<p style="hp">你可以利用公园为居住区屏障，或阻止污染从源头所在的本地区域扩散出去。</p>
+	<p style="hp">风从西南方向吹来，因此应根据这一方向规划公园。</p>
+	<p style="hp">公园比森林或农场有效得多，但需要地下水，因此只能建在“绿色”地块上。</p>
+	<p style="hp">提示：建造公园时按住 'k' 键，即可建造一个小池塘。</p>
+
+  <p style="hp">这是一座公园</p>
+   <img src="images/tiles/parkland-plane.png" halign="center"/>
+
+  <p style="hp">这是它的图标</p>
+   <img src="images/gui/buttonpanel/parks/tree.png" halign="center"/>
+
+  <p style="hsubtitle">另请参阅：</p>
+	<li><a href="pollution">污染</a></li>
+	<li><a href="farm">农场</a></li>
+	<li><a href="commune">森林</a></li>
+	<li><a href="industryh">重工业（钢铁厂）</a></li>
+	<li><a href="industryl">轻工业区</a></li>
+	<li><a href="powerscoal">燃煤发电站</a></li>
+</Document>

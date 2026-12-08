@@ -1,0 +1,27 @@
+<?xml version="1.0"?>
+<!-- MT: machine translated (2026-12-08), please review. -->
+<Document style="helpdocument">
+	<p style="htitle">轻工业区</p>
+	<p style="hp">轻工业将矿石转化为物品。如果还能获得钢铁，转化效率会更高。电力还会进一步增加产出。交通可以输送效率较低的低压电力。高压电力可以通过电力线路直接供应。风车只能提供勉强足够的低压电力。</p>
+	<p style="hp">通常来说，轻工业区的产出主要取决于其能够接收的原材料数量，包括劳动力，以及能够运走的物品数量。</p>
+	<p style="hp">这些区域直接连接交通，以交换劳动力、矿石、钢铁、电力和物品。它们可能需要市场才能满负荷运转。</p>
+	<p style="hp">轻工业会造成严重污染。</p>
+
+  <p style="hp">这是轻工业</p>
+   <img src="images/tiles/industryl-low.png" halign="center"/>
+
+  <p style="hp">这是它的图标</p>
+   <img src="images/gui/buttonpanel/industry/lightindustry.png" halign="center"/>
+
+	<p style="hsubtitle">公式</p>
+	<p style="hp">59 劳动力 + 250 矿石 + 12 钢铁 + (4500 高压 或 9000 低压) =&gt; 1800 物品</p>
+	<p style="hp">40 劳动力 + 250 矿石 + (4500 高压 或 9000 低压) =&gt; 900 物品</p>
+	<p style="hp">59 劳动力 + 125 矿石 + 12 钢铁 =&gt; 450 物品</p>
+	<p style="hp">40 劳动力 + 125 矿石 =&gt; 225 物品</p>
+
+  <p style="hsubtitle">另请参阅：</p>
+	<li><a href="transport">交通</a></li>
+	<li><a href="market">市场</a></li>
+	<li><a href="commodities">商品</a></li>
+	<li><a href="pollution">污染</a></li>
+</Document>

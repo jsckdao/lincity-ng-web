@@ -1,0 +1,38 @@
+<?xml version="1.0"?>
+<!-- MT: machine translated (2026-12-08), please review. -->
+<Document style="helpdocument">
+	<p style="htitle">市场</p>
+	<p style="hp">市场是 Lincity 的关键建筑。</p>
+	<p style="hp">用“市场”来称呼这些区域可能并不准确。它们更像是将就业中心、商店、仓库和市场集于一体。它们向周边地区以及道路等相邻交通设施收购和卖出食品、劳动力、矿山、物品、矿石和钢铁。</p>
+	<p style="hp">市场范围内的所有交易都通过远程方式进行。使用交通图层可查看建筑是否位于市场范围内。居民可以从步行可达其居住区的市场获得食品、物品和就业机会。所有需要劳动力的区域都从市场获得劳动力。农场可以直接向市场出售食品。磨坊、陶器厂和铁匠会直接向附近市场出售物品，原料也由同一市场提供。</p>
+	<p style="hp">如果没有可用的市场，这些建筑需要连接交通设施。</p>
+
+	<p style="hsubtitle">控制市场可以收购和卖出的商品</p>
+	<p style="hp">你可以控制市场的功能，指定允许从交通设施中收购和卖出的商品。两次单击某个市场（不要单击选择按钮），左上角会弹出一个窗口，供你选择交易商品。默认情况下，所有商品均可交易。</p>
+
+  <p style="hp">这是一个市场</p>
+   <img src="images/tiles/market-empty.png" halign="center"/>
+
+  <p style="hp">这是它的图标</p>
+   <img src="images/gui/buttonpanel/industry/market.png" halign="center"/>
+
+  <p style="hp">表示允许交易。</p>
+   <img src="images/gui/checkbox/checkbox_checked.png" halign="center"/>
+
+  <p style="hp">这意味着 <b>不允许</b> 进行贸易。</p>
+   <img src="images/gui/checkbox/checkbox.png" halign="center"/>
+	<p style="hp">“购买”和“卖出”之间的数字是该市场的地图坐标。</p>
+
+	<p style="hsubtitle">公式</p>
+	<p style="hp">市场需要消耗劳动力，才能交易其他商品。消耗的劳动力数量取决于市场内所有商品的库存。</p>
+	<p style="hp">库存 0% 到 10%：1 劳动力 =&gt; 0</p>
+	<p style="hp">库存 10% 到 20%：5 劳动力 =&gt; 0</p>
+	<p style="hp">库存 20% 到 50%：12 劳动力 =&gt; 0</p>
+	<p style="hp">库存 50% 到 100%：28 劳动力 =&gt; 0</p>
+	<p style="hp">如果市场的废物超过 85%，它将烧掉 2867 废物并产生 204 污染。</p>
+
+  <p style="hsubtitle">另请参阅：</p>
+	<li><a href="commodities">商品</a></li>
+	<li><a href="transport">交通</a></li>
+	<li><a href="msb-transport">交通图层</a></li>
+</Document>

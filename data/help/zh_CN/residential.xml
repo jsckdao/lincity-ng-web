@@ -1,0 +1,46 @@
+<?xml version="1.0"?>
+<!-- MT: machine translated (2026-12-08), please review. -->
+<Document style="helpdocument">
+	<p style="htitle">居民区</p>
+	<p style="hp">这里是人们居住的地方。要鼓励人们住进该区域，必须为其提供水源和食品。为他们提供工作场所、电力和物品也会有所帮助。该区域必须与交通网络相连。位于市场覆盖范围内大有好处。运动场可提高宜居性。让居民远离污染</p>
+	<p style="hp">如果居民的食品或水源不足，或该区域污染严重，他们就会死亡。居民濒死时，居民区的宜居性评分会大幅降低，从而阻止人们迁入，甚至可能促使现有居民迁出。</p>
+	<p style="hp">居民区分为3种不同类型：低密度、中密度和高密度住宅。它们各自对应不同的出生率和死亡率，让您能够对人口进行一定程度的控制。医疗中心也会影响出生率和死亡率。</p>
+	<p style="hp">在游戏后期，如果您拥有足够的技术，就可以建造更多“现代”住宅，甚至包括高层住宅楼。</p>
+
+  <p style="hp">这是一种低密度住宅（高科技）</p>
+   <img src="images/tiles/reslowhi.png" halign="center"/>
+
+  <p style="hp">这是它的图标</p>
+   <img src="images/gui/buttonpanel/residence/residence-hightec-lo.png" halign="center"/>
+
+  <p style="hp">这是一种中密度住宅（高科技）</p>
+   <img src="images/tiles/resmedhi.png" halign="center"/>
+
+  <p style="hp">这是它的图标</p>
+   <img src="images/gui/buttonpanel/residence/residence-hightec-med.png" halign="center"/>
+
+  <p style="hp">这是一种高密度住宅（高科技）</p>
+   <img src="images/tiles/reshihi.png" halign="center"/>
+
+  <p style="hp">这是它的图标</p>
+   <img src="images/gui/buttonpanel/residence/residence-hightec-high.png" halign="center"/>
+
+	<p style="hsubtitle">公式</p>
+	<p style="hp">饥饿：(1 食品 + 1 水源 =&gt; 0) * 人口</p>
+	<p style="hp">电力：30 低压 + 3 低压 * 人口 =&gt; 0</p>
+	<p style="hp">就业：(0 =&gt; .69 劳动力 + swing) * 人口（医疗和运动覆盖率）</p>
+	<p style="hp">swing = .05 * 剩余劳动力库存容量比例（医疗和运动覆盖率）</p>
+	<p style="hp">物品：(.25 物品 =&gt; .0833 废物) * 人口（仅在就业时）</p>
+	<p style="hp">额外电力：(.5 低压 =&gt; 0) * 人口（仅在使用物品时）</p>
+	<p style="hp">额外物品：(.25 物品 =&gt; .0833 废物) * 人口（仅在使用额外电力时）</p>
+
+  <p style="hsubtitle">另请参阅：</p>
+	<li><a href="market">市场</a></li>
+	<li><a href="transport">交通</a></li>
+	<li><a href="waterwell">水井</a></li>
+	<li><a href="pollution">污染</a></li>
+	<li><a href="farm">农场</a></li>
+	<li><a href="commodities">商品</a></li>
+	<li><a href="health">医疗中心</a></li>
+	<li><a href="cricket">篮球场</a></li>
+</Document>

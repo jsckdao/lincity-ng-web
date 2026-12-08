@@ -1,0 +1,12 @@
+<?xml version="1.0"?>
+<!-- MT: machine translated (2026-12-08), please review. -->
+<Document style="helpdocument">
+	<p style="htitle">中等速度</p>
+   <img src="images/gui/speed/fast.png" halign="center"/>
+	<p style="hp">这是中等速度按钮。它会使游戏以中等速度运行。在运行速度较慢的计算机上，速度按钮可能不起作用。</p>
+
+  <p style="hsubtitle">另请参阅：</p>
+	<li><a href="pause">暂停按钮</a></li>
+	<li><a href="slow">慢速</a></li>
+	<li><a href="fast">快速</a></li>
+</Document>

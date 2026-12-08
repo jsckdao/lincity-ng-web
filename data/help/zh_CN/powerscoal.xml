@@ -1,0 +1,26 @@
+<?xml version="1.0"?>
+<!-- MT: machine translated (2026-12-08), please review. -->
+<Document style="helpdocument">
+	<p style="htitle">燃煤发电站</p>
+	<p style="hp">燃煤发电站生产电能包，并将其输送到相连的电力线上。</p>
+	<p style="hp">发电站建成时，科技等级越高，煤炭转化为电能的效率就越高。当科技等级大幅提升后，你可能需要拆除旧发电站，换用更新、效率更高的发电站。</p>
+	<p style="hp">燃煤发电站会产生大量污染。请确保不要将发电站建在风会把污染物吹向居民区的位置。风车和太阳能发电是清洁的替代方案。</p>
+
+  <p style="hp">这是一座燃煤发电站</p>
+   <img src="images/tiles/powerscoal-empty.png" halign="center"/>
+
+  <p style="hp">这是它的图标</p>
+   <img src="images/gui/buttonpanel/power/coalpower.png" halign="center"/>
+
+	<p style="hsubtitle">公式</p>
+	<p style="hp">100 劳动力 + 44 矿山 =&gt; 11000 高压 + 110 高压 * 科技</p>
+
+  <p style="hsubtitle">另请参阅：</p>
+	<li><a href="tech-level">科技等级</a></li>
+	<li><a href="power">电力</a></li>
+	<li><a href="powerline">电力线</a></li>
+	<li><a href="windmill">风车</a></li>
+	<li><a href="powerssolar">太阳能发电站</a></li>
+	<li><a href="msb-power">电力覆盖层</a></li>
+	<li><a href="pollution">污染</a></li>
+</Document>

@@ -1,0 +1,25 @@
+<?xml version="1.0"?>
+<!-- MT: machine translated (2026-12-08), please review. -->
+<Document style="helpdocument">
+	<p style="htitle">矿场</p>
+	<p style="hp">矿场提供矿石，用于制造物品和钢铁。你可以在任何地方建造矿场。该区域下方的矿石会缓慢消耗；你不能将其推平后再建一座矿场，并指望获得更多矿石。</p>
+	<p style="hp">如果你的经济提供的矿石超过所需，矿场最多可以储存天然矿藏的150%。</p>
+	<p style="hp">矿场耗尽后会变成湖泊。如果你想重新开垦这片土地，就必须推平16个水域！</p>
+	<p style="hp">动画速度显示矿场的活动强度。</p>
+
+  <p style="hp">这是一座矿场</p>
+   <img src="images/tiles/oremine1.png" halign="center"/>
+
+  <p style="hp">而这是它的图标</p>
+   <img src="images/gui/buttonpanel/mining/oremine.png" halign="center"/>
+
+	<p style="hsubtitle">公式</p>
+	<p style="hp">1：209 劳动力 + 1 矿石储备 =&gt; 5000 矿石</p>
+	<p style="hp">2：209 劳动力 + 5000 矿石 =&gt; 1 矿石储备</p>
+	<p style="hp">矿场的目标是将矿石库存维持在80%。如果生产5000矿石不会使库存超过80%，则采用公式1。如果消耗5000矿石不会使剩余库存低于80%，则采用公式2。</p>
+
+  <p style="hsubtitle">另请参阅：</p>
+	<li><a href="ore">矿石</a></li>
+	<li><a href="goods">物品</a></li>
+	<li><a href="steel">钢铁</a></li>
+</Document>

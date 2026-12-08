@@ -1,0 +1,21 @@
+<?xml version="1.0"?>
+<!-- MT: machine translated (2026-12-08), please review. -->
+<Document style="helpdocument">
+	<p style="htitle">物资</p>
+	<p style="hp">物资是可以在你的城市中生产、运输、储存、加工和消耗的东西。每栋建筑或每个交通地块的状态显示栏始终会列出相关物资。行首的箭头表示原材料、产成品和可运输物品</p>
+	<p style="hp">在大多数情况下，至少需要拥有5%的原材料，才能将其转化为5%的产成品。</p>
+	<p style="hp">小地图的第二个标签页会显示全市统计数据及其近期变化，并配有进度条。结合交通覆盖层，这些信息能让你深入了解城市的经济发展状况。</p>
+
+  <p style="hsubtitle">另请参阅：</p>
+	<li><a href="pbar">数据</a></li>
+	<li><a href="msb-transport">交通覆盖层</a></li>
+	<li><a href="food">食品</a></li>
+	<li><a href="labor">劳动力</a></li>
+	<li><a href="goods">物品</a></li>
+	<li><a href="waste">废物</a></li>
+	<li><a href="ore">矿石</a></li>
+	<li><a href="steel">钢铁</a></li>
+	<li><a href="coal">矿山</a></li>
+	<li><a href="water">水源</a></li>
+	<li><a href="power">电力</a></li>
+</Document>

@@ -1,0 +1,13 @@
+<?xml version="1.0"?>
+<!-- MT: machine translated (2026-12-08), please review. -->
+<Document style="helpdocument">
+	<p style="htitle">可持续性进度窗口</p>
+	<p style="hp">此窗口包含六条彩色线。当所有线都到达窗口右侧时，你就拥有了可持续的经济。</p>
+	<li><span color="orange">采矿</span> （橙色）你没有开采任何矿石或煤炭，也没有向垃圾场倾倒废物。</li>
+	<li><span color="gray">贸易</span>	（黑色）你没有进口或出口任何物品。</li>
+	<li><span color="green">资金</span> （绿色）你的资金稳定或正在上升，这意味着你只能建设最便宜的区域。</li>
+	<li><span color="blue">人口</span> （蓝色）你的人口稳定在180年计数开始时数值的2%以内。如果超出此范围，新人口将成为新的基准值，年计数将重置为零。此外，你的人口必须至少为5000。</li>
+	<li><span color="yellow">技术</span> （黄色）你的技术正在上升，或仅下降极小的幅度。如果下降超过1%，年份将重置为零。此外，你的科技等级必须至少为50%。</li>
+	<li><span color="red">火灾</span> （红色）所有可能起火的区域都有火灾覆盖。以下区域无需火灾覆盖：纪念碑、矿石矿、电力线、铁轨、道路、铁轨和火箭。</li>
+	<p style="hp">可持续性所需年数：采矿=180 贸易=180 资金=60 人口=60 技术=120 火灾=60</p>
+</Document>

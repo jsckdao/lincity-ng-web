@@ -42,6 +42,11 @@
 //      game and a right click in the game shows the tile information (run 9)
 //  16. no string of the message catalogue is taller than the line height of
 //      the font, so no Chinese text is clipped at the bottom (run 6)
+//  17. the help documents follow the language of the game: the Chinese run
+//      fetches the documents of data/help/zh_CN/ and not the English ones,
+//      every string of them is renderable (no tofu, nothing clipped), the
+//      Chinese documents cover every topic and their links are not dead, and
+//      a German game fetches the documents of data/help/de/ (run 6, run 10)
 //
 //   node scripts/verify-web.js [--out DIR] [--port N] [--wait SECONDS]
 //                               [--skip-slow] [--skip-fail]
@@ -741,6 +746,125 @@ function messageCatalogStrings() {
 }
 
 // ---------------------------------------------------------------------------
+// The languages of the game.
+//
+// The game builds the list of the languages from the message catalogues that
+// are in the manifest of the assets (src/lincity-ng/MainMenu.cpp: the entries
+// look like "locale/zh_CN.json").  The list is a std::set<std::string>, so it
+// is sorted, and the ">" button of the options menu walks through it (and
+// wraps around).  The verification script has to know the list to click the
+// right number of times.
+// ---------------------------------------------------------------------------
+function languageList() {
+  const dir = path.join(ROOT, 'web', 'assets', 'locale');
+  let langs = [];
+  try {
+    langs = fs.readdirSync(dir)
+      .filter((f) => f.endsWith('.json'))
+      .map((f) => f.slice(0, -'.json'.length));
+  } catch (e) {
+    // No assets yet: the list is empty.
+  }
+  langs.push('autodetect', 'en');
+  // std::set<std::string> compares the bytes, JavaScript compares the UTF-16
+  // code units: for the ASCII names of the catalogues they are the same.
+  return [...new Set(langs)].sort();
+}
+
+// The number of clicks on the ">" button of the options menu that are needed
+// to get from one language to another one.  -1 if one of them is not in the
+// list.
+function languageClickSteps(from, to) {
+  const list = languageList();
+  const a = list.indexOf(from);
+  const b = list.indexOf(to);
+  if (a < 0 || b < 0) { return -1; }
+  return (b - a + list.length) % list.length;
+}
+
+// The way from one language to another one: the ">" button of the options
+// menu goes to the next language of the (sorted) list and wraps around, the
+// "<" button to the previous one.  The shorter way is used, because every
+// click rebuilds the menu and costs a second.  null if one of the languages
+// is not in the list.
+function languagePath(from, to) {
+  const list = languageList();
+  const a = list.indexOf(from);
+  const b = list.indexOf(to);
+  if (a < 0 || b < 0) { return null; }
+  const forward = (b - a + list.length) % list.length;
+  const backward = (a - b + list.length) % list.length;
+  return forward <= backward
+    ? { steps: forward, button: 'next' }
+    : { steps: backward, button: 'prev' };
+}
+
+// ---------------------------------------------------------------------------
+// The help documents.
+//
+// They are not part of the message catalogue: every language has its own
+// directory with one XML document per topic (data/help/<lang>/<topic>.xml),
+// and the game picks the directory of the current language
+// (HelpWindow::getHelpFile()).
+// ---------------------------------------------------------------------------
+
+// The visible text of every document of a language: the text of the
+// paragraphs and of the links, without the markup.
+function helpDocumentText(lang) {
+  const dir = path.join(ROOT, 'data', 'help', lang);
+  const out = [];
+  let files = [];
+  try {
+    files = fs.readdirSync(dir).filter((f) => f.endsWith('.xml')).sort();
+  } catch (e) {
+    return out;
+  }
+  for (const f of files) {
+    const raw = fs.readFileSync(path.join(dir, f), 'utf8');
+    const text = raw
+      .replace(/<!--[\s\S]*?-->/g, ' ')     // the comments
+      .replace(/<[^>]*>/g, '\n');           // the tags
+    for (const line of text.split('\n')) {
+      const t = line.trim();
+      if (t) { out.push(t); }
+    }
+  }
+  return out;
+}
+
+// The topics of a language: the names of the documents without the extension.
+function helpTopics(lang) {
+  const dir = path.join(ROOT, 'data', 'help', lang);
+  try {
+    return fs.readdirSync(dir)
+      .filter((f) => f.endsWith('.xml'))
+      .map((f) => f.slice(0, -'.xml'.length));
+  } catch (e) {
+    return [];
+  }
+}
+
+// The links of the documents of a language: the targets of the <a href="...">
+// elements.
+function helpLinks(lang) {
+  const dir = path.join(ROOT, 'data', 'help', lang);
+  const links = [];
+  let files = [];
+  try {
+    files = fs.readdirSync(dir).filter((f) => f.endsWith('.xml')).sort();
+  } catch (e) {
+    return links;
+  }
+  for (const f of files) {
+    const raw = fs.readFileSync(path.join(dir, f), 'utf8');
+    const re = /<a\b[^>]*\bhref="([^"]*)"/g;
+    let m;
+    while ((m = re.exec(raw)) !== null) { links.push(m[1]); }
+  }
+  return links;
+}
+
+// ---------------------------------------------------------------------------
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
   const puppeteer = loadPuppeteer();
@@ -791,6 +915,9 @@ function messageCatalogStrings() {
   // The console of the right mouse button test (run 9).
   let rightConsoleLines = [];
   let rightErrors = [];
+  // The console of the help document test (run 10).
+  let helpConsoleLines = [];
+  let helpErrors = [];
 
   // --- the artefacts: there is no preload any more ------------------------
   // A data file of an earlier build would still be served to the browser, so
@@ -1143,8 +1270,12 @@ function messageCatalogStrings() {
       results.pass.push('pressing F1 opened the help window');
     }
     const relative3 = allRequests.map((u) => u.replace(`http://127.0.0.1:${PORT}/`, ''));
-    if (relative3.some((u) => u.startsWith('assets/help/en/'))) {
-      results.pass.push('the help document was fetched from the web server');
+    // The game runs in the language of the browser (the verification runs in
+    // zh-CN), so the help documents come from the directory of that language
+    // (data/help/<lang>/).  Which language it is does not matter here.
+    const helpDocs = relative3.filter((u) => u.startsWith('assets/help/'));
+    if (helpDocs.length > 0) {
+      results.pass.push(`the help document was fetched from the web server (${helpDocs.join(', ')})`);
     } else {
       results.fail.push('no help document was fetched from the web server');
     }
@@ -1158,12 +1289,12 @@ function messageCatalogStrings() {
     // The blue words of the help document are links to other documents
     // ("Tutorial", "Controls", ...).  They are at the left of the help
     // window, below the text.
-    const helpDocsBefore = relative3.filter((u) => u.startsWith('assets/help/en/')).length;
+    const helpDocsBefore = helpDocs.length;
     await clickAt(page, 315, 503);
     await sleep(4000);
     await page.screenshot({ path: path.join(OUT, 'shot-help-link.png') });
     const relative3b = allRequests.map((u) => u.replace(`http://127.0.0.1:${PORT}/`, ''));
-    const helpDocsAfter = relative3b.filter((u) => u.startsWith('assets/help/en/')).length;
+    const helpDocsAfter = relative3b.filter((u) => u.startsWith('assets/help/')).length;
     if (helpDocsAfter > helpDocsBefore) {
       results.pass.push('a link of the help document fetched another help document');
     } else {
@@ -2449,7 +2580,12 @@ function messageCatalogStrings() {
         results.fail.push('the buttons of the minimap are identical in the English and in the Chinese run (the game screen is not translated)');
       }
 
-      // --- the help window still falls back to English -----------------------
+      // --- the help window is in Chinese ------------------------------------
+      // The help documents are not part of the message catalogue: every
+      // language has its own directory of XML documents (data/help/<lang>/)
+      // and the game picks the directory of the current language
+      // (HelpWindow::getHelpFile()).  So the Chinese run has to fetch the
+      // documents of data/help/zh_CN/ and must not fall back to English.
       await zhPage.mouse.click(400, 300);   // focus the canvas
       await sleep(500);
       const helpBefore = shotHash(await canvasShot(zhPage));
@@ -2464,10 +2600,81 @@ function messageCatalogStrings() {
       }
       const zhAfter = relativeOf(sinkZh);
       const zhHelp = zhAfter.filter((u) => u.startsWith('assets/help/'));
-      if (zhHelp.length && zhHelp.every((u) => u.startsWith('assets/help/en/'))) {
-        results.pass.push(`the help documents fall back to English (${zhHelp.length} documents from assets/help/en/)`);
+      const zhHelpCn = zhHelp.filter((u) => u.startsWith('assets/help/zh_CN/'));
+      const zhHelpEn = zhHelp.filter((u) => u.startsWith('assets/help/en/'));
+      if (zhHelpCn.length > 0) {
+        results.pass.push(`the help documents of the Chinese run come from assets/help/zh_CN/ (${zhHelpCn.length} documents: ${zhHelpCn.join(', ')})`);
       } else {
-        results.fail.push('the help documents did not fall back to English: ' + zhHelp.join(', '));
+        results.fail.push('the Chinese run did not fetch any document from assets/help/zh_CN/: ' + zhHelp.join(', '));
+      }
+      if (zhHelpEn.length === 0) {
+        results.pass.push('the Chinese run did not fall back to the English help documents');
+      } else {
+        results.fail.push('the Chinese run fetched the English help documents: ' + zhHelpEn.join(', '));
+      }
+
+      // --- the text of the Chinese help documents is renderable --------------
+      // The Chinese help documents are not part of the message catalogue, so
+      // the checks of the catalogue do not cover them: every string of them
+      // is rendered on its own (no missing glyph, nothing clipped).
+      const helpStrings = helpDocumentText('zh_CN');
+      if (helpStrings.length === 0) {
+        results.fail.push('there are no Chinese help documents (data/help/zh_CN/ is empty or missing)');
+      } else {
+        const helpMissing = await zhPage.evaluate((list) => {
+          if (typeof Module === 'undefined' || !Module.stringToNewUTF8 ||
+              !Module._font_missing_glyphs) {
+            return { error: 'the module is not ready' };
+          }
+          let missing = 0;
+          let first = '';
+          for (const text of list) {
+            const ptr = Module.stringToNewUTF8(text);
+            const n = Module._font_missing_glyphs(ptr);
+            Module._free(ptr);
+            if (n > 0) {
+              missing += n;
+              if (!first) { first = text; }
+            }
+          }
+          return { missing, count: list.length, first };
+        }, helpStrings);
+        console.log('--- the glyphs of the Chinese help documents ---');
+        console.log(JSON.stringify(helpMissing));
+        if (helpMissing.error) {
+          results.fail.push('the check of the Chinese help documents could not run: ' + helpMissing.error);
+        } else if (helpMissing.missing === 0) {
+          results.pass.push(`the font of the game can draw all the ${helpStrings.length} strings of the Chinese help documents (no tofu)`);
+        } else {
+          results.fail.push(`${helpMissing.missing} characters of the Chinese help documents have no glyph in the font of the game (the first one is in "${helpMissing.first}")`);
+        }
+
+        const helpOverflow = await zhPage.evaluate((list) => {
+          if (typeof Module === 'undefined' || !Module.stringToNewUTF8 ||
+              !Module._font_span_overflow) {
+            return { error: 'the module is not ready' };
+          }
+          let tooTall = 0;
+          let worst = -1;
+          let worstText = '';
+          for (const text of list) {
+            const ptr = Module.stringToNewUTF8(text);
+            const n = Module._font_span_overflow(ptr);
+            Module._free(ptr);
+            if (n > 0) { tooTall++; }
+            if (n > worst) { worst = n; worstText = text; }
+          }
+          return { tooTall, worst, worstText, count: list.length };
+        }, helpStrings);
+        console.log('--- the height of the Chinese help documents ---');
+        console.log(JSON.stringify(helpOverflow));
+        if (helpOverflow.error) {
+          results.fail.push('the clipping check of the Chinese help documents could not run: ' + helpOverflow.error);
+        } else if (helpOverflow.tooTall === 0) {
+          results.pass.push(`all ${helpStrings.length} strings of the Chinese help documents fit into the line height of the font (nothing is clipped at the bottom)`);
+        } else {
+          results.fail.push(`${helpOverflow.tooTall} of the ${helpStrings.length} strings of the Chinese help documents are taller than the line height of the font (clipped at the bottom), the worst is "${helpOverflow.worstText}" with ${helpOverflow.worst} rows`);
+        }
       }
 
       // --- no new errors -----------------------------------------------------
@@ -2699,32 +2906,56 @@ function messageCatalogStrings() {
       }
 
       // --- 7d: switch the language to Chinese ------------------------------
-      console.log('clicking the ">" of the language row at', LANGUAGE_NEXT);
-      await clickAt(page, LANGUAGE_NEXT.x, LANGUAGE_NEXT.y);
-      await sleep(3000);
-      const enExplicitRow = await canvasRegionShot(page, LANGUAGE_ROW);
-      if (enExplicitRow) {
-        fs.writeFileSync(path.join(OUT, 'shot-options-en-explicit-run7-language.png'), enExplicitRow);
-      }
-      const enExplicitHash = shotHash(enExplicitRow);
-      if (enExplicitHash !== enLangRowHash) {
-        results.pass.push('the language row shows the language that was chosen');
+      // The list of the languages is built by the game from the message
+      // catalogues that are in the manifest of the assets, and it is a
+      // std::set<std::string>, so it is sorted (src/lincity-ng/MainMenu.cpp).
+      // The ">" button walks to the next language and wraps around, the "<"
+      // button to the previous one.  How many clicks that takes depends on
+      // how many catalogues are shipped, so it is computed here.  The shorter
+      // way is used: every click rebuilds the menu and costs a second.
+      const langList = languageList();
+      const langPath = languagePath('autodetect', 'zh_CN');
+      console.log('--- the languages of the game ---');
+      console.log('  ' + langList.join(', '));
+      if (!langPath) {
+        console.log('  the language "zh_CN" is not in the list');
+        results.fail.push('the language "zh_CN" is not in the list of the languages of the game');
       } else {
-        results.fail.push('the language row did not change when the language was switched');
-      }
+        console.log(`  ${langPath.steps} click(s) on "${langPath.button}" get from "autodetect" to "zh_CN"`);
+        const button = langPath.button === 'next' ? LANGUAGE_NEXT : LANGUAGE_PREV;
+        console.log('clicking the language row at', button);
+        await clickAt(page, button.x, button.y);
+        await sleep(3000);
+        const enExplicitRow = await canvasRegionShot(page, LANGUAGE_ROW);
+        if (enExplicitRow) {
+          fs.writeFileSync(path.join(OUT, 'shot-options-en-explicit-run7-language.png'), enExplicitRow);
+        }
+        const enExplicitHash = shotHash(enExplicitRow);
+        if (enExplicitHash !== enLangRowHash) {
+          results.pass.push('the language row shows the language that was chosen');
+        } else {
+          results.fail.push('the language row did not change when the language was switched');
+        }
 
-      console.log('clicking the ">" of the language row at', LANGUAGE_NEXT);
-      await clickAt(page, LANGUAGE_NEXT.x, LANGUAGE_NEXT.y);
-      await sleep(5000);
-      const zhLangRow = await canvasRegionShot(page, LANGUAGE_ROW);
-      if (zhLangRow) {
-        fs.writeFileSync(path.join(OUT, 'shot-options-zh-run7-language.png'), zhLangRow);
-      }
-      const zhLangRowHash = shotHash(zhLangRow);
-      if (zhLangRowHash !== enLangRowHash && zhLangRowHash !== enExplicitHash) {
-        results.pass.push('the language row shows the third language of the list (Chinese)');
-      } else {
-        results.fail.push('the language row did not change when the language was switched to Chinese');
+        for (let i = 1; i < langPath.steps; i++) {
+          console.log('clicking the language row at', button);
+          await clickAt(page, button.x, button.y);
+          await sleep(1500);
+        }
+        await sleep(5000);
+        const zhLangRow = await canvasRegionShot(page, LANGUAGE_ROW);
+        if (zhLangRow) {
+          fs.writeFileSync(path.join(OUT, 'shot-options-zh-run7-language.png'), zhLangRow);
+        }
+        const zhLangRowHash = shotHash(zhLangRow);
+        // With one click the row of the first click is the row of the last
+        // one, so it is only compared with the initial one.
+        if (zhLangRowHash !== enLangRowHash &&
+            (langPath.steps <= 1 || zhLangRowHash !== enExplicitHash)) {
+          results.pass.push(`the language row shows the language that was chosen (${langPath.steps} click(s) on "${langPath.button}" got from "autodetect" to "zh_CN")`);
+        } else {
+          results.fail.push('the language row did not change when the language was switched to Chinese');
+        }
       }
 
       const req7 = relativeOf(sink7);
@@ -2921,21 +3152,32 @@ function messageCatalogStrings() {
       await sleep(2000);
 
       // --- 7j: switch back to English -------------------------------------
+      // The way back to the first language of the list is computed as well:
+      // the list has as many entries as there are message catalogues, and
+      // the ">" button wraps around at its end.
       await clickAt(page, optionsPos.x, optionsPos.y);
       await sleep(2000);
-      console.log('clicking the "<" of the language row at', LANGUAGE_PREV);
-      await clickAt(page, LANGUAGE_PREV.x, LANGUAGE_PREV.y);
-      await sleep(3000);
-      await clickAt(page, LANGUAGE_PREV.x, LANGUAGE_PREV.y);
-      await sleep(4000);
-      const backLangRow = await canvasRegionShot(page, LANGUAGE_ROW);
-      if (backLangRow) {
-        fs.writeFileSync(path.join(OUT, 'shot-options-en-back-run7-language.png'), backLangRow);
-      }
-      if (shotHash(backLangRow) === enLangRowHash) {
-        results.pass.push('the language row shows the first language of the list again');
+      const backPath = languagePath('zh_CN', 'autodetect');
+      if (!backPath) {
+        results.fail.push('the language "autodetect" is not in the list of the languages');
       } else {
-        results.fail.push('the language row did not return to the first language of the list');
+        console.log(`  ${backPath.steps} click(s) on "${backPath.button}" get from "zh_CN" back to "autodetect"`);
+        const backButton = backPath.button === 'next' ? LANGUAGE_NEXT : LANGUAGE_PREV;
+        for (let i = 0; i < backPath.steps; i++) {
+          console.log('clicking the language row at', backButton);
+          await clickAt(page, backButton.x, backButton.y);
+          await sleep(i === backPath.steps - 1 ? 4000 : 1500);
+        }
+        await sleep(4000);
+        const backLangRow = await canvasRegionShot(page, LANGUAGE_ROW);
+        if (backLangRow) {
+          fs.writeFileSync(path.join(OUT, 'shot-options-en-back-run7-language.png'), backLangRow);
+        }
+        if (shotHash(backLangRow) === enLangRowHash) {
+          results.pass.push('the language row shows the first language of the list again');
+        } else {
+          results.fail.push('the language row did not return to the first language of the list');
+        }
       }
       await clickAt(page, OPTIONS_OK_BUTTON.x, OPTIONS_OK_BUTTON.y);
       await sleep(2500);
@@ -3439,6 +3681,181 @@ function messageCatalogStrings() {
     }
   }
 
+  // =========================================================================
+  // Run 10: the help documents follow the language of the game
+  //
+  // The help documents are not part of the message catalogue: every language
+  // has its own directory with one XML document per topic (data/help/<lang>/)
+  // and the game picks the directory of the current language
+  // (HelpWindow::getHelpFile()).  The Chinese documents are checked in the
+  // language test (run 6), this run uses German: the game is switched to
+  // German in the options menu, a game is started and the help window is
+  // opened.  The completeness of the Chinese documents is checked here (it
+  // needs no browser).
+  // =========================================================================
+  console.log('\n=== run 10: the help documents follow the language ===');
+  {
+    const sink10 = { consoleLines: [], errors: [], warnings: [], requests: [], httpErrors: [] };
+    let server10 = null;
+    // The port may still be held by the server of an earlier run.
+    for (let i = 0; i < 10 && !server10; i++) {
+      try { server10 = await startServer(0); }
+      catch (e) { await sleep(500); }
+    }
+    if (!server10) {
+      results.fail.push('the help document test could not start the server');
+    } else {
+      try {
+        // --- the Chinese documents are complete (no browser needed) --------
+        const enTopics = helpTopics('en');
+        const zhTopics = helpTopics('zh_CN');
+        const missingTopics = enTopics.filter((t) => !zhTopics.includes(t));
+        const extraTopics = zhTopics.filter((t) => !enTopics.includes(t));
+        console.log('--- the Chinese help documents ---');
+        console.log(`  ${zhTopics.length} documents (English: ${enTopics.length})`);
+        if (zhTopics.length === 0) {
+          results.fail.push('there are no Chinese help documents (data/help/zh_CN/ is empty or missing)');
+        } else if (missingTopics.length === 0) {
+          results.pass.push(`the Chinese help documents cover all the ${enTopics.length} topics of the English ones`);
+        } else {
+          results.fail.push(`${missingTopics.length} topics of the Chinese help documents are missing: ${missingTopics.join(', ')}`);
+        }
+        if (extraTopics.length === 0) {
+          results.pass.push('the Chinese help documents have no topic that the English ones do not have');
+        } else {
+          results.fail.push(`the Chinese help documents have ${extraTopics.length} topics that the English ones do not have: ${extraTopics.join(', ')}`);
+        }
+
+        // Every link of the Chinese documents has to point at a document that
+        // exists (in the Chinese directory or in the English one, which is
+        // the fallback of the game).
+        const zhLinks = helpLinks('zh_CN');
+        const deadLinks = [...new Set(zhLinks)]
+          .filter((href) => !zhTopics.includes(href) && !enTopics.includes(href));
+        if (zhLinks.length === 0) {
+          results.fail.push('the Chinese help documents have no links at all');
+        } else if (deadLinks.length === 0) {
+          results.pass.push(`all the ${zhLinks.length} links of the Chinese help documents point at a document that exists`);
+        } else {
+          results.fail.push(`${deadLinks.length} links of the Chinese help documents point at a document that does not exist: ${deadLinks.join(', ')}`);
+        }
+
+        // --- the German documents are used when the game is in German ------
+        const langList10 = languageList();
+        const path10 = languagePath('autodetect', 'de');
+        console.log('--- the languages of the game ---');
+        console.log('  ' + langList10.join(', '));
+        if (!path10) {
+          console.log('  the language "de" is not in the list: the run is skipped');
+          results.pass.push('the German help document test was skipped (there is no German message catalogue)');
+        } else {
+          const page = await newPage('run 10 (help documents)', sink10, browser, false);
+          const relativeOf = (sink) =>
+            sink.requests.map((u) => u.replace(`http://127.0.0.1:${PORT}/`, ''));
+          const shotHash = (buf) => (buf ? hash(buf) : 'none');
+          await page.goto(URL, { waitUntil: 'domcontentloaded', timeout: 120000 });
+          await waitForStableCanvas(page, WAIT * 1000);
+
+          // The options menu: switch the language to German.
+          const optionsPos = mainMenuButtonCenter(6);
+          await clickAt(page, optionsPos.x, optionsPos.y);
+          await sleep(2000);
+          const LANGUAGE_ROW10 = { x: 470, y: 612, width: 554, height: 82 };
+          const LANGUAGE_NEXT10 = { x: 1006, y: 652 };
+          const LANGUAGE_PREV10 = { x: 841, y: 652 };
+          const button = path10.button === 'next' ? LANGUAGE_NEXT10 : LANGUAGE_PREV10;
+          console.log(`  ${path10.steps} click(s) on "${path10.button}" get from "autodetect" to "de"`);
+          for (let i = 0; i < path10.steps; i++) {
+            await clickAt(page, button.x, button.y);
+            await sleep(2000);
+          }
+          await sleep(5000);
+          const deRow = await canvasRegionShot(page, LANGUAGE_ROW10);
+          if (deRow) { fs.writeFileSync(path.join(OUT, 'shot-options-de-run10-language.png'), deRow); }
+          await clickAt(page, OPTIONS_OK_BUTTON.x, OPTIONS_OK_BUTTON.y);
+          await sleep(3000);
+
+          // A game in German, then the help window.
+          const newGamePos = mainMenuButtonCenter(3);
+          await clickAt(page, newGamePos.x, newGamePos.y);
+          await sleep(1500);
+          const scenarioPos = newGameTerrainButtonCenter(7);
+          await clickAt(page, scenarioPos.x, scenarioPos.y);
+          await sleep(1000);
+          const startPos = newGameStartButtonCenter();
+          await clickAt(page, startPos.x, startPos.y);
+          const deadline10 = Date.now() + 120000;
+          while (Date.now() < deadline10) {
+            if (!(await overlayVisible(page))) { break; }
+            await sleep(500);
+          }
+          await sleep(4000);
+
+          await page.mouse.click(400, 300);   // focus the canvas
+          await sleep(1000);
+          const helpBefore = shotHash(await canvasShot(page));
+          await page.keyboard.press('F1');
+          await sleep(5000);
+          const helpAfter = shotHash(await canvasShot(page));
+          const shot10 = await canvasShot(page);
+          if (shot10) { fs.writeFileSync(path.join(OUT, 'shot-help-de-run10.png'), shot10); }
+          if (helpAfter !== helpBefore) {
+            results.pass.push('the help window opens in the German game');
+          } else {
+            results.fail.push('pressing F1 did not open the help window in the German game');
+          }
+
+          const req10 = relativeOf(sink10);
+          fs.writeFileSync(path.join(OUT, 'network-requests-run10.txt'), req10.join('\n') + '\n');
+          const locale10 = req10.filter((u) => u.startsWith('assets/locale/'));
+          const helpDe = req10.filter((u) => u.startsWith('assets/help/de/'));
+          const helpEn = req10.filter((u) => u.startsWith('assets/help/en/'));
+          console.log('--- the requests of the help document test ---');
+          for (const u of req10.filter((u) => u.startsWith('assets/locale/') ||
+                                         u.startsWith('assets/help/'))) {
+            console.log('  ' + u);
+          }
+          if (locale10.includes('assets/locale/de.json')) {
+            results.pass.push('the German game fetched the German message catalogue');
+          } else {
+            results.fail.push('the German game did not fetch assets/locale/de.json: ' + locale10.join(', '));
+          }
+          if (helpDe.length > 0) {
+            results.pass.push(`the help documents of the German game come from assets/help/de/ (${helpDe.length} documents: ${helpDe.join(', ')})`);
+          } else {
+            results.fail.push('the German game did not fetch any document from assets/help/de/');
+          }
+          if (helpEn.length === 0) {
+            results.pass.push('the German game did not fall back to the English help documents');
+          } else {
+            results.fail.push('the German game fetched the English help documents: ' + helpEn.join(', '));
+          }
+
+          const unexpected10 = sink10.errors.filter((e) =>
+            !KNOWN_NOISE.some((n) => e.includes(n)));
+          if (unexpected10.length) {
+            results.fail.push('the help document test produced unexpected errors: ' + unexpected10.join(', '));
+          } else {
+            results.pass.push('the help document test produced no unexpected error');
+          }
+          const http10 = sink10.httpErrors.filter((e) => !e.includes('favicon.ico'));
+          if (http10.length) {
+            results.fail.push('the help document test produced HTTP errors: ' + http10.join(', '));
+          } else {
+            results.pass.push('the help document test produced no HTTP error (except the favicon of the browser)');
+          }
+          await page.close();
+        }
+      } finally {
+        server10.kill();
+      }
+      console.log('--- the console of run 10 ---');
+      for (const l of sink10.consoleLines) { console.log('  ' + l); }
+      helpConsoleLines = sink10.consoleLines;
+      helpErrors = sink10.errors;
+    }
+  }
+
   await browser.close();
 
   // --- report --------------------------------------------------------------
@@ -3488,6 +3905,12 @@ function messageCatalogStrings() {
   out.push('');
   out.push(`================ errors of the right button test (${rightErrors.length}) ================`);
   for (const e of rightErrors) { out.push('  ' + e); }
+  out.push('');
+  out.push('================ console of the help document test (run 10) ================');
+  out.push(...helpConsoleLines);
+  out.push('');
+  out.push(`================ errors of the help document test (${helpErrors.length}) ================`);
+  for (const e of helpErrors) { out.push('  ' + e); }
   out.push('');
   out.push('================ full console log ================');
   out.push(...consoleLines);

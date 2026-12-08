@@ -16,8 +16,8 @@
 #   assets/sounds/*.wav + sounds.xml
 #   assets/music/default/*.ogg + default.xml
 #   assets/opening/*.scn.gz
-#   assets/help/en/*.xml
-#   assets/locale/zh_CN.json           (消息目录，由 scripts/po2json.py 生成)
+#   assets/help/<语言>/*.xml            (所有语言的帮助文档)
+#   assets/locale/<语言>.json           (消息目录，由 scripts/po2json.py 生成)
 #
 # 用法:
 #   scripts/prepare-assets.sh                # NLS=enabled（默认）
@@ -46,7 +46,10 @@ WRITE_MANIFEST=1
 for arg in "$@"; do
   case "$arg" in
     -h|--help)
-      sed -n '2,32p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+      # 打印文件头部的注释块（从第 2 行到第一个空行），这样注释块的长度
+      # 变了也不用改这里的行号。
+      awk 'NR == 1 { next } /^$/ { exit } { sub(/^# ?/, ""); print }' \
+        "${BASH_SOURCE[0]}"
       exit 0
       ;;
     --no-manifest)
@@ -128,10 +131,60 @@ python3 "$SCRIPT_DIR/match-font-metrics.py" \
   || die "对齐中文字体的垂直度量失败（见上面的输出）"
 
 # 消息目录（po -> json）。运行期由 i18n::loadCatalog() 读入内存。
+#
+# 上游的每一个 .po 都转：语言下拉列表是按资源清单里的 locale/*.json 自动
+# 生成的（见 src/lincity-ng/MainMenu.cpp 的 updateOptionsMenu），所以打包了
+# 几个目录，选项菜单里就有几个语言（外加 en 和 autodetect）。
+#
+# 转不出来的（.po 格式不对）跳过并警告，不让整个构建失败：那个语言就用
+# 英文 msgid 运行。
 mkdir -p "$OUT_DIR/locale"
-python3 "$SCRIPT_DIR/po2json.py" \
-  "$DATA_DIR/locale/zh_CN.po" "$OUT_DIR/locale/zh_CN.json" \
-  || die "po2json.py 转换 data/locale/zh_CN.po 失败"
+locale_count=0
+locale_failed=0
+for po in "$DATA_DIR"/locale/*.po; do
+  [ -e "$po" ] || die "data/locale/ 里没有 .po 文件"
+  base="$(basename "$po" .po)"
+  if out=$(python3 "$SCRIPT_DIR/po2json.py" \
+             "$po" "$OUT_DIR/locale/$base.json" 2>&1); then
+    locale_count=$((locale_count + 1))
+    printf '  %-8s %s\n' "$base" \
+      "$(printf '%s\n' "$out" | sed -n 's/^ *messages=/messages=/p')"
+  else
+    echo "警告: data/locale/$base.po 转换失败，已跳过该语言：" >&2
+    printf '%s\n' "$out" | sed 's/^/  /' >&2
+    rm -f "$OUT_DIR/locale/$base.json"
+    locale_failed=$((locale_failed + 1))
+  fi
+done
+
+# 消息目录里的 "language" 字段必须是目录名（也就是语言代码）：运行期用它
+# 找帮助文档（src/lincity-ng/HelpWindow.cpp 的 getHelpFile）和显示当前语
+# 言（MainMenu.cpp 的 languageDisplayName）。上游 hu.po 的头部写的是
+# "Language: Hungarian"，那会让匈牙利语的帮助文档找不到（help/Hungarian/
+# 不存在，会回退英文），所以这里统一改成目录名。
+#
+# po2json.py 写 JSON 的格式（indent=1, sort_keys=True, ensure_ascii=False）
+# 和这里一样，所以重写之后的文件与原来逐字节相同（除了 language 字段）。
+python3 - "$OUT_DIR/locale" <<'PYEOF' || die "修正消息目录的语言名失败"
+import io, json, os, sys
+
+locale_dir = sys.argv[1]
+for name in sorted(os.listdir(locale_dir)):
+    if not name.endswith('.json'):
+        continue
+    path = os.path.join(locale_dir, name)
+    with io.open(path, encoding='utf-8') as f:
+        data = json.load(f)
+    want = os.path.splitext(name)[0]
+    have = data.get('language')
+    if have == want:
+        continue
+    data['language'] = want
+    with io.open(path, 'w', encoding='utf-8') as f:
+        json.dump(data, f, ensure_ascii=False, sort_keys=True, indent=1)
+        f.write('\n')
+    print('  %-8s language %s -> %s' % (name, have, want))
+PYEOF
 
 # 图片（.png + .xml；.svg/.xcf 等美术源文件不要）
 mkdir -p "$OUT_DIR/images"
@@ -157,11 +210,18 @@ rsync -a --prune-empty-dirs \
   --include='*/' --include='*.scn.gz' --exclude='*' \
   "$DATA_DIR/opening/" "$OUT_DIR/opening/"
 
-# 帮助文档（本轮只发英文）
-mkdir -p "$OUT_DIR/help/en"
+# 帮助文档（所有语言）
+#
+# 上游自带 14 种语言的翻译（ca cs de el en es fr gd gl nl pt_BR ru sv tr），
+# 还有中文（zh_CN）。帮助窗口按界面语言取文档（src/lincity-ng/HelpWindow.cpp
+# 的 getHelpFile），取不到就回退英文 —— 所以整棵目录树都要打包。
+#
+# 上游的翻译里有 3 个土耳其语的 XML 是坏的（标签不配对），它们在下面的
+# 校验里被跳过：该主题回退英文，而不是让整个构建失败。
+mkdir -p "$OUT_DIR/help"
 rsync -a --prune-empty-dirs \
   --include='*/' --include='*.xml' --exclude='*' \
-  "$DATA_DIR/help/en/" "$OUT_DIR/help/en/"
+  "$DATA_DIR/help/" "$OUT_DIR/help/"
 
 # ------------------------------------------------------- GUI XML 变换 -------
 
@@ -195,19 +255,50 @@ done
 
 # ------------------------------------------------------------ XML 校验 -------
 
+# 校验一个 XML 文件。
+# 第二个参数是 quiet：quiet=1 时不打印解析器的错误信息（调用者自己打印
+# 一条更清楚的警告）。
 validate_xml() {
-  local f="$1"
+  local f="$1" quiet="${2:-0}"
   if [ -n "$XMLLINT" ]; then
-    "$XMLLINT" --noout "$f"
+    if [ "$quiet" = "1" ]; then
+      "$XMLLINT" --noout "$f" 2>/dev/null
+    else
+      "$XMLLINT" --noout "$f"
+    fi
   else
-    python3 -c 'import sys, xml.etree.ElementTree as ET; ET.parse(sys.argv[1])' "$f"
+    if [ "$quiet" = "1" ]; then
+      python3 -c 'import sys, xml.etree.ElementTree as ET; ET.parse(sys.argv[1])' \
+        "$f" 2>/dev/null
+    else
+      python3 -c 'import sys, xml.etree.ElementTree as ET; ET.parse(sys.argv[1])' \
+        "$f"
+    fi
   fi
 }
 
 xml_checked=0
+xml_skipped=0
 while IFS= read -r -d '' f; do
-  validate_xml "$f" || die "XML 校验失败: $f"
-  xml_checked=$((xml_checked + 1))
+  case "$f" in
+    "$OUT_DIR/help/"*)
+      # 上游的翻译里有几个坏文件（标签不配对）。它们不能进资源清单：该
+      # 主题会回退到英文文档（HelpWindow::getHelpFile 的回退链），而不是
+      # 让整个构建失败。上游的文件一个字都不改。
+      if validate_xml "$f" 1; then
+        xml_checked=$((xml_checked + 1))
+      else
+        echo "警告: 跳过 data/help/${f#"$OUT_DIR/help/"}" \
+          "（XML 解析失败，该主题回退英文）" >&2
+        rm -f "$f"
+        xml_skipped=$((xml_skipped + 1))
+      fi
+      ;;
+    *)
+      validate_xml "$f" || die "XML 校验失败: $f"
+      xml_checked=$((xml_checked + 1))
+      ;;
+  esac
 done < <(find "$OUT_DIR/gui" "$OUT_DIR/images" "$OUT_DIR/help" \
               "$OUT_DIR/sounds" "$OUT_DIR/music" -type f -name '*.xml' -print0)
 
@@ -233,13 +324,26 @@ fi
 
 # ------------------------------------------------- 字形覆盖检查（fontTools）---
 #
-# 游戏中会出现的每一个字符都必须能被 sans.ttf（DejaVu Sans）或
-# NotoSansSC-Regular.otf 画出来，否则界面上会出现豆腐块（tofu）。
-# 检查的字符集：
-#   * data/locale/zh_CN.po 的全部字符（消息目录的原文和译文）
-#   * data/gui/**/*.xml 的全部字符（界面上的文字）
+# 游戏中会出现的每一个字符都必须能被游戏当时加载的字体画出来，否则界面上
+# 会出现豆腐块（tofu）。
 #
-# 缺字就让脚本失败，并把缺字列出来。
+# 关键是**按语言**判定：CJK 字体（NotoSansSC-Regular.otf）只是 sans.ttf 的
+# 回退字体，而且只在需要它的语言下才加载（见 src/lincity-ng/main.cpp 的
+# needsCjkFont()）。所以不能把两套字体的码位并成一把梭：日语界面不加载
+# CJK 字体时，假名必须 sans 自己有。
+#
+# 每种语言检查的字符集：
+#   * data/locale/<语言>.po 的全部字符（消息目录的原文和译文）
+#   * data/help/<语言>/*.xml 的全部字符（该语言的帮助文档）
+#   * data/gui/**/*.xml 的全部字符（界面上的文字，每种语言都要显示）
+#
+# 判定：
+#   * 不加载 CJK 字体的语言：字符必须全部被 sans.ttf 覆盖，否则是硬错误
+#     （那个字符在屏幕上一定是豆腐块，而 sans.ttf 不会重新子集化）。
+#   * 加载 CJK 字体的语言（zh_*/zh/ja_*/ja）：sans.ttf 没有的字符由 CJK
+#     字体补。如果连 CJK 字体也没有 —— 但完整的源字体有 —— 那只是入库的
+#     子集过时了（scripts/subset-font.py 要重新跑），是警告；只有连完整
+#     的源字体都没有的字符才是硬错误。
 
 python3 - "$DATA_DIR" "$OUT_DIR" <<'PYEOF' || die "字形覆盖检查失败（见上面的输出）"
 import glob, io, os, sys
@@ -258,40 +362,116 @@ def codepoints(path):
     return cps
 
 
-primary = codepoints(os.path.join(out_dir, 'fonts', 'sans.ttf'))
-fallback = codepoints(os.path.join(out_dir, 'fonts', 'NotoSansSC-Regular.otf'))
-covered = primary | fallback
+def read_chars(path):
+    """The code points of a file.  The control characters are not glyphs."""
+    with io.open(path, encoding='utf-8', errors='replace') as f:
+        return {ord(c) for c in f.read() if ord(c) >= 0x20 and ord(c) != 0x7f}
 
-# The characters of the message catalogue.
-texts = []
-po = os.path.join(data_dir, 'locale', 'zh_CN.po')
-if os.path.exists(po):
-    texts.append(io.open(po, encoding='utf-8').read())
-json_path = os.path.join(out_dir, 'locale', 'zh_CN.json')
-if os.path.exists(json_path):
-    texts.append(io.open(json_path, encoding='utf-8').read())
 
-# The characters of the GUI documents.
+# The primary font of the game (DejaVu Sans) and the CJK fallback font.
+sans = codepoints(os.path.join(out_dir, 'fonts', 'sans.ttf'))
+cjk = codepoints(os.path.join(out_dir, 'fonts', 'NotoSansSC-Regular.otf'))
+
+# The complete source font of the CJK fallback is not in the repository (it is
+# 13MB); the repository has a subset of it.  When the complete font is
+# available, the check can tell "the subset is out of date" from "the
+# character does not exist at all".
+cjk_source = None
+for candidate in (os.environ.get('LINCITY_CJK_SOURCE_FONT'),
+                   os.path.expanduser('~/Library/Fonts/NotoSansSC.ttf'),
+                   os.path.expanduser('~/.local/share/fonts/NotoSansSC.ttf')):
+    if candidate and os.path.exists(candidate):
+        try:
+            cjk_source = codepoints(candidate)
+        except Exception:
+            cjk_source = None
+        break
+
+
+def needs_cjk(lang):
+    """The languages that load the CJK font (see needsCjkFont() in
+    src/lincity-ng/main.cpp).  Only they may use it to fill the gaps of the
+    primary font."""
+    return (lang == 'zh' or lang.startswith('zh_')
+            or lang == 'ja' or lang.startswith('ja_'))
+
+
+# The characters of the GUI documents: they are shown in every language.
+gui_chars = set()
 for pattern in ('gui/*.xml', 'gui/dialogs/*.xml'):
     for name in sorted(glob.glob(os.path.join(data_dir, pattern))):
-        texts.append(io.open(name, encoding='utf-8').read())
+        gui_chars |= read_chars(name)
 
-used = set()
-for text in texts:
-    used.update(ord(ch) for ch in text)
+# The languages: every message catalogue and every help directory.
+languages = set()
+for name in sorted(glob.glob(os.path.join(data_dir, 'locale', '*.po'))):
+    languages.add(os.path.splitext(os.path.basename(name))[0])
+help_root = os.path.join(data_dir, 'help')
+if os.path.isdir(help_root):
+    for name in sorted(os.listdir(help_root)):
+        if os.path.isdir(os.path.join(help_root, name)):
+            languages.add(name)
+languages = sorted(languages)
 
-# The control characters and the space are not glyphs.
-used = {cp for cp in used if cp >= 0x20 and cp != 0x7f}
+print('字形覆盖检查: %d 种语言, sans.ttf %d 码位, NotoSansSC %d 码位'
+      % (len(languages), len(sans), len(cjk)))
 
-missing = sorted(cp for cp in used if cp not in covered)
-print('字形覆盖检查: %d 个字符, sans.ttf %d 码位, NotoSansSC %d 码位'
-      % (len(used), len(primary), len(fallback)))
-if missing:
-    print('缺少 %d 个字形:' % len(missing))
-    for cp in missing[:80]:
-        print('  U+%04X  %s' % (cp, chr(cp)))
+errors = 0
+stale = 0
+for lang in languages:
+    used = set(gui_chars)
+    po = os.path.join(data_dir, 'locale', lang + '.po')
+    if os.path.exists(po):
+        used |= read_chars(po)
+    helpdir = os.path.join(help_root, lang)
+    if os.path.isdir(helpdir):
+        for name in sorted(glob.glob(os.path.join(helpdir, '*.xml'))):
+            used |= read_chars(name)
+
+    # The characters that the primary font does not have.
+    gap = used - sans
+    if not gap:
+        print('  %-8s %5d 个字符  sans.ttf 全覆盖' % (lang, len(used)))
+        continue
+
+    if not needs_cjk(lang):
+        # The CJK font is not loaded for this language: every one of these
+        # characters would be a tofu on the screen.
+        print('  %-8s %5d 个字符  sans.ttf 缺 %d 个（该语言不加载 CJK 字体）'
+              % (lang, len(used), len(gap)))
+        for cp in sorted(gap)[:80]:
+            print('      U+%04X  %s' % (cp, chr(cp)))
+        errors += 1
+        continue
+
+    # The language loads the CJK font: it fills the gaps of the primary font.
+    missing = gap - cjk
+    if not missing:
+        print('  %-8s %5d 个字符  sans.ttf 缺 %d 个，由 CJK 字体补上'
+              % (lang, len(used), len(gap)))
+        continue
+    if cjk_source is not None and not missing <= cjk_source:
+        # Not even the complete font has these characters: they are lost.
+        print('  %-8s %5d 个字符  缺 %d 个（sans.ttf 和 CJK 字体都没有）'
+              % (lang, len(used), len(missing)))
+        for cp in sorted(missing)[:80]:
+            print('      U+%04X  %s' % (cp, chr(cp)))
+        errors += 1
+        continue
+    # The characters are in the complete font, but not in the subset that is
+    # shipped: the subset has to be generated again.
+    print('  %-8s %5d 个字符  CJK 字体子集缺 %d 个（需要重新子集化）'
+          % (lang, len(used), len(missing)))
+    stale += 1
+
+if errors:
+    print('字形覆盖检查: %d 种语言有缺字' % errors)
     sys.exit(1)
-print('字形覆盖检查: 0 缺字')
+if stale:
+    print('字形覆盖检查: 0 硬缺字，但 %d 种语言的 CJK 字体子集需要重新生成'
+          % stale)
+else:
+    print('字形覆盖检查: 0 缺字')
 PYEOF
 
 # ----------------------------------------------------------- 资源清单 --------
@@ -371,6 +551,9 @@ printf '%-12s %8s %12s\n' "TOTAL" "$n" "$s"
 echo
 echo "GUI XML: $gui_count 个 data/gui/*.xml + $dialog_count 个 data/gui/dialogs/*.xml 已变换"
 echo "XML 校验: $xml_checked 个文件全部通过（$( [ -n "$XMLLINT" ] && echo xmllint || echo python3 ElementTree )）"
+[ "$xml_skipped" -gt 0 ] && \
+  echo "XML 跳过: $xml_skipped 个帮助文档解析失败（上游的坏翻译，该主题回退英文）"
+echo "消息目录: $locale_count 个 .po 已转换（$locale_failed 个失败）"
 echo "options.xml if-NLS: $nls_note"
 [ "$WRITE_MANIFEST" -eq 1 ] && [ "$HAVE_PYTHON" -eq 1 ] && echo "清单: web/assets/assets.json + web/assets/assets.idx"
 echo

@@ -1,0 +1,23 @@
+<?xml version="1.0"?>
+<!-- MT: machine translated (2026-12-08), please review. -->
+<Document style="helpdocument">
+	<p style="htitle">陶器厂</p>
+	<p style="hp">陶器厂使用矿石、矿山和劳动力来生产物品。它们不必连接交通设施，但当然必须位于有矿石、矿山和劳动力的市场范围内，并且能够接收物品。</p>
+	<p style="hp">当窑炉冒烟时，你就知道陶器厂正在运作。</p>
+
+  <p style="hp">这是陶器厂</p>
+   <img src="images/tiles/pottery0.png" halign="center"/>
+
+  <p style="hp">这是它的图标</p>
+   <img src="images/gui/buttonpanel/industry/pottery.png" halign="center"/>
+
+	<p style="hsubtitle">公式</p>
+	<p style="hp">11 矿石 + 2 矿山 + 35 劳动力 =&gt; 35 物品</p>
+
+  <p style="hsubtitle">另请参阅：</p>
+	<li><a href="transport">交通</a></li>
+	<li><a href="ore">矿石</a></li>
+	<li><a href="coal">矿山</a></li>
+	<li><a href="labor">劳动力</a></li>
+	<li><a href="market">市场</a></li>
+</Document>

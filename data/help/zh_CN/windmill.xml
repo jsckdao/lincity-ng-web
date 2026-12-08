@@ -1,0 +1,32 @@
+<?xml version="1.0"?>
+<!-- MT: machine translated (2026-12-08), please review. -->
+<Document style="helpdocument">
+	<p style="htitle">风车</p>
+	<p style="hp">木质风车为居民区和农场提供电力。它们能让农民更高效地加工食品，并提升居民区的宜居性。</p>
+	<p style="hp">为居民区供电会促使那里的人使用更多物品。</p>
+	<p style="hp">风车发电还需要劳动力。如果风车的劳动力不足，发电量就会减少；没有劳动力时则完全无法发电。</p>
+	<p style="hp">风车有两种形式。</p>
+
+  <p style="hp">风车有两种形式：</p>
+   <img src="images/gui/buttonpanel/power/windmills.png" halign="center"/>
+
+  <p style="hp">第一种是低科技的“木质”风车。它为当地社区提供低压电力：</p>
+   <img src="images/tiles/windmill1w.png" halign="center"/>
+
+  <p style="hp">第二种是“现代”风电场型风车。它为城市电网提供高压电力：</p>
+   <img src="images/tiles/windmill1g.png" halign="center"/>
+	<p style="hp">你建造哪种类型的风车，取决于当时的科技等级。</p>
+
+	<p style="hsubtitle">公式</p>
+	<p style="hp">低科技：10 劳动力 =&gt; 450 低压 + 4.5 低压 * 科技</p>
+	<p style="hp">高科技：15 劳动力 =&gt; 450 高压 + 4.5 高压 * 科技</p>
+
+  <p style="hsubtitle">另见：</p>
+	<li><a href="power">电力</a></li>
+	<li><a href="substation">变电所</a></li>
+	<li><a href="powerline">电力线</a></li>
+	<li><a href="tech-level">科技等级</a></li>
+	<li><a href="msb-power">电力覆盖层</a></li>
+	<li><a href="powerscoal">燃煤发电站</a></li>
+	<li><a href="powerssolar">太阳能发电站</a></li>
+</Document>

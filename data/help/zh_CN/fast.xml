@@ -1,0 +1,12 @@
+<?xml version="1.0"?>
+<!-- MT: machine translated (2026-12-08), please review. -->
+<Document style="helpdocument">
+	<p style="htitle">快速速度</p>
+   <img src="images/gui/speed/faster.png" halign="center"/>
+	<p style="hp">这是快速速度按钮。它会使游戏以最快的速度运行。在快速运行的电脑上使用快速模式时应格外小心；“情况”可能发展得非常迅速！</p>
+
+  <p style="hsubtitle">另请参阅：</p>
+	<li><a href="pause">暂停按钮</a></li>
+	<li><a href="medium">中等速度</a></li>
+	<li><a href="slow">缓慢速度</a></li>
+</Document>

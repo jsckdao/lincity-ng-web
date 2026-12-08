@@ -1,0 +1,16 @@
+<?xml version="1.0"?>
+<!-- MT: machine translated (2026-12-08), please review. -->
+<Document style="helpdocument">
+	<p style="htitle">游戏目标</p>
+	<p style="hp">赢得游戏有 2 种方式：</p>
+	<li>达到 <a href="sustain">实现可持续经济（之后仍可继续游戏）</a> ，之后仍可继续游戏。</li>
+	<li>用 <a href="rocket">乘坐宇宙飞船</a> 将所有人口疏散到另一颗星球，然后游戏结束。</li>
+	<p style="hp">目前只有一种失败方式：</p>
+	<li>所有人因饥荒或污染而死亡。（你知道至少需要 2 个人才能繁衍出人口；-)</li>
+	<p style="hp">你需要提升科技等级，以解锁新的建筑和产业。你必须管理人口增长，满足各种需求，并维持经济平衡。</p>
+
+  <p style="hsubtitle">另请参阅：</p>
+	<li><a href="tutorial-basics">初步步骤</a></li>
+	<li><a href="tutorial-advanced">高级功能</a></li>
+	<li><a href="tutorial-scenario">预设场景</a></li>
+</Document>

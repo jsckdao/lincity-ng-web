@@ -1,0 +1,28 @@
+<?xml version="1.0"?>
+<!-- MT: machine translated (2026-12-08), please review. -->
+<Document style="helpdocument">
+	<p style="htitle">磨坊</p>
+	<p style="hp">磨坊将食品、矿山和劳动力转化为物品。食品？……在这个游戏中，棉花和羊毛也算作食品。</p>
+	<p style="hp">磨坊会消耗大量食品，因此如果不考虑这一点，很容易出现食品短缺。（拥有风车时，这个问题会小一些，因为风车可以为农场供电，使其效率更高）</p>
+	<p style="hp">磨坊不必连接交通设施。如果未连接，则必须位于一个有矿山、劳动力和食品的市场范围内。你可以根据建筑中冒出的烟和蒸汽判断磨坊是否正在运转。</p>
+
+  <p style="hp">这是一座正在运转的磨坊</p>
+   <img src="images/tiles/mill1.png" halign="center"/>
+
+  <p style="hp">这是一座未运转的磨坊</p>
+   <img src="images/tiles/mill0.png" halign="center"/>
+
+  <p style="hp">这是它的图标</p>
+   <img src="images/gui/buttonpanel/parks/mills.png" halign="center"/>
+
+	<p style="hsubtitle">公式</p>
+	<p style="hp">(1 矿山或 60 低压) + 37 食品 + 35 劳动力 =&gt; 75 物品</p>
+
+  <p style="hsubtitle">另请参阅：</p>
+	<li><a href="goods">物品</a></li>
+	<li><a href="food">食品</a></li>
+	<li><a href="coal">矿山</a></li>
+	<li><a href="labor">劳动力</a></li>
+	<li><a href="transport">交通</a></li>
+	<li><a href="windmill">风车</a></li>
+</Document>

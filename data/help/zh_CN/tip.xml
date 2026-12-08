@@ -1,0 +1,28 @@
+<?xml version="1.0"?>
+<!-- MT: machine translated (2026-12-08), please review. -->
+<Document style="helpdocument">
+	<p style="htitle">垃圾场（垃圾填埋场）</p>
+	<p style="hp">垃圾场提供放置垃圾的地方。如果市场中的垃圾堆积过多，就必须焚烧其中一部分。这会造成大量污染，因此应避免让垃圾不断堆积。</p>
+	<p style="hp">随着垃圾场逐渐被填满，它会慢慢变成一座小山，填满后覆盖草皮。</p>
+	<p style="hp">清理城市后，可以重新挖出垃圾场里的垃圾，并在森林、电气化农场和回收中心进行处理。</p>
+	<p style="hp">通常可以点击垃圾场来查看它是否正在运作</p>
+
+  <p style="hp">这是一个垃圾场</p>
+   <img src="images/tiles/tip0.png" halign="center"/>
+
+  <p style="hp">这是它的图标</p>
+   <img src="images/gui/buttonpanel/mining/trash.png" halign="center"/>
+
+	<p style="hsubtitle">公式</p>
+	<p style="hp">1: 200 废物 =&gt; 200 掩埋废物</p>
+	<p style="hp">2: 200 掩埋废物 =&gt; 200 废物</p>
+	<p style="hp">垃圾场以废物库存的 20% 为目标。如果废物库存超过 20%，则应用公式 1。如果废物库存少于 20%，则应用公式 2。</p>
+	<p style="hp">掩埋废物每天按每年 0.5% 的速率衰减。</p>
+
+  <p style="hsubtitle">另请参阅：</p>
+	<li><a href="waste">废物</a></li>
+	<li><a href="market">市场</a></li>
+	<li><a href="commune">森林</a></li>
+	<li><a href="farm">农场</a></li>
+	<li><a href="recycle">回收中心</a></li>
+</Document>

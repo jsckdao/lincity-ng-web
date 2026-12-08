@@ -1,0 +1,19 @@
+<?xml version="1.0"?>
+<!-- MT: machine translated (2026-12-08), please review. -->
+<Document style="helpdocument">
+	<p style="htitle">铁轨</p>
+	<p style="hp">铁轨是最简单、最便宜的交通方式，运量也最低。另一方面，它们不会产生污染。</p>
+
+  <p style="hp">这是一条铁轨</p>
+   <img src="images/tiles/trackud.png" halign="center"/>
+
+  <p style="hp">这是它的图标</p>
+   <img src="images/gui/buttonpanel/transport/tracks.png" halign="center"/>
+
+	<p style="hsubtitle">公式</p>
+	<p style="hp">3 低压 =&gt; 0</p>
+	<p style="hp">如果一条铁轨上的废物超过 90%，它就会消耗 100 废物并产生 50 污染。</p>
+
+  <p style="hsubtitle">另请参阅：</p>
+	<li><a href="transport">交通</a></li>
+</Document>

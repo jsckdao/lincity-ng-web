@@ -1,0 +1,15 @@
+<?xml version="1.0"?>
+<!-- MT: machine translated (2026-12-08), please review. -->
+<Document style="helpdocument">
+	<p style="htitle">劳动力</p>
+	<p style="hp">居住在居民区的人口提供劳动力。大多数区域都需要劳动力才能运转。</p>
+	<p style="hp">市场可以提供劳动力；你可以让市场位于你希望供应的区域范围内。当然，市场也必须从某处获得劳动力。市场通过两种方式获得劳动力。首先，如果范围内有居民区，它会根据人口数量以及需要共享劳动力的市场数量，按比例向市场供应劳动力。第二种方式是通过交通。一定距离之外、劳动力过剩的市场会将一部分劳动力投入运输。任何与该交通线路相连且劳动力不足的市场，都会获取沿着铁轨、道路或铁路流动的劳动力。</p>
+	<p style="hp">如果市场的劳动力达到“饱和”，它就会停止接收居民区的劳动力。在这种情况下，如果范围内没有其他未饱和的市场，这些人就会失业。</p>
+	<p style="hp">居民区范围内设有医疗中心时，会增加向当地市场提供的劳动力数量。</p>
+
+  <p style="hsubtitle">另请参阅：</p>
+	<li><a href="commodities">商品</a></li>
+	<li><a href="residential">居民区</a></li>
+	<li><a href="transport">交通</a></li>
+	<li><a href="market">市场</a></li>
+</Document>

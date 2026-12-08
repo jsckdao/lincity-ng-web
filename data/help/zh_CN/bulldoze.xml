@@ -1,0 +1,16 @@
+<?xml version="1.0"?>
+<!-- MT: machine translated (2026-12-08), please review. -->
+<Document style="helpdocument">
+	<p style="htitle">拆除</p>
+	<p style="hp">要拆除某个区域，请选择拆除按钮，然后点击想要清除的区域。拆除需要花费资金。建设区域时，建造和拆除的费用会显示在屏幕左下角。</p>
+	<p style="hp">有些事物（例如纪念碑）的拆除费用非常高。拆除费用不仅考虑清除物品的实际成本，还会考虑政治成本。例如，拆除纪念碑时，还需要支付抗议者和诉讼费用。</p>
+	<p style="hp">拆除时按住 CTRL 键，可以拆除更大的区域。</p>
+
+  <p style="hp">这是推土机图标。</p>
+   <img src="images/gui/buttonpanel/base/bulldozer.png" halign="center"/>
+
+  <p style="hsubtitle">另请参阅：</p>
+	<li><a href="evacuate">疏散</a></li>
+	<li><a href="transport">交通</a></li>
+	<li><a href="river">河流/水源</a></li>
+</Document>

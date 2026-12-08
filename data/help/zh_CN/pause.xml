@@ -1,0 +1,12 @@
+<?xml version="1.0"?>
+<!-- MT: machine translated (2026-12-08), please review. -->
+<Document style="helpdocument">
+	<p style="htitle">暂停按钮</p>
+	<p style="hp">这是暂停按钮。它会暂停游戏。</p>
+	<p style="hp">再次点击此按钮即可重新开始游戏。</p>
+
+  <p style="hsubtitle">另请参阅：</p>
+	<li><a href="slow">慢速</a></li>
+	<li><a href="medium">中速</a></li>
+	<li><a href="fast">快速</a></li>
+</Document>

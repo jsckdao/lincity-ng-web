@@ -1,0 +1,17 @@
+<?xml version="1.0"?>
+<!-- MT: machine translated (2026-12-08), please review. -->
+<Document style="helpdocument">
+	<p style="htitle">高级功能</p>
+
+	<p style="hsubtitle">市场与交通</p>
+	<p style="hp">在主屏幕上双击市场会打开一个窗口，用于控制 <b> 市场与交通之间的交换</b>。</p>
+	<li>买入是指市场向交通购买（因此市场库存会增加）</li>
+	<li>卖出则相反。</li>
+	<p style="hp">此功能很少使用，除非你想精确地阻止某件事发生。</p>
+
+	<p style="hsubtitle">可持续发展</p>
+	<p style="hp">小窗口的第四个标签页显示了可持续发展的进度条。</p>
+	<p style="hp">在让游戏长时间运行并查看是否达到可持续状态之前，强烈建议先保存游戏。如果发生严重问题（例如饥荒），你可以从保存的游戏重新开始 :-)</p>
+	<p style="hp">查看所有市场的总库存（带进度条的小窗口）应该能避免大麻烦。偶尔检查经济小窗口中的可持续发展进度就足够了。</p>
+	<li>提示：小心市场中的贫民区和废物……</li>
+</Document>

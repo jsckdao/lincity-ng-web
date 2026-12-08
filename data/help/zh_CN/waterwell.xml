@@ -1,0 +1,17 @@
+<?xml version="1.0"?>
+<!-- MT: machine translated (2026-12-08), please review. -->
+<Document style="helpdocument">
+	<p style="htitle">水井</p>
+	<p style="hp">水井提供淡水。水通过交通网络沿地下管道流动。缺水将带来与缺少食品相同的后果。相关信息显示在饥荒覆盖层/小地图中。注意，过重的污染会使水无法饮用。</p>
+
+	<p style="hsubtitle">公式</p>
+	<p style="hp">0 =&gt; 1600 水源</p>
+	<p style="hp">如果水井下方有部分地块为沙漠，产水量会按比例减少。</p>
+
+  <p style="hsubtitle">另请参阅：</p>
+	<li><a href="food">食品</a></li>
+	<li><a href="water">水源</a></li>
+	<li><a href="transport">交通</a></li>
+	<li><a href="msb-starve">饥荒覆盖层</a></li>
+	<li><a href="pollution">污染</a></li>
+</Document>

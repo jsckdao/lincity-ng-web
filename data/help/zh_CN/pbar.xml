@@ -1,0 +1,13 @@
+<?xml version="1.0"?>
+<!-- MT: machine translated (2026-12-08), please review. -->
+<Document style="helpdocument">
+	<p style="htitle">数据</p>
+	<p style="hp">这是小窗口的第二个标签页</p>
+	<p style="hp">它显示全市的一些统计数据及其近期变化。</p>
+	<p style="hp">右侧的条形表示增长，左侧的条形表示下降。条形的大小表示变化幅度。良好的变化以绿色显示，不良的变化以红色显示。但请注意，过犹不及未必是好事。</p>
+	<p style="hp">使用向上和向下滚动按钮查看不同的条形。</p>
+
+  <p style="hsubtitle">另请参阅：</p>
+	<li><a href="commodities">商品</a></li>
+	<li><a href="msb-transport">交通叠加层</a></li>
+</Document>

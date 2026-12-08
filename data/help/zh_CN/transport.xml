@@ -1,0 +1,21 @@
+<?xml version="1.0"?>
+<!-- MT: machine translated (2026-12-08), please review. -->
+<Document style="helpdocument">
+	<p style="htitle">交通</p>
+	<p style="hp">Lincity 中有三种交通方式：铁轨、道路和铁路。</p>
+	<p style="hp">还有第四种形式，即“跳过田野”前往市场。这是一种短距离交易形式，之后不再称为交通。不过，它非常重要，因此你应该重新阅读 <a href="market"> 市场</a>。</p>
+	<p style="hp">铁轨、道路和铁路用于在不同区域之间运输食品、劳动力、物品、矿山、矿石、钢铁和废物。市场之间的运输、超出市场覆盖范围的建筑所需运输（通常不是个好主意），以及特定建筑所需的运输：</p>
+	<p style="hp">交通网络可以接收、分配和运送任何类型的商品，但通过电力线传输的高压电力除外。所有通往交通网络内部以及从交通网络出发的运输步骤都要求区域直接相邻。市场的运作方式有所不同。</p>
+	<p style="hp">要使用交通方式跨越河流，只需在河流上建造交通设施，就会形成桥梁。桥梁比普通交通设施昂贵得多。</p>
+	<p style="hp">道路和铁路会产生年度维护费用和污染（运输大量废物时污染会加剧）。</p>
+
+  <p style="hsubtitle">另请参阅：</p>
+	<li><a href="track">铁轨</a></li>
+	<li><a href="road">道路</a></li>
+	<li><a href="rail">铁路</a></li>
+	<li><a href="market">市场</a></li>
+	<li><a href="powerline">电力线</a></li>
+	<li><a href="commodities">商品</a></li>
+	<li><a href="finance">财务窗口</a></li>
+	<li><a href="msb-transport">交通叠加层</a></li>
+</Document>

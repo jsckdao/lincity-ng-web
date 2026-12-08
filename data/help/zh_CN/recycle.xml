@@ -1,0 +1,23 @@
+<?xml version="1.0"?>
+<!-- MT: machine translated (2026-12-08), please review. -->
+<Document style="helpdocument">
+	<p style="htitle">回收中心</p>
+	<p style="hp">回收中心将废物转化为矿石。收集废物并将其转化为原矿需要消耗劳动力、电力（低压）和资金。它们可以用来清理之前填满的垃圾场。</p>
+	<p style="hp">如果有一些磨坊来弥补损失，回收中心的效率低于 100% 时，也可以维持可持续经济（即不再开采更多矿石等）。</p>
+
+  <p style="hp">这是一个回收中心</p>
+   <img src="images/tiles/recycle-centre.png" halign="center"/>
+
+  <p style="hp">这是它的图标</p>
+   <img src="images/gui/buttonpanel/mining/recycling.png" halign="center"/>
+
+	<p style="hsubtitle">公式</p>
+	<p style="hp">34 劳动力 + 250 低压 + 500 废物 =&gt; (500 矿石 + 10 钢铁) * 效率</p>
+	<p style="hp">效率 = .1 + .005 * 科技等级（科技等级达到 140 时上限为 .8）</p>
+	<p style="hp">如果库存容量不足以容纳矿石/钢铁，多余部分就会被丢弃，因此废物仍然可以得到处理。请注意，这可能导致附近的钢铁厂进行浪费性生产，因为回收中心在丢弃钢铁的同时也会生产钢铁。</p>
+
+  <p style="hsubtitle">另请参阅：</p>
+	<li><a href="commodities">商品</a></li>
+	<li><a href="power">电力</a></li>
+	<li><a href="transport">交通</a></li>
+</Document>

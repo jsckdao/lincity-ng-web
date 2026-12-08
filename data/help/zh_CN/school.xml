@@ -1,0 +1,27 @@
+<?xml version="1.0"?>
+<!-- MT: machine translated (2026-12-08), please review. -->
+<Document style="helpdocument">
+	<p style="htitle">学校</p>
+	<p style="hp">学校与大学类似，利用劳动力和物品生产科技。它们所需的劳动力和物品远少于大学，但产出的科技点也远少于大学。如果可以选择在某个区域建造四或五所学校，或建造一所大学，通常（但并非总是）建造大学更好。</p>
+	<p style="hp">学校不需要连接交通，但必须位于市场的覆盖范围内，由市场提供足够的劳动力和物品，使学校能够运作。</p>
+	<p style="hp">学校需要资金维持运作。点击资金按钮，即可查看上一年的总成本。</p>
+	<p style="hp">像平常一样点击学校，就能查看其何时正在运作。</p>
+
+  <p style="hp">这是一所学校</p>
+   <img src="images/tiles/school0.png" halign="center"/>
+
+  <p style="hp">这是它的图标</p>
+   <img src="images/gui/buttonpanel/misc/book.png" halign="center"/>
+
+	<p style="hsubtitle">公式</p>
+	<p style="hp">200 劳动力 + 75 物品 =&gt; .0002 科技点 + 25 废物</p>
+	<p style="hp">一所学校最多可维持 ~10 科技点（&lt;100）或 ~5 科技点（&gt;100）</p>
+
+  <p style="hsubtitle">另请参阅：</p>
+	<li><a href="tech-level">科技等级</a></li>
+	<li><a href="market">市场</a></li>
+	<li><a href="university">大学</a></li>
+	<li><a href="transport">交通</a></li>
+	<li><a href="goods">物品</a></li>
+	<li><a href="labor">劳动力</a></li>
+</Document>

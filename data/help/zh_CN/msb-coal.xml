@@ -1,0 +1,21 @@
+<?xml version="1.0"?>
+<!-- MT: machine translated (2026-12-08), please review. -->
+<Document style="helpdocument">
+	<p style="htitle">煤炭覆盖层</p>
+   <img src="images/gui/mapview/roundbuttons/round_coal.png" halign="center"/>
+	<p style="hp">煤炭小屏幕显示城市地下的煤炭储量。煤层以灰色背景上的红色和绿色显示。你必须在煤层附近建造煤矿，才能开采其中的煤炭。</p>
+	<p style="hp">第一次查看此信息时，你必须进行煤炭勘测，费用为一百万货币单位。之后再次查看该信息无需费用。</p>
+	<p style="hp">在小屏幕上左键点击可重新定位主窗口。按下 'v' 或点击大型覆盖层按钮可切换覆盖层模式。</p>
+
+  <p style="hsubtitle">另见：</p>
+	<li><a href="mini-screen">小地图</a></li>
+	<li><a href="msb-cricket">运动覆盖层</a></li>
+	<li><a href="msb-fire">火灾覆盖层</a></li>
+	<li><a href="msb-health">健康覆盖层</a></li>
+	<li><a href="msb-normal">土地利用覆盖层</a></li>
+	<li><a href="msb-pol">污染覆盖层</a></li>
+	<li><a href="msb-power">电力覆盖层</a></li>
+	<li><a href="msb-starve">饥荒覆盖层</a></li>
+	<li><a href="msb-transport">交通覆盖层</a></li>
+	<li><a href="msb-ub40">失业覆盖层</a></li>
+</Document>

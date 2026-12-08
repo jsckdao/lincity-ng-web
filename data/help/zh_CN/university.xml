@@ -1,0 +1,29 @@
+<?xml version="1.0"?>
+<!-- MT: machine translated (2026-12-08), please review. -->
+<Document style="helpdocument">
+	<p style="htitle">大学</p>
+	<p style="hp">大学有助于提高你的科技等级。在此过程中，它们会消耗物品和劳动力。对于相同的物品／劳动力投入，大学产出的科技比学校更多。然而，大学需要消耗大量物品和劳动力，运营成本也相当高，因此你必须具备足够的经济和工业能力来供应它们。</p>
+	<p style="hp">你需要若干所大学，才能将科技等级提升至接近 100%</p>
+	<p style="hp">大学不需要连接交通；只要有充足的劳动力和物品，它们就能从范围内的市场获得全部所需物资。</p>
+
+	<p style="hsubtitle">注意</p>
+	<p style="hp">每所大学都必须配备 4 所学校，为其提供学生。</p>
+
+  <p style="hp">这是一所大学</p>
+   <img src="images/tiles/university.png" halign="center"/>
+
+  <p style="hp">这是它的图标</p>
+   <img src="images/gui/buttonpanel/misc/university.png" halign="center"/>
+
+	<p style="hsubtitle">公式</p>
+	<p style="hp">250 劳动力 + 750 物品 =&gt; .0004 科技 + 250 废物</p>
+	<p style="hp">一所大学最多可维持约 20 科技（&lt;100）或约 10 科技（&gt;100）</p>
+
+  <p style="hsubtitle">另请参阅：</p>
+	<li><a href="tech-level">科技等级</a></li>
+	<li><a href="market">市场</a></li>
+	<li><a href="transport">交通</a></li>
+	<li><a href="goods">物品</a></li>
+	<li><a href="labor">劳动力</a></li>
+	<li><a href="school">学校</a></li>
+</Document>

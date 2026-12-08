@@ -263,7 +263,11 @@ catalogName(const std::string& language) {
 /** True when the language needs a font that DejaVu Sans does not have. */
 static bool
 needsCjkFont(const std::string& language) {
-  return language.compare(0, 3, "zh_") == 0 || language == "zh";
+  // Chinese and Japanese: DejaVu Sans has neither the hanzi nor the kana.
+  // The CJK font is a fallback of "sans" and is only fetched for these
+  // languages (see loadLanguage below).
+  return language == "zh" || language.compare(0, 3, "zh_") == 0
+    || language == "ja" || language.compare(0, 3, "ja_") == 0;
 }
 
 /**
@@ -288,10 +292,27 @@ detectLanguage() {
  */
 static void
 loadLanguage(const std::string& language, std::function<void()> done) {
-  const std::string localePath = "locale/" + language + ".json";
-  const bool wantCatalog = (language != "en" && language != "C")
+  // The catalogue of a language can be named after its region ("de_DE"),
+  // while the catalogue that is shipped is named after the language alone
+  // ("de").  The browser reports "de-DE", so the region has to be dropped
+  // when there is no catalogue for it.  The fallback is resolved here,
+  // before the catalogue is requested, so that only one catalogue is
+  // fetched.
+  std::string catalog = language;
+  if(catalog != "en" && catalog != "C") {
+    const std::string::size_type regionPos = catalog.find('_');
+    if(regionPos != std::string::npos) {
+      const std::string bare = catalog.substr(0, regionPos);
+      if(!assets::exists("locale/" + catalog + ".json")
+        && assets::exists("locale/" + bare + ".json"))
+        catalog = bare;
+    }
+  }
+
+  const std::string localePath = "locale/" + catalog + ".json";
+  const bool wantCatalog = (catalog != "en" && catalog != "C")
     && assets::exists(localePath);
-  const bool wantCjk = wantCatalog && needsCjkFont(language);
+  const bool wantCjk = wantCatalog && needsCjkFont(catalog);
 
   std::vector<std::string> needed;
   if(wantCatalog) needed.push_back(localePath);

@@ -1,0 +1,27 @@
+<?xml version="1.0"?>
+<!-- MT: machine translated (2026-12-08), please review. -->
+<Document style="helpdocument">
+	<p style="htitle">电力线</p>
+	<p style="hp">电力线将太阳能发电站、燃煤发电站和现代风车的电力输送至变电所或工业区。</p>
+	<p style="hp">电力线会从铁轨、道路、铁路和河流下方穿过（宽度均为 1）。如果电力线铺设在交通区域或河流区域的两侧，它们会像连接在一起一样运作。通常，你得先推土挖掉一部分河道才能跨越河流——这很贵！当电力线彼此对齐并连接时，电能包就会从一侧跳到另一侧。</p>
+
+  <p style="hp">这是一条电力线</p>
+   <img src="images/tiles/powerlvd.png" halign="center"/>
+
+  <p style="hp">这是它的图标</p>
+   <img src="images/gui/buttonpanel/power/powerlines.png" halign="center"/>
+
+  <p style="hp">这是它的地图视图叠加图标</p>
+   <img src="images/gui/mapview/roundbuttons/round_electrics.png" halign="center"/>
+
+	<p style="hsubtitle">公式</p>
+	<p style="hp">1 高压 =&gt; 0</p>
+
+  <p style="hsubtitle">另请参阅：</p>
+	<li><a href="power">电力</a></li>
+	<li><a href="substation">变电所</a></li>
+	<li><a href="windmill">风车</a></li>
+	<li><a href="powerscoal">燃煤发电站</a></li>
+	<li><a href="powerssolar">太阳能发电站</a></li>
+	<li><a href="msb-power">电力叠加图</a></li>
+</Document>

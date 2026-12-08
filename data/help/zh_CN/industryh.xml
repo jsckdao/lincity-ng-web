@@ -1,0 +1,26 @@
+<?xml version="1.0"?>
+<!-- MT: machine translated (2026-12-08), please review. -->
+<Document style="helpdocument">
+	<p style="htitle">重工业（钢铁厂）</p>
+	<p style="hp">钢铁厂利用矿石、电力和劳动力生产钢铁。矿石和劳动力可通过连接的交通网络或市场获得。</p>
+	<p style="hp">钢铁厂有两种供电方式。第一种是燃煤，第二种是使用电力，包括来自连接交通网络但效率较低的低压电力，或直接来自电力线的高压电力。在厂内燃煤需要更多劳动力。风车提供的电力仅够勉强使用。</p>
+	<p style="hp">钢铁厂会造成严重污染。你可以点击钢铁厂查看它是否在正常工作，动画也会时不时开始播放。</p>
+
+  <p style="hp">这是钢铁厂</p>
+   <img src="images/tiles/industryhl1.png" halign="center"/>
+
+  <p style="hp">这是它的图标</p>
+   <img src="images/gui/buttonpanel/industry/heavyindustry2.png" halign="center"/>
+
+	<p style="hsubtitle">公式</p>
+	<p style="hp">(3600 高压 或 7200 低压) + 28 劳动力 + 612 矿石 =&gt; 36 钢铁</p>
+	<p style="hp">(3600 高压 或 7200 低压 或 72 煤) + 46 劳动力 + 612 矿石 =&gt; 36 钢铁</p>
+	<p style="hp">28 劳动力 + 612 矿石 =&gt; 7 钢铁</p>
+
+  <p style="hsubtitle">另请参阅：</p>
+	<li><a href="pollution">污染</a></li>
+	<li><a href="transport">交通</a></li>
+	<li><a href="power">电力</a></li>
+	<li><a href="coal">煤</a></li>
+	<li><a href="ore">矿石</a></li>
+</Document>

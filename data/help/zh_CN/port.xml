@@ -1,0 +1,35 @@
+<?xml version="1.0"?>
+<!-- MT: machine translated (2026-12-08), please review. -->
+<Document style="helpdocument">
+	<p style="htitle">港口</p>
+	<p style="hp">港口让你用资金进出口物品、钢铁、矿石、矿山和食品。</p>
+	<p style="hp">你可以双击港口选择贸易内容。这会打开一个对话框，其中的选项框可用于选择进口和出口的商品。如果某种商品的“购买”和“卖出”选项都被选中或都未被选中，则不会进口或出口该商品。在勾选相应选项框之前，港口不会进口或出口任何物品。</p>
+	<p style="hp">由于国际供需和政治局势会发生变化，某种商品的贸易有时可能会随机受到多年限制。贸易受到限制时，港口对话框中对应的选项框会显示为红色。如果城市中有多个港口，同样的贸易限制会适用于所有港口。</p>
+	<p style="hp">进口需要花钱，出口可以赚钱。大批量出口的价格有折扣，因此大量出口某种商品时，每单位获得的资金会减少。大批量进口不享受折扣。</p>
+	<p style="hp">港口的东侧必须全程与河流相连。</p>
+	<p style="hp">活跃的港口会提供一些科技。注意：出口商对大批量出口给予折扣。</p>
+	<p style="hp">港口可以进出口大量物资。如果想限制进出口量，可以考虑使用容量较小的交通方式（如道路或铁轨）将港口连接到城市的其他区域，或者将港口设在市场的服务范围内。</p>
+
+  <p style="hp">这是一个港口</p>
+   <img src="images/tiles/ex_port.png" halign="center"/>
+
+  <p style="hp">这是它的图标</p>
+   <img src="images/gui/buttonpanel/transport/port.png" halign="center"/>
+
+	<p style="hsubtitle">公式</p>
+	<p style="hp">出口：库存的 50% =&gt; 资金</p>
+	<p style="hp">进口：资金 =&gt; 剩余容量的 50%</p>
+	<p style="hp">每次进口或出口都会消耗 100 劳动力。</p>
+	<p style="hp">如果同时进行进口和出口，则会产出 .0002 科技，最多可维持约 10 科技 &lt;100 或约 5 科技 &gt;100。</p>
+	<p style="hp">如果某种商品的库存低于 6.67%，则不会出口该商品。如果某种商品的库存高于 93.33%，则不会进口该商品。</p>
+
+  <p style="hsubtitle">另请参阅：</p>
+	<li><a href="river">河流/水源</a></li>
+	<li><a href="transport">交通</a></li>
+	<li><a href="market">市场</a></li>
+	<li><a href="food">食品</a></li>
+	<li><a href="coal">矿山</a></li>
+	<li><a href="ore">矿石</a></li>
+	<li><a href="goods">物品</a></li>
+	<li><a href="steel">钢铁</a></li>
+</Document>

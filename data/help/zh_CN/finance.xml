@@ -1,0 +1,12 @@
+<?xml version="1.0"?>
+<!-- MT: machine translated (2026-12-08), please review. -->
+<Document style="helpdocument">
+	<p style="htitle">财务窗口</p>
+	<p style="hp">左键单击此窗口将打开「全球财务收支」、上一个窗口中称为「其他花费」的明细，以及「人口成本」窗口。使用向上和向下滚动按钮在这些窗口之间切换。</p>
+	<p style="hp">财务窗口每年一月一日更新一次。数字对应上一年的收入或支出。</p>
+	<p style="hp">「总计」数字是你账户中的资金余额。出现「赤字」时，有些事情将无法进行。</p>
+
+  <p style="hsubtitle">另请参阅：</p>
+	<li><a href="housing">人口窗口</a></li>
+	<li><a href="other-costs">其他花费</a></li>
+</Document>

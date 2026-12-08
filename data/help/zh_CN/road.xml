@@ -1,0 +1,21 @@
+<?xml version="1.0"?>
+<!-- MT: machine translated (2026-12-08), please review. -->
+<Document style="helpdocument">
+	<p style="htitle">道路</p>
+	<p style="hp">道路的运载量高于铁轨，但不及铁路。它们造成的污染也比铁路多。道路的购置和维护成本都比铁路低——它们肯定有存在的理由！</p>
+
+  <p style="hp">这是一条道路</p>
+   <img src="images/tiles/roadud.png" halign="center"/>
+
+  <p style="hp">这是它的图标</p>
+   <img src="images/gui/buttonpanel/transport/road.png" halign="center"/>
+
+	<p style="hsubtitle">公式</p>
+	<p style="hp">3 低压 =&gt; 0</p>
+	<p style="hp">1/32 物品 =&gt; 1/32 废物</p>
+	<p style="hp">如果一条道路的废物超过 90%，那么它会消耗 100 废物并产生 50 污染。</p>
+
+  <p style="hsubtitle">另见：</p>
+	<li><a href="transport">交通</a></li>
+	<li><a href="pollution">污染</a></li>
+</Document>

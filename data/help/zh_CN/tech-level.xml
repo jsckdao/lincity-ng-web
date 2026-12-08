@@ -1,0 +1,18 @@
+<?xml version="1.0"?>
+<!-- MT: machine translated (2026-12-08), please review. -->
+<Document style="helpdocument">
+	<p style="htitle">科技等级</p>
+	<p style="hp">你城市的科技等级决定了许多事情，例如你可以建造什么，以及某些流程的效率。</p>
+	<p style="hp">要提升科技，你必须建造纪念碑、学校和大学，并为其提供适当的投入品。</p>
+	<p style="hp">当科技等级很低时，你只能建造纪念碑。当其中一些纪念碑存在一段时间后，就会研发出学校。学校产生的科技比纪念碑更多。</p>
+	<p style="hp">当科技等级达到更高数值时，就会研发出大学。大学产生的科技比学校更多，但会消耗大量资源。</p>
+	<p style="hp">科技越多，衰退得越快。这意味着，你想让科技等级越高，就需要越多学校和大学。</p>
+	<p style="hp">此外，请注意，如果因某种原因需要拆除一两所大学（或大学突然陷入资源匮乏），你的科技等级很可能开始下降。</p>
+	<p style="hp">火箭成功发射的概率百分比等于你的科技等级。</p>
+
+  <p style="hsubtitle">另请参阅：</p>
+	<li><a href="monument">纪念碑</a></li>
+	<li><a href="school">学校</a></li>
+	<li><a href="university">大学</a></li>
+	<li><a href="rocket">火箭发射台</a></li>
+</Document>

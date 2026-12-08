@@ -1,0 +1,28 @@
+<?xml version="1.0"?>
+<!-- MT: machine translated (2026-12-08), please review. -->
+<Document style="helpdocument">
+	<p style="htitle">农场</p>
+	<p style="hp">农场种植供人食用的食品，并为磨坊提供原材料。</p>
+	<p style="hp">农场的生产取决于地下水。有水的地块呈绿色，其他地块呈黄褐色（类似沙漠或裸地）。</p>
+
+  <p style="hp">这是一个农场</p>
+   <img src="images/tiles/farm0.png" halign="center"/>
+
+  <p style="hp">这是它的图标</p>
+   <img src="images/gui/buttonpanel/parks/farm.png" halign="center"/>
+	<p style="hp">农场需要劳动力，才能生产超过最低数量的食品。提供电力（低压）可提高产出。通电的农场可以灌溉干燥土壤，还会消耗废物。谨防农业用水量过高。</p>
+
+	<p style="hsubtitle">公式</p>
+	<p style="hp">13 劳动力 + 50 低压 =&gt; 550 食品 + 5.5 食品 * 科技</p>
+	<p style="hp">13 劳动力 =&gt; 132 食品</p>
+	<p style="hp">如果农场的肥力低于 100%，其食品产量也会按比例降低。通电的农场可以通过每个沙漠地块消耗 50 水源来弥补肥力不足。</p>
+	<p style="hp">与大多数其他建筑不同，当公式无法完全适用时，农场会按比例调整公式。</p>
+
+  <p style="hsubtitle">另请参阅：</p>
+	<li><a href="food">食品</a></li>
+	<li><a href="market">市场</a></li>
+	<li><a href="tech-level">科技等级</a></li>
+	<li><a href="transport">交通</a></li>
+	<li><a href="commodities">商品</a></li>
+	<li><a href="power">电力</a></li>
+</Document>

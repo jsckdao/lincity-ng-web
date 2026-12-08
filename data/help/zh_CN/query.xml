@@ -1,0 +1,17 @@
+<?xml version="1.0"?>
+<!-- MT: machine translated (2026-12-08), please review. -->
+<Document style="helpdocument">
+	<p style="htitle">查询</p>
+	<p style="hp">使用此工具并点击相关建筑，即可查看建筑信息。</p>
+	<p style="hp">信息将显示在右下角，而不是小地图中。</p>
+	<p style="hp">按 'g' 显示地下信息。'm' 和 'n' 可切换可选页面。</p>
+	<p style="hp">即使已选择其他工具，你也可以随时右键点击地图来使用查询工具。</p>
+	<p style="hp">使用此工具不会产生任何费用。</p>
+
+  <p style="hp">查询：</p>
+   <img src="images/gui/buttonpanel/base/pointer.png" halign="center"/>
+
+  <p style="hsubtitle">另请参阅：</p>
+	<li><a href="controls">操作控制</a></li>
+	<li><a href="help">Lincity 帮助</a></li>
+</Document>

@@ -1,0 +1,17 @@
+<?xml version="1.0"?>
+<!-- MT: machine translated (2026-12-08), please review. -->
+<Document style="helpdocument">
+	<p style="htitle">失业覆盖图</p>
+   <img src="images/gui/mapview/roundbuttons/round_ub40.png" halign="center"/>
+	<p style="hp">失业小地图会显示居民区（红色或绿色）和建筑（黄色或灰色）</p>
+	<p style="hp">亮绿色表示该居民区没有失业。颜色越深的绿色和越亮的红色表示所示居民区的失业情况越严重（此处人口相对于劳动力数量过多）。</p>
+	<p style="hp">亮黄色表示建筑需要劳动力却无法获得（此处人口过少）。在此小地图中，没有劳动力问题的建筑会显示为灰色。</p>
+	<p style="hp">在小地图上单击左键可重新定位主窗口。按下 'v' 或单击大型覆盖图按钮可切换覆盖图模式。</p>
+
+  <p style="hsubtitle">另请参阅：</p>
+	<li><a href="mini-screen">小地图</a></li>
+	<li><a href="transport">交通</a></li>
+	<li><a href="market">市场</a></li>
+	<li><a href="msb-normal">土地利用覆盖图</a></li>
+	<li><a href="msb-transport">交通覆盖图</a></li>
+</Document>

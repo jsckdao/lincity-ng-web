@@ -1,0 +1,17 @@
+<?xml version="1.0"?>
+<!-- MT: machine translated (2026-12-08), please review. -->
+<Document style="helpdocument">
+	<p style="htitle">屏幕概览</p>
+	<p style="hp"><b>左上角</b> 包含一个图标停靠栏，其中有工具（查询和推土机）以及游戏中可获得的所有建筑。</p>
+	<li>左键点击图标可打开抽屉，查看更多内容。</li>
+	<li>右键点击图标可获取相关帮助。</li>
+	<li>只需将鼠标指针停留片刻，就会弹出迷你帮助信息。</li>
+	<p style="hp"><b>左下角</b> 是游戏速度控制区</p>
+	<p style="hp"><b>右下角</b> 包含所有“信息工具”：带4个标签页和2个滚动按钮的小屏幕，下方还有显示各种信息的迷你图标。点击它们查看具体情况。</p>
+	<p style="hp">试试键盘和鼠标（左键、中键、右键和滚轮……），按 F1 查看帮助。</p>
+
+  <p style="hsubtitle">另请参阅：</p>
+	<li><a href="tutorial-basics">初步步骤</a></li>
+	<li><a href="tutorial-advanced">高级功能</a></li>
+	<li><a href="tutorial-scenario">预设场景</a></li>
+</Document>

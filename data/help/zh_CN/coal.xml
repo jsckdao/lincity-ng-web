@@ -1,0 +1,17 @@
+<?xml version="1.0"?>
+<!-- MT: machine translated (2026-12-08), please review. -->
+<Document style="helpdocument">
+	<p style="htitle">煤</p>
+	<p style="hp">燃煤发电站使用煤来发电（电力）。陶器厂、磨坊和铁匠也使用煤来制造物品。重工业（钢铁厂）在无法获得电力时使用煤。</p>
+	<p style="hp">煤由煤矿从地下开采。煤炭储量有限，你可以使用煤炭储量按钮查看（参见煤矿）。</p>
+	<p style="hp">聚落也会提供少量“煤”。实际上，这是用轮伐林木材烧制的木炭。它们只能提供少量木炭，足够几家陶器厂和铁匠使用。</p>
+
+  <p style="hsubtitle">另请参阅：</p>
+	<li><a href="commodities">商品</a></li>
+	<li><a href="coalmine">煤矿</a></li>
+	<li><a href="powerscoal">燃煤发电站</a></li>
+	<li><a href="commune">森林</a></li>
+	<li><a href="pottery">陶器厂</a></li>
+	<li><a href="blacksmith">铁匠</a></li>
+	<li><a href="msb-coal">煤炭分布图</a></li>
+</Document>

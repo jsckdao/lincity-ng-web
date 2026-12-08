@@ -1,0 +1,21 @@
+<?xml version="1.0"?>
+<!-- MT: machine translated (2026-12-08), please review. -->
+<Document style="helpdocument">
+	<p style="htitle">小地图</p>
+	<p style="hp">小地图以缩小的比例显示整个游戏区域。点击下方的小按钮后，可显示整个游戏区域的污染程度等信息。</p>
+	<p style="hp">右键点击小地图下方的各个按钮，可打开相应的帮助页面。</p>
+	<p style="hp">白色边框的方框显示主屏幕覆盖的区域。</p>
+	<p style="hp">大型覆盖图按钮会将小地图内容叠加到主屏幕上</p>
+
+  <p style="hsubtitle">另请参阅：</p>
+	<li><a href="msb-coal">矿山覆盖图</a></li>
+	<li><a href="msb-cricket">运动覆盖图</a></li>
+	<li><a href="msb-fire">火灾覆盖图</a></li>
+	<li><a href="msb-health">健康覆盖图</a></li>
+	<li><a href="msb-normal">土地利用覆盖图</a></li>
+	<li><a href="msb-pol">污染覆盖图</a></li>
+	<li><a href="msb-power">电力覆盖图</a></li>
+	<li><a href="msb-starve">饥荒覆盖图</a></li>
+	<li><a href="msb-transport">交通覆盖图</a></li>
+	<li><a href="msb-ub40">失业覆盖图</a></li>
+</Document>

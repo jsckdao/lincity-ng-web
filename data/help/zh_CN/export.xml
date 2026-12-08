@@ -1,0 +1,18 @@
+<?xml version="1.0"?>
+<!-- MT: machine translated (2026-12-08), please review. -->
+<Document style="helpdocument">
+	<p style="htitle">进出口区域</p>
+	<p style="hp">进口和出口的运作方式相同，只是进口需要花钱，出口则能赚钱。两者都需要港口。因此，下面将只详细介绍出口。</p>
+	<p style="hp">要出口货物，港口必须与道路相连。</p>
+	<p style="hp">它们 <b>必须</b> 沿着右侧与河流相连。</p>
+	<p style="hp">出口区域会接收提供给它的所有货物。如果你需要出口，但想限制出口量，可以使用容量较小的运输工具、延长运输路线，或让产品经由市场转运。你需要尝试不同的交通配置，找到合适的方案。</p>
+
+  <p style="hsubtitle">另请参阅：</p>
+	<li><a href="port">港口</a></li>
+	<li><a href="transport">交通</a></li>
+	<li><a href="market">市场</a></li>
+	<li><a href="coal">煤炭</a></li>
+	<li><a href="ore">矿石</a></li>
+	<li><a href="goods">物品</a></li>
+	<li><a href="steel">钢铁</a></li>
+</Document>

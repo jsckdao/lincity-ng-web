@@ -1,0 +1,15 @@
+<?xml version="1.0"?>
+<!-- MT: machine translated (2026-12-08), please review. -->
+<Document style="helpdocument">
+	<p style="htitle">疏散</p>
+	<p style="hp">要疏散建筑，请选择疏散按钮，然后使用扫帚疏散所有珍贵物资。疏散操作免费，会将所有储存物资推向相邻的交通地块和周边市场。</p>
+	<p style="hp">后果包括生产停滞和／或污染，以及当地居民挨饿</p>
+	<p style="hp">某些建筑（如铁轨、道路、铁轨、垃圾填埋场等）无法疏散。</p>
+	<p style="hp">耗尽的矿区和煤矿会在坍塌前自动疏散</p>
+
+  <p style="hp">这是疏散图标</p>
+   <img src="images/gui/buttonpanel/base/broom.png" halign="center"/>
+
+  <p style="hsubtitle">另见：</p>
+	<li><a href="bulldoze">推平</a></li>
+</Document>

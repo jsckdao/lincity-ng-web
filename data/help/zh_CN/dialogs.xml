@@ -1,0 +1,20 @@
+<?xml version="1.0"?>
+<!-- MT: machine translated (2026-12-08), please review. -->
+<Document style="helpdocument">
+	<p style="htitle">信息标签页帮助</p>
+
+	<p style="hsubtitle">地图标签页</p>
+	<li><a href="mini-screen">小地图</a></li>
+
+	<p style="hsubtitle">市场标签页</p>
+	<li><a href="pbar">资源状态栏</a></li>
+
+	<p style="hsubtitle">资金标签页</p>
+	<li><a href="finance">财务</a></li>
+	<li><a href="other-costs">其他成本</a></li>
+	<li><a href="housing">人口</a></li>
+
+	<p style="hsubtitle">经济标签页</p>
+	<li><a href="economy">经济图表</a></li>
+	<li><a href="sustain">可持续性进度窗口</a></li>
+</Document>

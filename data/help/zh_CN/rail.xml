@@ -1,0 +1,22 @@
+<?xml version="1.0"?>
+<!-- MT: machine translated (2026-12-08), please review. -->
+<Document style="helpdocument">
+	<p style="htitle">铁路</p>
+	<p style="hp">铁路的运量甚至比道路更大，产生的污染也略少于道路。不过，铁路的购买和维护成本相当高。当你需要长距离运输大量物资时，铁路非常值得这笔开支。</p>
+
+  <p style="hp">这是铁路</p>
+   <img src="images/tiles/railud.png" halign="center"/>
+
+  <p style="hp">这是它的图标</p>
+   <img src="images/gui/buttonpanel/transport/rails2.png" halign="center"/>
+
+	<p style="hsubtitle">公式</p>
+	<p style="hp">3 低压 =&gt; 0</p>
+	<p style="hp">1/16 物品 =&gt; 1/16 废物</p>
+	<p style="hp">1/128 钢铁 =&gt; 1/128 废物</p>
+	<p style="hp">如果一条铁轨产生的废物超过 90%，它就会消耗 100 废物并产生 50 污染。</p>
+
+  <p style="hsubtitle">另请参阅：</p>
+	<li><a href="transport">交通</a></li>
+	<li><a href="pollution">污染</a></li>
+</Document>

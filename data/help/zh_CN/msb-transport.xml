@@ -1,0 +1,23 @@
+<?xml version="1.0"?>
+<!-- MT: machine translated (2026-12-08), please review. -->
+<Document style="helpdocument">
+	<p style="htitle">交通叠加层</p>
+   <img src="images/gui/mapview/roundbuttons/round_road.png" halign="center"/>
+	<p style="hp">交通小界面显示城市 <a href="track">铁轨</a>、 <a href="road">道路</a> 和 <a href="rail">铁路</a>上的物品数量。</p>
+	<p style="hp">点击图标可在流量和数量等级之间切换。使用向上和向下滚动按钮浏览各种商品。你也可以按 'm'/'n' 键，或将鼠标悬停在缩略地图上时使用鼠标滚轮</p>
+	<p style="hp">蓝色表示处于某个 <a href="market">市场</a>范围内的建筑。</p>
+	<p style="hp">在小屏幕上左键单击可重新定位主窗口。按 'v' 或点击大型叠加层按钮可切换叠加层模式。</p>
+
+  <p style="hsubtitle">另请参阅：</p>
+	<li><a href="mini-screen">缩略地图</a></li>
+	<li><a href="msb-coal">矿山叠加层</a></li>
+	<li><a href="msb-cricket">运动叠加层</a></li>
+	<li><a href="msb-fire">火灾叠加层</a></li>
+	<li><a href="msb-health">健康叠加层</a></li>
+	<li><a href="msb-normal">土地利用叠加层</a></li>
+	<li><a href="msb-pol">污染叠加层</a></li>
+	<li><a href="msb-power">电力叠加层</a></li>
+	<li><a href="msb-starve">饥荒叠加层</a></li>
+	<li><a href="msb-transport">交通叠加层</a></li>
+	<li><a href="msb-ub40">失业叠加层</a></li>
+</Document>

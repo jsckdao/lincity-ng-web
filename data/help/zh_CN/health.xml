@@ -1,0 +1,31 @@
+<?xml version="1.0"?>
+<!-- MT: machine translated (2026-12-08), please review. -->
+<Document style="helpdocument">
+	<p style="htitle">医疗中心</p>
+	<p style="hp">医疗中心为居民区提供医疗保障。</p>
+	<p style="hp">医疗保障会让居民区成为更宜居的居住地，因污染相关疾病而死亡的人更少，而且居住在那里的人能为周边地区提供更高效率的劳动力（他们因病缺勤的时间更少）。</p>
+	<p style="hp">运营医疗中心的成本很高。不过，它们能降低“非正常死亡”的成本，还能提供额外的所得税（前提是有供人们工作的地方）。</p>
+	<p style="hp">建造医疗中心后，需要三个月才能开始运作。它们会消耗物品。</p>
+	<p style="hp">医疗中心需要连接到交通网络，或处于市场的服务范围内。</p>
+	<p style="hp">要查看医疗保障范围，请点击“迷你屏幕”上方（显示屏右下角）的医疗图标。</p>
+
+  <p style="hp">这是一座医疗中心</p>
+   <img src="images/tiles/health.png" halign="center"/>
+
+  <p style="hp">这是它的图标</p>
+   <img src="images/gui/buttonpanel/misc/health.png" halign="center"/>
+
+  <p style="hp">这是它的地图视图叠加图标</p>
+   <img src="images/gui/mapview/roundbuttons/round_health.png" halign="center"/>
+
+	<p style="hsubtitle">公式</p>
+	<p style="hp">6 劳动力 + 40 物品 =&gt; 13 废物</p>
+
+  <p style="hsubtitle">另请参阅：</p>
+	<li><a href="residential">居住区</a></li>
+	<li><a href="pollution">污染</a></li>
+	<li><a href="labor">劳动力</a></li>
+	<li><a href="goods">物品</a></li>
+	<li><a href="transport">交通</a></li>
+	<li><a href="msb-health">健康覆盖图层</a></li>
+</Document>

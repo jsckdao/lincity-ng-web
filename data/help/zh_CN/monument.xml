@@ -1,0 +1,23 @@
+<?xml version="1.0"?>
+<!-- MT: machine translated (2026-12-08), please review. -->
+<Document style="helpdocument">
+	<p style="htitle">纪念碑</p>
+	<p style="hp">纪念碑为发明家提供学习和灵感的汇聚点。你建造的每座纪念碑都会加快科技增长，但随着科技等级接近 40%，其效果会降至零。</p>
+	<p style="hp">建造纪念碑需要提供劳动力，而且需要大量劳动力。因此，它们有助于控制失业。这只是解决失业问题的短期办法，因为纪念碑建成后不会再使用任何劳动力。</p>
+	<p style="hp">你可以点击纪念碑并查看数据窗口（中央偏上），了解建造进度。建造过程中，图像也会发生变化。共有 6 幅图像展示从 0% 到 100% 的各个建造阶段。</p>
+	<p style="hp">提示：若想避免纪念碑从某个地区抽走过多劳动力，导致其他地区缺乏劳动力，可以将纪念碑建在远离其他地区的地方，或在紧急情况下使用疏散工具。</p>
+
+  <p style="hp">这是一座纪念碑</p>
+   <img src="images/tiles/monument5.png" halign="center"/>
+
+  <p style="hp">这是它的图标</p>
+   <img src="images/gui/buttonpanel/parks/monument.png" halign="center"/>
+
+	<p style="hsubtitle">公式</p>
+	<p style="hp">100 劳动力 =&gt; 0（建造期间）</p>
+	<p style="hp">一座纪念碑最多每 3 天产出 .0001 科技，科技产出之间的天数会随科技等级成比例增加。</p>
+
+  <p style="hsubtitle">另请参阅：</p>
+	<li><a href="labor">劳动力</a></li>
+	<li><a href="evacuate">疏散</a></li>
+</Document>

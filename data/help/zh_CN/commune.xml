@@ -1,0 +1,28 @@
+<?xml version="1.0"?>
+<!-- MT: machine translated (2026-12-08), please review. -->
+<Document style="helpdocument">
+	<p style="htitle">森林</p>
+	<p style="hp">森林（又称公社）是将树林伐成木炭以生产木炭的地区（这里与矿山相同）。它们还会少量生产矿石和钢铁。</p>
+	<p style="hp">你可能需要「几」个公社，才能为陶器厂、铁匠和磨坊等区域提供足够的矿山和钢铁。</p>
+	<p style="hp">如果一个公社连续 10 年都没有产出，它就会被关闭，该区域会变成停车场。</p>
+	<p style="hp">公社的矿山产量取决于地下水，除非通过交通获得新鲜水源。（有水源的格子为绿色，其他格子则像沙漠一样呈黄褐色。）</p>
+
+  <p style="hp">这是一个公社</p>
+   <img src="images/tiles/commune1.png" halign="center"/>
+
+  <p style="hp">这是它的图标</p>
+   <img src="images/gui/buttonpanel/mining/commune.png" halign="center"/>
+
+	<p style="hsubtitle">公式</p>
+	<p style="hp">0 =&gt; 3 矿山 + 6 矿石 + 2（每 20 天）钢铁</p>
+	<p style="hp">如果没有足够产能生产某种商品，其他商品仍可继续生产。</p>
+	<p style="hp">如果一个公社的肥力低于 100%，其矿山产量也会按比例减少。每消费 5 水源便可弥补一个沙漠格子的肥力不足。</p>
+	<p style="hp">如果一个公社的废物库存至少为 15%，它将消耗 20 废物，并可能生产 1 矿石。</p>
+
+  <p style="hsubtitle">另请参阅：</p>
+	<li><a href="pottery">陶器厂</a></li>
+	<li><a href="blacksmith">铁匠</a></li>
+	<li><a href="mill">磨坊</a></li>
+	<li><a href="oremine">矿山</a></li>
+	<li><a href="steel">钢铁</a></li>
+</Document>

@@ -1,0 +1,21 @@
+<?xml version="1.0"?>
+<!-- MT: machine translated (2026-12-08), please review. -->
+<Document style="helpdocument">
+	<p style="htitle">人口窗口</p>
+	<p style="hp">这是人口窗口。</p>
+	<p style="hp">该窗口显示 9 项统计数据：</p>
+	<li>总计 - 显示你城市的的人口。</li>
+	<li>有家的 - 显示你城市中居住在居民区的总人数。</li>
+	<li>无家的 - 显示无家可归或住在贫民区的人数。</li>
+	<li>贫民区 - 显示你城市中贫民区的数量。</li>
+	<li>异常死亡 - 显示上个月因饥荒或污染而死亡的人数。</li>
+	<li>失业人数 - 显示上个月失业的人数。</li>
+	<li>比率 - 显示你城市人口中失业者的百分比。</li>
+	<li>饥荒人数 - 显示上个月挨饿的人数。</li>
+	<li>比率 - 显示你城市人口中挨饿人口的百分比。</li>
+	<p style="hp">左键单击此窗口的标题，可在财务、其他成本和住房窗口之间切换。</p>
+
+  <p style="hsubtitle">另请参阅：</p>
+	<li><a href="finance">财务窗口</a></li>
+	<li><a href="other-costs">其他成本</a></li>
+</Document>

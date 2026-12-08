@@ -12,6 +12,10 @@ character set is built from
   * every non-ASCII character of the GUI XML (data/gui/**/*.xml) -- there are
     a few strings that are not marked translatable, and contributor names in
     data/gui/creditslist.xml;
+  * every non-ASCII character of the help documents (--help-dir, e.g.
+    data/help/zh_CN) -- the help documents are not translated through the
+    message catalogue, so the Chinese help text has to be in the subset
+    itself, or it would be tofu;
   * printable ASCII and the CJK punctuation, so that a mixed string renders
     even when the primary font lacks a glyph;
   * optionally the GB2312 level-1 set (--gb2312-level1, 4437 characters),
@@ -98,6 +102,10 @@ def main(argv=None):
                              '(may be given several times)')
     parser.add_argument('--gui-dir', default=None,
                         help='also scan this directory tree for XML characters')
+    parser.add_argument('--help-dir', action='append', default=[],
+                        help='also scan this directory tree of help documents '
+                             'for XML characters (may be given several '
+                             'times, e.g. --help-dir data/help/zh_CN)')
     parser.add_argument('--gb2312-level1', action='store_true',
                         help='include the GB2312 level-1 character set')
     parser.add_argument('--no-ascii', action='store_true',
@@ -118,6 +126,8 @@ def main(argv=None):
     chars |= catalog_chars(args.catalog)
     if args.gui_dir:
         chars |= xml_chars(args.gui_dir)
+    for help_dir in args.help_dir:
+        chars |= xml_chars(help_dir)
     if args.gb2312_level1:
         chars |= gb2312_level1()
 

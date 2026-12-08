@@ -1,0 +1,10 @@
+<?xml version="1.0"?>
+<!-- MT: machine translated (2026-12-08), please review. -->
+<Document style="helpdocument">
+	<p style="htitle">经济图表</p>
+	<p style="hp">此图表包含四条彩色曲线，分别显示最重要的经济因素。</p>
+	<li><span color="brown">人口</span>	（棕色）棕色线代表你的人口。它以对数刻度显示。</li>
+	<li><span color="blue">无住房人口</span> （蓝色）蓝线代表住房需求。图表高度与“无住房”人口的平方根成正比。</li>
+	<li><span color="yellow">失业</span> （黄色）实心黄色“柱条”表示存在失业。该图的刻度会随你的人口变化。该图采用实心样式，以吸引你的注意。</li>
+	<li><span color="red">饥荒</span> （红色）实心红色“柱条”表示存在饥荒。该图的刻度会随你的人口变化。该图采用实心样式，以吸引你的注意。该柱条绘制在失业柱条上方。</li>
+</Document>

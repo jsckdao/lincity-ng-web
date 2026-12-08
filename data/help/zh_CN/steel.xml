@@ -1,0 +1,17 @@
+<?xml version="1.0"?>
+<!-- MT: machine translated (2026-12-08), please review. -->
+<Document style="helpdocument">
+	<p style="htitle">钢铁</p>
+	<p style="hp">钢铁通常由重工业（钢铁厂）生产。你必须达到足够的科技等级才能建造钢铁厂。在此之前，公社是你唯一的钢铁来源。公社会生产少量钢铁（由矿石加工而来），因此你通常需要多个公社才能提供足够的钢铁。</p>
+	<p style="hp">铁匠使用钢铁制造物品。轻工业也使用钢铁生产工具和商品。轻工业无需钢铁也能运转，但产出会大幅减少。</p>
+	<p style="hp">火箭需要大量钢铁，主要用于建造发射点。</p>
+	<p style="hp">铁路也需要钢铁进行维护</p>
+
+  <p style="hsubtitle">另请参阅：</p>
+	<li><a href="commodities">商品</a></li>
+	<li><a href="commune">森林</a></li>
+	<li><a href="blacksmith">铁匠</a></li>
+	<li><a href="industryh">重工业（钢铁厂）</a></li>
+	<li><a href="industryl">轻工业区</a></li>
+	<li><a href="rail">铁路</a></li>
+</Document>

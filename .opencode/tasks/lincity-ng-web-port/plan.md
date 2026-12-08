@@ -545,6 +545,16 @@ python3 wasm-deps/p4/check_dump.py wasm-deps/p4/zh_CN.json wasm-deps/p4/dump.txt
   gitignore 的 `wasm-deps/` 里，全新 clone 无法构建）。
 - **「任意静态服务器可托管」做成常驻断言**（`d856972`）：`verify-web.js` 的 run 8 用
   `python3 -m http.server` 托管 `web/`（11 项断言）。
+- **中文被裁掉下半部分**（`cc54695`，`state.md` H-145/146）：SDL3_ttf 用「字形自己那个
+  字体的 ascent」定位基线，而 `Paragraph` 用主字体的行高合成行 → 中文字体（ascent
+  1.16em）比主字体（0.928em）低 5px 并被裁。新增 `scripts/match-font-metrics.py`
+  对齐两个字体的 `hhea`/`OS/2` 垂直度量（`prepare-assets.sh` 对 `web/assets` 里的副本
+  执行）；`Paragraph::resize()` 另外会按渲染结果撑高行高。run 6 新增断言：目录里
+  **835 条字符串全部不超出行高**（`_font_span_overflow`）。
+- **右键进不了游戏**（`cc54695`，`state.md` H-148）：SDL3 的 emscripten 后端不处理
+  `contextmenu` → 浏览器菜单抢走鼠标、松开事件永远不到。`index.html` 在 canvas 上
+  `preventDefault()`；新增 **run 9** 用真实右键验证（按下 + 松开都到游戏、菜单被拦掉、
+  游戏里右键切出地块信息）。184/184 PASS。
 
 **⬜ 待做（按优先级）**
 1. （原第 1 项已完成，见上）

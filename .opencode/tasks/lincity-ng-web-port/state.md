@@ -765,6 +765,50 @@
 144. ℹ️ 本机只有 Chrome（Safari 装了但没有可用的自动化，**Firefox 未安装、没有
      geckodriver**）→ 跨浏览器测试在这里做不了；README 已如实写「只测过 Chrome」。
 
+145. 🐞 **已修（`cc54695`）：中文每个字下半部分被裁掉** —— 根因是
+     **SDL3_ttf 用「字形自己那个字体的 ascent」定位基线**
+     （`SDL_ttf.c` 的 `CollectGlyphs()`：`pos->y = y + F26Dot6(pos->font->ascent)`），
+     而 `Paragraph::resize()` 用**主字体**的 `TTF_GetFontHeight()` 当行高来合成行。
+     Noto Sans SC 的 ascent 是 **1.16em**、DejaVu Sans 只有 **0.928em** → 中文比英文
+     低 5px（24pt 时），渲染出的 span surface 高 30 行而行高只有 28，
+     `SDL_BlitSurface()` 把下面 2 行裁掉。
+     **修法**：`scripts/match-font-metrics.py <font> <reference>` 把中文字体的
+     `hhea` + `OS/2` 垂直度量改成主字体的（按 unitsPerEm 缩放；字形/cmap/name 不动），
+     `prepare-assets.sh` 对 **web/assets 里的副本**执行（`data/` 的源文件不动，
+     重新子集化也不会回退）。⚠️ FreeType 的 `face->ascender` 取自 **hhea**，
+     只有 `OS/2.fsSelection` 的 **bit 7（USE_TYPO_METRICS）** 置位时才取 sTypo*
+     （`freetype/src/sfnt/sfobjs.c`）→ 两张表都写，且**不要**去置那个位。
+146. 🐞 **已修（同上提交）：`Paragraph::resize()` 现在会按渲染结果撑高行高**
+     （`if(spansurface->h > lineheight * scale.y) lineheight = ceil(spansurface->h/scale.y)`）
+     → 以后任何字体组合都不会再被裁。⚠️ 只改 `lineheight`，**不要**动 `baseline`
+     （多 span 的行靠 `baseline - spanbaselines[i]` 对齐）。
+147. ⚠️ **「渲染层」的 bug 用无头截图断言是看不出来的**：这个裁字 bug 在 176/176 全绿
+     的状态下一直存在（缺字检查 `_font_missing_glyphs` 只查 cmap，不管度量）。
+     → 凡是**字形位置/大小/基线**类问题，必须单独做探针：
+     `wasm-deps/probe-font/probe.c`（gitignored，**别入库**）
+     `emcc probe.c -I wasm-deps/install/include -L wasm-deps/install/lib -lSDL3_ttf -lSDL3 -sNODERAWFS=1 -sALLOW_MEMORY_GROWTH=1`
+     然后 `node probe.js <primary> <fallback> <text> <out.rgba> [ptsize]` →
+     打印两边的 height/ascent/descent、`TTF_GetStringSize`、surface 尺寸、ink bbox，
+     并把 surface 存成 RGBA（用 python 转 PNG 放大 6 倍肉眼看）。
+     **现在有常驻断言**：`_font_span_overflow(utf8)`（渲染出的 surface 比字体行高多几行，
+     ≤0 = 不裁），run 6 对**全部 835 条目录字符串**逐一检查。
+148. 🐞 **已修（同上提交）：右键进不了游戏** —— SDL3 的 emscripten 后端在 canvas 上
+     只监听 `pointerdown`/`pointerup`（`button 2 → SDL_BUTTON_RIGHT`），
+     **完全没有 contextmenu 处理**（`grep -rn contextmenu wasm-deps/src/SDL3/src` 零命中）
+     → 浏览器菜单抢走鼠标，**松开事件永远不到**，游戏只看到按下。
+     修法：`scripts/web/index.html` 在 **canvas** 上 `contextmenu` → `preventDefault()`
+     （`contextmenu` 是独立事件，不影响 pointerdown/up；canvas 外的存档工具条保留正常菜单）。
+149. ℹ️ 新增两个调试导出（`main.cpp`）：
+     `_event_right_button_downs()` / `_event_right_button_ups()` —— 计数在
+     `Event::Event(SDL_Event&)`（菜单与游戏都走它）。**run 9** 用真实右键
+     （`page.mouse.down({button:'right'})`）验证：按下 + 松开都到游戏、浏览器确实发了
+     contextmenu 且被页面拦掉、游戏里右键切换出地块信息面板（截图 hash 变化）。
+150. ℹ️ headless Chrome **会**为 CDP 合成右键触发 `contextmenu`（run 9 实测 `seen=1`）；
+     verify 里仍保留「没触发就改用合成 `MouseEvent` 验证 handler」的兜底分支。
+     ⚠️ run 9 要**自己起 server**（每个 run 都 `server.kill()` 了自己的那个，
+     端口可能还没释放 → `startServer` 重试 10 次），并用自己的 sink（否则会污染
+     `allRequests` 的场景请求计数）。
+
 ## 四、下一步
 
 ### P3（需求 2）—— ✅ 已全部完成

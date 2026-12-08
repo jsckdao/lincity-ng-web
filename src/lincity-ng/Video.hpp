@@ -29,6 +29,16 @@ struct SDL_Window;
 extern Painter *painter;
 extern SDL_Window *window;
 
+/**
+ * The display scale of the window, never 0.
+ *
+ * The emscripten backend of SDL3 may report a content scale of 0 (or the
+ * window may not have a display at all), and every division by the scale in
+ * the GUI code would then produce infinities or NaNs.  This helper clamps
+ * the scale to a sane value.
+ */
+float getSafeDisplayScale(SDL_Window *window);
+
 Vector2 getVirtualWindowSize(SDL_Window *window);
 void initVideo();
 void deinitVideo();

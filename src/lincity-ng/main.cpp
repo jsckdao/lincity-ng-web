@@ -35,6 +35,10 @@
 #include <stdexcept>             // for runtime_error
 #include <string>                // for basic_string, string, operator!=
 
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>         // for emscripten_set_main_loop, ...
+#endif
+
 #include "Config.hpp"            // for Config, getConfig
 #include "MainLincity.hpp"       // for initLincity
 #include "MainMenu.hpp"          // for MainMenu
@@ -62,6 +66,43 @@ extern Config *configPtr;
 
 // bool restart = false;
 const char *appdatadir;
+
+/*
+ * The main menu owns the main loop.  It is kept in a global pointer so
+ * that the emscripten main loop callback can reach it.
+ */
+static MainMenu* theMenu = nullptr;
+
+/*
+ * One frame of the main loop.  Called by emscripten_set_main_loop() (i.e.
+ * by requestAnimationFrame) in the browser.
+ */
+static void
+app_frame() {
+  if(!theMenu) return;
+  try {
+    theMenu->frame();
+  }
+  catch(const std::exception& e) {
+    // An exception in the game loop would tear down the whole wasm module
+    // and leave a black canvas behind.  Report it and stop the loop
+    // instead; the page stays usable.
+    fmt::println(stderr, "error: unhandled exception in the main loop: {}", e.what());
+#ifdef __EMSCRIPTEN__
+    emscripten_cancel_main_loop();
+#endif
+    return;
+  }
+
+  // There is no "quit the process" in a browser.  Save the configuration and
+  // stop the main loop; the page stays alive.
+  if(theMenu->wantsQuit()) {
+    getConfig()->save();
+#ifdef __EMSCRIPTEN__
+    emscripten_cancel_main_loop();
+#endif
+  }
+}
 
 /*
  * WEB BUILD: there is no gettext runtime, so the language is not selected
@@ -123,23 +164,44 @@ main(int argc, char** argv) {
   SDL_SetHint(SDL_HINT_MOUSE_FOCUS_CLICKTHROUGH, "1");
   initVideo();
   initLincity();
-  std::unique_ptr<Sound> sound(new Sound());
+  // NOTE: the Sound object is intentionally never destroyed.  In the browser
+  // there is no process exit, and main() never returns (see below), so the
+  // destructor would never run anyway.
+  static Sound* const sound = new Sound();
+  (void)sound;
 
-  // enter main loop
-  MainMenu(window).run();
+  // The main menu is leaked on purpose, for the same reason as the Sound
+  // object above.
+  theMenu = new MainMenu(window);
+  theMenu->init();
 
-  // save the configuration
+#ifdef __EMSCRIPTEN__
+  // The web build is frame driven: emscripten_set_main_loop() schedules
+  // app_frame() via requestAnimationFrame (fps == 0).
+  //
+  // The third argument (simulate_infinite_loop) is 1, so the call never
+  // returns: emscripten unwinds the stack with a JS exception, which means
+  // that neither the cleanup code below nor any destructor runs.  That is
+  // exactly what we want -- tearing down SDL/TTF/the window while the game
+  // is still running would break the game.
+  emscripten_set_main_loop(app_frame, 0, 1);
+  fmt::println(stderr, "error: the main loop was cancelled unexpectedly");
+  return 1;
+#else
+  // The native build is not supported any more, but keep a simple
+  // frame-by-frame loop for debugging.
+  while(!theMenu->wantsQuit()) {
+    app_frame();
+  }
   getConfig()->save();
-
-  // clean up
   deinitVideo();
   TTF_Quit();
   SDL_Quit();
 #if LIBXML_VERSION < 20911
   xmlCleanupParser();
 #endif
-
   return 0;
+#endif
 }
 
 

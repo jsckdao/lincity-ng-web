@@ -476,9 +476,16 @@ void MainMenu::optionsMenuButtonClicked(CheckButton* button, int) {
 #endif
     } else if(buttonName == "Fullscreen") {
       getSound()->playSound("Click");
+#ifdef __EMSCRIPTEN__
+      // The browser only grants fullscreen from a user gesture and the
+      // canvas would no longer be sized by the page.  The option is
+      // therefore ignored in the web build.
+      std::cerr << "MainMenu: fullscreen is not supported in the browser.\n";
+#else
       getConfig()->useFullScreen.trySet(!getConfig()->useFullScreen.get());
       getConfig()->useFullScreen.sessionToConfig();
       changedResolution = true;
+#endif
     } else if(buttonName == "TrackPrev") {
       changeTrack(false);
     } else if(buttonName == "TrackNext") {
@@ -494,10 +501,12 @@ This does not actually change the resolution. initVideo has to be called to do t
 @todo sort modes before in ascending order and remove unsupported modes like 640x480
 */
 void MainMenu::changeResolution(bool next) {
+#ifndef __EMSCRIPTEN__
     if(getConfig()->useFullScreen.get()) {
         /* Resolution changes have no effect in desktop fullscreen mode */
         return;
     }
+#endif
 
     // Create a list of candidate resolutions, including a few fallbacks in
     // case the window system doesn't provide any
@@ -507,20 +516,28 @@ void MainMenu::changeResolution(bool next) {
     resolutions.push_back(std::pair<int, int>(1280,1024));
 
     int display = SDL_GetDisplayForWindow(window);
-    int nmodes;
+    int nmodes = 0;
     SDL_DisplayMode **modes = SDL_GetFullscreenDisplayModes(display, &nmodes);
-    for (int i = 0; i < nmodes; ++i) {
+    // NOTE: the emscripten backend of SDL3 does not provide any display
+    // modes at all, and SDL_GetFullscreenDisplayModes() may fail without
+    // touching the mode count.  Never dereference the mode array without
+    // checking it.
+    if(modes) {
+      for (int i = 0; i < nmodes; ++i) {
         const SDL_DisplayMode *mode = modes[i];
+        if(!mode) continue;
         bool in_list = false;
         for (size_t j = 0; j < resolutions.size(); j++) {
-            if (resolutions[j].first == mode->w && resolutions[j].second == mode->h) {
-                in_list = true;
-                break;
-            }
+          if (resolutions[j].first == mode->w && resolutions[j].second == mode->h) {
+            in_list = true;
+            break;
+          }
         }
         if (!in_list) {
-            resolutions.push_back(std::pair<int, int>(mode->w, mode->h));
+          resolutions.push_back(std::pair<int, int>(mode->w, mode->h));
         }
+      }
+      SDL_free(modes);
     }
     std::sort(resolutions.begin(), resolutions.end());
 
@@ -687,12 +704,19 @@ MainMenu::optionsBackButtonClicked(Button *) {
   getSound()->playSound("Click");
   getConfig()->save();
   if(changedResolution) {
+#ifdef __EMSCRIPTEN__
+    // The canvas of the web build has a fixed logical size (the page decides
+    // how big it is), so the resolution cannot be applied here.  The value is
+    // only stored in the configuration.  Making the canvas responsive is the
+    // job of P5.
+#else
     SDL_SetWindowFullscreen(window, getConfig()->useFullScreen.get());
     if (!getConfig()->useFullScreen.get()) {
       SDL_SetWindowSize(window,
         getConfig()->videoX.get(),
         getConfig()->videoY.get());
     }
+#endif
   }
 #if ENABLE_NLS
   else if(currentLanguage != getConfig()->language.get())
@@ -840,133 +864,161 @@ MainMenu::loadGameSaveButtonClicked(Button *) {
 }
 
 void
-MainMenu::run() {
+MainMenu::init() {
     DialogBuilder::setDefaultWindowManager(dynamic_cast<WindowManager *>(
       menu->findComponent("windowManager")));
 
     {
       int width, height;
       SDL_GetWindowSizeInPixels(window, &width, &height);
-      float scale = SDL_GetWindowDisplayScale(window);
+      float scale = getSafeDisplayScale(window);
       menu->setScale(Vector2(scale, scale));
       menu->resize(width / scale, height / scale);
       menu->reLayoutDeep();
     }
-    int frame = 0;
-    Uint32 next_gui = 0, next_fps = 0;
-    __attribute__((unused))
-    Uint32 prev_gui = 0, prev_fps = 0;
-    Uint32 next_task;
-    Uint32 tick = 0;
     state = State::MENU;
-    while(state == State::MENU) {
-        next_task = std::min({next_gui, next_fps});
-        while(true) {
-            SDL_Event event;
-            int event_timeout = next_task - SDL_GetTicks();
-            if(event_timeout < 0) event_timeout = 0;
-            int status = SDL_WaitEventTimeout(&event, event_timeout);
-            if(!status) break; // timed out
+}
 
-            switch(event.type) {
-            case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED: {
-              videoSizeChanged(event.window.data1, event.window.data2);
-              Vector2 scale = menu->getScale();
-              Vector2 size(event.window.data1, event.window.data2);
-              size.descale(scale);
-              menu->resize(size);
-            } break;
-            case SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED: {
-              float scale = SDL_GetWindowDisplayScale(window);
-              menu->setScale(Vector2(scale, scale));
-              menu->resize(getVirtualWindowSize(window));
-              menu->reLayoutDeep();
-            } break;
-            case SDL_EVENT_WINDOW_RESIZED: {
-              if(!getConfig()->useFullScreen.get()) {
-                getConfig()->videoX.trySet(event.window.data1);
-                getConfig()->videoY.trySet(event.window.data2);
-                getConfig()->videoX.sessionToConfig();
-                getConfig()->videoY.sessionToConfig();
+void
+MainMenu::frame() {
+    switch(state) {
+    case State::MENU:
+      menuFrame();
+      break;
+    case State::GAME:
+      gameFrame();
+      break;
+    case State::QUIT:
+    case State::RESTART:
+      // nothing to do; the owner of the main loop reacts to wantsQuit()
+      break;
+    }
+}
 
-                getParagraph(*optionsMenu, "resolutionParagraph")->setText(
-                  fmt::format("{}x{}", event.window.data1, event.window.data2));
-              }
-            } break;
-            case SDL_EVENT_MOUSE_MOTION:
-            case SDL_EVENT_MOUSE_BUTTON_UP:
-            case SDL_EVENT_MOUSE_BUTTON_DOWN:
-            case SDL_EVENT_MOUSE_WHEEL:
-            case SDL_EVENT_KEY_DOWN: {
-              Event gui_event(event);
-              float scale = SDL_GetDisplayContentScale(
-                SDL_GetDisplayForWindow(window));
-              gui_event.applyScale(Vector2(scale, scale));
-              menu->event(gui_event);
-            } break;
-            case SDL_EVENT_KEY_UP: {
-              Event gui_event(event);
+void
+MainMenu::menuFrame() {
+    SDL_Event event;
+    // The web build is frame driven: every frame has to pump the event
+    // queue, otherwise the browser would never deliver any event.
+    while(SDL_PollEvent(&event)) {
+        switch(event.type) {
+        case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED: {
+          videoSizeChanged(event.window.data1, event.window.data2);
+          Vector2 scale = menu->getScale();
+          Vector2 size(event.window.data1, event.window.data2);
+          size.descale(scale);
+          menu->resize(size);
+        } break;
+        case SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED: {
+          float scale = getSafeDisplayScale(window);
+          menu->setScale(Vector2(scale, scale));
+          menu->resize(getVirtualWindowSize(window));
+          menu->reLayoutDeep();
+        } break;
+        case SDL_EVENT_WINDOW_RESIZED: {
+          if(!getConfig()->useFullScreen.get()) {
+            getConfig()->videoX.trySet(event.window.data1);
+            getConfig()->videoY.trySet(event.window.data2);
+            getConfig()->videoX.sessionToConfig();
+            getConfig()->videoY.sessionToConfig();
 
-              //In menu ESC as well as ^c exits the game.
-              //might come in handy if video-mode is not working as expected.
-              if(gui_event.key == SDLK_ESCAPE ||
-                gui_event.key == SDLK_C && (gui_event.mod & SDL_KMOD_CTRL)
-              ) {
-                state = State::QUIT;
-                break;
-              }
+            getParagraph(*optionsMenu, "resolutionParagraph")->setText(
+              fmt::format("{}x{}", event.window.data1, event.window.data2));
+          }
+        } break;
+        case SDL_EVENT_MOUSE_MOTION:
+        case SDL_EVENT_MOUSE_BUTTON_UP:
+        case SDL_EVENT_MOUSE_BUTTON_DOWN:
+        case SDL_EVENT_MOUSE_WHEEL:
+        case SDL_EVENT_KEY_DOWN: {
+          Event gui_event(event);
+          float scale = SDL_GetDisplayContentScale(
+            SDL_GetDisplayForWindow(window));
+          if(!(scale > 0.f)) scale = 1.f;
+          gui_event.applyScale(Vector2(scale, scale));
+          menu->event(gui_event);
+        } break;
+        case SDL_EVENT_KEY_UP: {
+          Event gui_event(event);
 
-              menu->event(gui_event);
-            } break;
-            case SDL_EVENT_QUIT:
-              state = State::QUIT;
-              break;
-            default:
-              break;
-            }
+          //In menu ESC as well as ^c exits the game.
+          //might come in handy if video-mode is not working as expected.
+          if(gui_event.key == SDLK_ESCAPE ||
+            gui_event.key == SDLK_C && (gui_event.mod & SDL_KMOD_CTRL)
+          ) {
+            state = State::QUIT;
+            break;
+          }
 
-            if(menu->needsRedraw())
-              next_task = tick;
+          menu->event(gui_event);
+        } break;
+        case SDL_EVENT_QUIT:
+          state = State::QUIT;
+          break;
+        default:
+          break;
         }
+    }
 
-        tick = SDL_GetTicks();
-        frame++;
+    Uint32 tick = SDL_GetTicks();
+    frameCounter++;
 
-        if(tick >= next_gui) { // gui update
-            // fire update event
-            menu->event(Event((tick - prev_gui) / 1000.0f));
+    if(tick >= next_gui) { // gui update
+        // fire update event
+        menu->event(Event((tick - prev_gui) / 1000.0f));
 
-            next_gui = tick + 1000/10; // 10 FPS
-            prev_gui = tick;
-        }
+        next_gui = tick + 1000/10; // 10 FPS
+        prev_gui = tick;
+    }
 
-        if(tick >= next_fps) {
+    if(tick >= next_fps) {
 #ifdef DEBUG_FPS
-            printf("MainMenu FPS: %d.\n", (frame*1000) / (tick - prev_fps));
+        printf("MainMenu FPS: %d.\n", (frameCounter*1000) / (tick - prev_fps));
 #endif
-            frame = 0;
-            next_fps = tick + 1000;
-            prev_fps = tick;
-        }
+        frameCounter = 0;
+        next_fps = tick + 1000;
+        prev_fps = tick;
+    }
 
-        if(menu->needsRedraw()) {
-            menu->draw(*painter);
-            painter->updateScreen();
-        }
+    if(menu->needsRedraw()) {
+        menu->draw(*painter);
+        painter->updateScreen();
+    }
+}
 
-        if(state == State::GAME) {
-          launchGame();
-        }
+void
+MainMenu::gameFrame() {
+    if(!game) {
+      state = State::MENU;
+      return;
+    }
+
+    // The game is initialized lazily, the first time it is entered.
+    if(!gameInitialized) {
+      launchGame();
+      gameInitialized = true;
+    }
+
+    game->frame();
+
+    // The game asked to be left (Game::backToMainMenu()).
+    if(!game->isRunning()) {
+      gameInitialized = false;
+      leaveGame();
+      state = State::MENU;
     }
 }
 
 void
 MainMenu::launchGame() {
   assert(game);
-  game->run();
-  state = State::MENU;
+  game->init();
+}
+
+void
+MainMenu::leaveGame() {
   switchMenu(mainMenu);
-  float scale = SDL_GetWindowDisplayScale(window);
+  float scale = getSafeDisplayScale(window);
   menu->setScale(Vector2(scale, scale));
   int w, h;
   SDL_GetWindowSizeInPixels(window, &w, &h);

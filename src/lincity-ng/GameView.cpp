@@ -85,7 +85,6 @@ const float GameView::defaultTileHeight = 64;
 const float GameView::defaultZoom = 1.0;    // fastest drawing
 
 GameView::GameView() {
-    loaderThread = 0;
     keyScrollState = SCROLL_NONE;
     mouseScrollState = SCROLL_NONE;
     remaining_images = 0;
@@ -93,20 +92,6 @@ GameView::GameView() {
 }
 
 GameView::~GameView() {
-    stopThread = true;
-    SDL_WaitThread( loaderThread, NULL );
-}
-
-//Static function to use with SDL_CreateThread
-int GameView::gameViewThread( void* data )
-{
-    GameView* gv = (GameView*) data;
-    gv->preReadImages();
-    gv->textures_ready = true;
-    //keep thread alive as long as there are SDL_Surfaces
-    while(!gv->stopThread && gv->remaining_images!=0)
-    {   SDL_Delay(100);}
-    return 0;
 }
 
 void
@@ -123,9 +108,6 @@ GameView::parse(xmlpp::TextReader& reader) {
   blankGraphicsInfo.texture = readTexture( "blank.png" );
   blankGraphicsInfo.x = blankGraphicsInfo.texture->getWidth() / 2;
   blankGraphicsInfo.y = blankGraphicsInfo.texture->getHeight();
-
-  stopThread = false;
-  loaderThread = SDL_CreateThread( gameViewThread, "Loader", this );
 
   //GameView is resizable
   setFlags(FLAG_RESIZABLE);
@@ -147,6 +129,12 @@ GameView::parse(xmlpp::TextReader& reader) {
   buttonsConnected = false;
   refreshMap = true;
   refreshMapSize = true;
+
+  // The web build has no threads: the tile images are read synchronously.
+  // (P2 turns this into an incremental, asynchronous load that does not
+  // block the main loop.)
+  preReadImages();
+  textures_ready = true;
 }
 
 void
@@ -474,14 +462,23 @@ GameView::preReadImages(void) {
         GraphicsInfo *graphicsInfo = &(resourceGroup->graphicsInfoVector.back());
         graphicsInfo->image = readImage( key );
         if(!graphicsInfo->image) {
+          // The image is missing.  images.xml contains a few dangling
+          // references (old bridge names that have been replaced), so this
+          // is not a fatal error: the tile is simply not drawn.  The
+          // default anchor point is used, and the image is not counted in
+          // remaining_images (there is no surface to convert).
           fmt::println(stderr, "error: failed to read image {}", key);
+          graphicsInfo->x = xmlX;
+          graphicsInfo->y = xmlY;
         }
-        assert(hasX && hasY);
-        if(!hasX) xmlX = int(graphicsInfo->image->w/2);
-        if(!hasY) xmlY = int(graphicsInfo->image->h);
-        graphicsInfo->x = xmlX;
-        graphicsInfo->y = xmlY;
-        ++remaining_images;
+        else {
+          assert(hasX && hasY);
+          if(!hasX) xmlX = int(graphicsInfo->image->w/2);
+          if(!hasY) xmlY = int(graphicsInfo->image->h);
+          graphicsInfo->x = xmlX;
+          graphicsInfo->y = xmlY;
+          ++remaining_images;
+        }
       }
       key.clear();
     }

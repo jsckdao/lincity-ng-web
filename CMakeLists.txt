@@ -166,6 +166,13 @@ set(CMAKE_INSTALL_FULL_APPDATADIR
 set(LINCITYNG_WEB_ENVIRONMENT "web" CACHE STRING
   "emscripten ENVIRONMENT setting (web, worker, node)")
 
+# TEMPORARY (P1-b): the game data is preloaded into the wasm data file so
+# that the game can be run without an asset server.  P2 replaces this with
+# an on-demand fetch of the individual assets and this option has to be
+# switched off then.
+set(LINCITYNG_WEB_PRELOAD_ASSETS "ON" CACHE STRING
+  "Preload web/assets into the wasm data file (temporary, removed in P2)")
+
 
 ### emscripten link options
 # MAX_WEBGL_VERSION=2 is mandatory: the fixed function pipeline that the
@@ -192,6 +199,21 @@ add_link_options(
   "-sEXPORTED_RUNTIME_METHODS=FS,IDBFS,HEAPU8,UTF8ToString,stringToNewUTF8"
   "-sEXPORTED_FUNCTIONS=_main,_malloc,_free"
 )
+
+# TEMPORARY (P1-b): mount web/assets at /assets inside the wasm file system.
+# The game reads its data files from /assets (see src/lincity-ng/Config.cpp).
+# P2 replaces this with an on-demand fetch; then this has to be removed.
+if(LINCITYNG_WEB_PRELOAD_ASSETS)
+  set(LINCITYNG_WEB_ASSETS_DIR "${CMAKE_SOURCE_DIR}/web/assets")
+  if(NOT IS_DIRECTORY "${LINCITYNG_WEB_ASSETS_DIR}")
+    message(FATAL_ERROR
+      "The web assets are missing: ${LINCITYNG_WEB_ASSETS_DIR}\n"
+      "  Generate them with:  bash scripts/prepare-assets.sh\n"
+      "  Or disable the preload:  -DLINCITYNG_WEB_PRELOAD_ASSETS=OFF")
+  endif()
+  add_link_options("--preload-file=${LINCITYNG_WEB_ASSETS_DIR}@/assets")
+  message(STATUS "  preloaded assets: ${LINCITYNG_WEB_ASSETS_DIR} -> /assets")
+endif()
 
 
 ### compute LinCity-NG version

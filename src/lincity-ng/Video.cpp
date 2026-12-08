@@ -25,6 +25,7 @@
 #include <fmt/base.h>                            // for println
 #include <cstdio>                                // for stderr
 #include <optional>                              // for optional
+#include <stdexcept>                             // for runtime_error
 
 #include "Config.hpp"                            // for Config, getConfig
 #include "config.h"                              // for PACKAGE_NAME, PACKAG...
@@ -51,8 +52,15 @@ SDL_GLContext window_context = NULL;
 #endif
 
 
-Vector2 getVirtualWindowSize(SDL_Window *window) {
+float getSafeDisplayScale(SDL_Window *window) {
   float scale = SDL_GetWindowDisplayScale(window);
+  if(!(scale > 0.f))
+    scale = 1.f;
+  return scale;
+}
+
+Vector2 getVirtualWindowSize(SDL_Window *window) {
+  float scale = getSafeDisplayScale(window);
   int width, height;
   SDL_GetWindowSizeInPixels(window, &width, &height);
   return Vector2(width, height) / scale;
@@ -82,7 +90,20 @@ void videoSizeChanged(int width, int height) {
 void initVideo() {
   Uint32 flags =
     SDL_WINDOW_RESIZABLE |
-    SDL_WINDOW_HIGH_PIXEL_DENSITY;
+    SDL_WINDOW_HIGH_PIXEL_DENSITY |
+    SDL_WINDOW_OPENGL;
+
+  // The web build renders with SDL's OpenGL ES 2 renderer on top of WebGL.
+  //
+  // The GL attributes have to be set *before* the window is created and the
+  // window has to carry SDL_WINDOW_OPENGL.  Otherwise GLES2_CreateRenderer()
+  // notices that the window is not an OpenGL window and calls
+  // SDL_ReconfigureWindow(); the emscripten backend of SDL3 does not
+  // implement that, so SDL falls back to SDL_RecreateWindow(), which
+  // destroys and recreates the canvas element.
+  SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
+  SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
+  SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
 
 #ifndef DISABLE_GL_MODE
   if(getConfig()->useOpenGL.get()) {
@@ -96,8 +117,13 @@ void initVideo() {
   }
 #endif
 
-  if(getConfig()->useFullScreen.get())
-      flags |= SDL_WINDOW_FULLSCREEN;
+  // NOTE: fullscreen is deliberately not requested here.  The browser only
+  // grants fullscreen from a user gesture, so asking for it while the window
+  // is created would fail (and would hide the rest of the page).
+#ifdef __EMSCRIPTEN__
+  // The browser cannot go fullscreen on demand, so the option is forced off.
+  getConfig()->useFullScreen.trySet(false);
+#endif
 
   window = SDL_CreateWindow(PACKAGE_NAME " " PACKAGE_VERSION,
     getConfig()->videoX.get(), getConfig()->videoY.get(), flags);
@@ -146,7 +172,21 @@ void initVideo() {
   else
 #endif
   {
-    window_renderer = SDL_CreateRenderer(window, nullptr);
+    window_renderer = SDL_CreateRenderer(window, "opengles2");
+    if(!window_renderer) {
+      // fall back to whatever SDL thinks is best
+      fmt::println(stderr, "warning: SDL_CreateRenderer(opengles2): {}",
+        SDL_GetError());
+      window_renderer = SDL_CreateRenderer(window, nullptr);
+    }
+    if(!window_renderer)
+      throw std::runtime_error(fmt::format(
+        "failed to create renderer: {}", SDL_GetError()));
+
+    // Without vsync the emscripten main loop degenerates into a
+    // setTimeout(0) busy loop that pegs the CPU.
+    SDL_SetRenderVSync(window_renderer, 1);
+
     painter = new PainterSDL(window_renderer);
     texture_manager = new TextureManagerSDL(window_renderer);
   }

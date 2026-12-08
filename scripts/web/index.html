@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LinCity-NG</title>
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: #14171d;
+    color: #d8dee9;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  h1 {
+    font-size: 15px;
+    font-weight: 600;
+    margin: 10px 14px 6px 14px;
+    color: #88c0d0;
+  }
+  /* NOTE: the canvas element itself must NOT have a CSS border / padding /
+     margin.  SDL3's emscripten backend measures the canvas with
+     getBoundingClientRect() (the border box) to find out whether the page or
+     SDL controls the size, so a border would shrink the drawing surface down
+     to a few pixels.  Put the frame on the wrapper element instead. */
+  #canvas-frame {
+    display: inline-block;
+    border: 1px solid #3b4252;
+    line-height: 0;
+    margin: 0 14px;
+  }
+  #canvas {
+    display: block;
+    /* NOTE: the CSS size of the canvas must NOT be fixed.  SDL3 sizes the
+       canvas element itself (it sets the width/height attributes); a fixed
+       CSS size would only scale the result.  The initial size comes from
+       the width/height attributes below (1024x768).  Making the canvas
+       responsive to the browser window is P5's job. */
+  }
+  #meta {
+    margin: 8px 14px 14px 14px;
+    font-size: 12px;
+    color: #7b8694;
+  }
+  #meta b { color: #a3be8c; font-weight: 600; }
+</style>
+</head>
+<body>
+<h1>LinCity-NG &mdash; WebAssembly port</h1>
+<!-- SDL3's emscripten backend targets the canvas with the selector "#canvas"
+     by default.  The element has to exist in the DOM *before* the emscripten
+     module script runs. -->
+<div id="canvas-frame">
+  <canvas id="canvas" width="1024" height="768"></canvas>
+</div>
+<p id="meta">the game is running; open the devtools console for diagnostics.</p>
+<script src="lincity-ng.js"></script>
+</body>
+</html>

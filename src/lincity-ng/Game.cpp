@@ -470,7 +470,7 @@ Game::getStatusParagraph() const {
 
 
 void
-Game::run() {
+Game::init() {
     assert(world);
     if(!world) return;
 
@@ -484,7 +484,7 @@ Game::run() {
     {
       int width, height;
       SDL_GetWindowSizeInPixels(window, &width, &height);
-      float scale = SDL_GetWindowDisplayScale(window);
+      float scale = getSafeDisplayScale(window);
       desktop->setScale(Vector2(scale, scale));
       desktop->resize(width / scale, height / scale);
       desktop->reLayoutDeep();
@@ -492,80 +492,84 @@ Game::run() {
 
     getButtonPanel().selectQueryTool();
 
-    int frame = 0;
-    bool new_day = true, new_month = true, new_year = true;
-    Uint32 next_execute = ~0, next_animate = ~0, next_gui = 0, next_fps = 0;
-    [[maybe_unused]]
-    Uint32 prev_execute = 0, prev_animate = 0, prev_gui = 0, prev_fps = 0;
-    Uint32 next_task;
+    frameCounter = 0;
+    new_day = true, new_month = true, new_year = true;
+    next_execute = ~0, next_animate = ~0, next_gui = 0, next_fps = 0;
+    prev_execute = 0, prev_animate = 0, prev_gui = 0, prev_fps = 0;
 
     running = true;
-    while(true) {
-        next_task = std::min({next_execute, next_animate, next_gui, next_fps});
-        while(true) {
-            if(!running) return;
-            SDL_Event event;
-            int event_timeout = next_task - SDL_GetTicks();
-            if(event_timeout < 0) event_timeout = 0;
-            int status = SDL_WaitEventTimeout(&event, event_timeout);
-            if(!status) break; // timed out
+}
 
-            switch(event.type) {
-            case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED: {
-              videoSizeChanged(event.window.data1, event.window.data2);
-              Vector2 scale = desktop->getScale();
-              Vector2 size(event.window.data1, event.window.data2);
-              size.descale(scale);
-              desktop->resize(size);
-            } break;
-            case SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED: {
-              float scale = SDL_GetWindowDisplayScale(window);
-              desktop->setScale(Vector2(scale, scale));
-              desktop->resize(getVirtualWindowSize(window));
-              desktop->reLayoutDeep();
-            } break;
-            case SDL_EVENT_WINDOW_RESIZED: {
-              if(!getConfig()->useFullScreen.get()) {
-                getConfig()->videoX.trySet(event.window.data1);
-                getConfig()->videoY.trySet(event.window.data2);
-                getConfig()->videoX.sessionToConfig();
-                getConfig()->videoY.sessionToConfig();
-              }
-            } break;
-            case SDL_EVENT_WINDOW_MOUSE_ENTER:
-            case SDL_EVENT_WINDOW_MOUSE_LEAVE: {
-              desktop->event(Event(event));
-            } break;
-            case SDL_EVENT_KEY_UP: {
-              Event gui_event(event);
-              if(gui_event.key == SDLK_ESCAPE) {
-                getButtonPanel().selectQueryTool();
-                break;
-              }
-              if(gui_event.key == SDLK_B) {
-                getButtonPanel().toggleBulldozeTool();
-                break;
-              }
-              if(gui_event.key == SDLK_F1) {
-                helpWindow->showTopic("help");
-                  break;
-              }
-              if(gui_event.key == SDLK_F12) {
-                quickSave();
-                break;
-              }
-              if(gui_event.key == SDLK_F9) {
-                quickLoad();
-                break;
-              }
+void
+Game::frame() {
+    if(!running) return;
+
+    Desktop* desktop = dynamic_cast<Desktop*> (gui.get());
+    if(!desktop)
+      throw std::runtime_error("Toplevel component is not a Desktop");
+
+    SDL_Event event;
+    // The web build is frame driven: every frame has to pump the event
+    // queue, otherwise the browser would never deliver any event.
+    while(SDL_PollEvent(&event)) {
+        if(!running) return;
+
+        switch(event.type) {
+        case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED: {
+          videoSizeChanged(event.window.data1, event.window.data2);
+          Vector2 scale = desktop->getScale();
+          Vector2 size(event.window.data1, event.window.data2);
+          size.descale(scale);
+          desktop->resize(size);
+        } break;
+        case SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED: {
+          float scale = getSafeDisplayScale(window);
+          desktop->setScale(Vector2(scale, scale));
+          desktop->resize(getVirtualWindowSize(window));
+          desktop->reLayoutDeep();
+        } break;
+        case SDL_EVENT_WINDOW_RESIZED: {
+          if(!getConfig()->useFullScreen.get()) {
+            getConfig()->videoX.trySet(event.window.data1);
+            getConfig()->videoY.trySet(event.window.data2);
+            getConfig()->videoX.sessionToConfig();
+            getConfig()->videoY.sessionToConfig();
+          }
+        } break;
+        case SDL_EVENT_WINDOW_MOUSE_ENTER:
+        case SDL_EVENT_WINDOW_MOUSE_LEAVE: {
+          desktop->event(Event(event));
+        } break;
+        case SDL_EVENT_KEY_UP: {
+          Event gui_event(event);
+          if(gui_event.key == SDLK_ESCAPE) {
+            getButtonPanel().selectQueryTool();
+            break;
+          }
+          if(gui_event.key == SDLK_B) {
+            getButtonPanel().toggleBulldozeTool();
+            break;
+          }
+          if(gui_event.key == SDLK_F1) {
+            helpWindow->showTopic("help");
+              break;
+          }
+          if(gui_event.key == SDLK_F12) {
+            quickSave();
+            break;
+          }
+          if(gui_event.key == SDLK_F9) {
+            quickLoad();
+            break;
+          }
 #ifdef DEBUG
-              if(gui_event.key == SDLK_F5) {
-                testAllHelpFiles();
-                break;
-              }
+          if(gui_event.key == SDLK_F5) {
+            testAllHelpFiles();
+            break;
+          }
 #endif
-              int need_break=true;
-              switch(gui_event.key) {
+          int need_break=true;
+          switch(gui_event.key) {
                 case SDLK_GRAVE: getMiniMap().mapViewChangeDisplayMode(MiniMap::NORMAL); break;
                 case SDLK_1: getMiniMap().mapViewChangeDisplayMode(MiniMap::STARVE); break;
                 case SDLK_2: getMiniMap().mapViewChangeDisplayMode(MiniMap::UB40); break;
@@ -592,6 +596,7 @@ Game::run() {
               Event gui_event(event);
               float scale = SDL_GetDisplayContentScale(
                 SDL_GetDisplayForWindow(window));
+              if(!(scale > 0.f)) scale = 1.f;
               gui_event.applyScale(Vector2(scale, scale));
               gui->event(gui_event);
               break;
@@ -602,125 +607,125 @@ Game::run() {
               // push the QUIT event back for main menu to handle
               int s = SDL_PushEvent(&event);
               assert(s == 1);
+              running = false;
               return;
             }
             default:
               break;
             }
+    }
 
-            if(desktop->needsRedraw())
-              next_task = 0;
-        }
+    // The user may have left the game while an event was processed.
+    if(!running) return;
 
-        Uint32 tick = SDL_GetTicks();
-        get_real_time_with(tick);
-        frame++;
+    Uint32 tick = SDL_GetTicks();
+    get_real_time_with(tick);
+    frameCounter++;
 
-        if(tick >= next_gui) { // gui update
-            // fire update event
-            gui->event(Event((tick - prev_gui) / 1000.0f));
+    if(tick >= next_gui) { // gui update
+        // fire update event
+        gui->event(Event((tick - prev_gui) / 1000.0f));
 
-            // show any pending dialogs
-            while(Message::ptr message = world->popMessage())
-              handleMessage(message);
+        // show any pending dialogs
+        while(Message::ptr message = world->popMessage())
+          handleMessage(message);
 
-            if(world->isUpdated(World::Updatable::MAP)) {
-              getGameView().setDirty();
-              getGameView().setMapDirty();
-              getMiniMap().setDirty();
-              getMiniMap().setMapDirty();
-              world->clearUpdated(World::Updatable::MAP);
-            }
-
-            // update the help window
-            // TODO: Why is this not triggered by the gui update?
-            helpWindow->update();
-
-            if(new_day) {
-              new_day = false;
-              updateDate();
-            }
-            if(new_month) {
-              new_month = false;
-              getPBar1().refresh();
-              getPBar2().refresh();
-              getMpsMap().refresh();
-              getEconomyGraph().setDirty();
-              getGameView().setMapDirty();
-              getMiniMap().setMapDirty();
-            }
-            if(new_year) {
-              new_year = false;
-              getButtonPanel().updateTech();
-              getSound()->setTechLevel(this->world->tech_level);
-              getMpsFinance().refresh();
-              updateTech();
-            }
-            if(world->isUpdated(World::Updatable::MONEY)) {
-              updateMoney();
-              world->clearUpdated(World::Updatable::MONEY);
-            }
-
-            // reschedule
-            next_gui = tick + 1000/30; // 30 FPS
-            prev_gui = tick;
-        }
-        if(tick >= next_execute) { // execute
-            // simulation timestep
-            world->do_time_step();
-
-            new_day = true;
-            if(world->total_time % NUMOF_DAYS_IN_MONTH == 0)
-              new_month = true;
-            if(world->total_time % NUMOF_DAYS_IN_YEAR == 0)
-              new_year = true;
-
-            // reschedule
-            next_execute = tick + simDelay;
-            prev_execute = tick;
-        }
-        if(tick >= next_animate) { // game animation
-          // animate
-          world->do_animate(tick);
-          // TODO: see if texture fetching can be done in initialization
-          //fetch remaining textures in order loader thread can exit
-          if(getGameView().textures_ready && getGameView().remaining_images)
-            getGameView().fetchTextures();
+        if(world->isUpdated(World::Updatable::MAP)) {
           getGameView().setDirty();
           getGameView().setMapDirty();
-
-          // reschedule
-          next_animate = tick + ANIMATE_DELAY;
-          prev_animate = tick;
+          getMiniMap().setDirty();
+          getMiniMap().setMapDirty();
+          world->clearUpdated(World::Updatable::MAP);
         }
-        if(tick >= next_fps) { // fps
+
+        // update the help window
+        // TODO: Why is this not triggered by the gui update?
+        helpWindow->update();
+
+        if(new_day) {
+          new_day = false;
+          updateDate();
+        }
+        if(new_month) {
+          new_month = false;
+          getPBar1().refresh();
+          getPBar2().refresh();
+          getMpsMap().refresh();
+          getEconomyGraph().setDirty();
+          getGameView().setMapDirty();
+          getMiniMap().setMapDirty();
+        }
+        if(new_year) {
+          new_year = false;
+          getButtonPanel().updateTech();
+          getSound()->setTechLevel(this->world->tech_level);
+          getMpsFinance().refresh();
+          updateTech();
+        }
+        if(world->isUpdated(World::Updatable::MONEY)) {
+          updateMoney();
+          world->clearUpdated(World::Updatable::MONEY);
+        }
+
+        // reschedule
+        next_gui = tick + 1000/30; // 30 FPS
+        prev_gui = tick;
+    }
+    if(tick >= next_execute) { // execute
+        // simulation timestep
+        world->do_time_step();
+
+        new_day = true;
+        if(world->total_time % NUMOF_DAYS_IN_MONTH == 0)
+          new_month = true;
+        if(world->total_time % NUMOF_DAYS_IN_YEAR == 0)
+          new_year = true;
+
+        // reschedule
+        next_execute = tick + simDelay;
+        prev_execute = tick;
+    }
+    if(tick >= next_animate) { // game animation
+      // animate
+      world->do_animate(tick);
+      // TODO: see if texture fetching can be done in initialization
+      //fetch remaining textures in order loader thread can exit
+      if(getGameView().textures_ready && getGameView().remaining_images)
+        getGameView().fetchTextures();
+      getGameView().setDirty();
+      getGameView().setMapDirty();
+
+      // reschedule
+      next_animate = tick + ANIMATE_DELAY;
+      prev_animate = tick;
+    }
+    if(tick >= next_fps) { // fps
 #ifdef DEBUG_FPS
-          printf("FPS: %d\n", (frame*1000) / (tick - prev_fps));
+      printf("FPS: %d\n", (frameCounter*1000) / (tick - prev_fps));
 #endif
-          getEconomyGraph().newFPS(frame);
-          frame = 0;
+      getEconomyGraph().newFPS(frameCounter);
+      frameCounter = 0;
 
-          // reschedule
-          next_fps = tick + 1000;
-          prev_fps = tick;
-        }
+      // reschedule
+      next_fps = tick + 1000;
+      prev_fps = tick;
+    }
 
-        if(desktop->needsRedraw()) { // redraw
-          desktop->draw(*painter);
-          painter->updateScreen();
-        }
+    if(desktop->needsRedraw()) { // redraw
+      desktop->draw(*painter);
+      painter->updateScreen();
+    }
 
-        // this is kind of janky, but it works for now
-        if( simDelay == SIM_DELAY_PAUSE || blockingDialogIsOpen ) {
-          // deschedule execute and animate
-          next_execute = ~0;
-          next_animate = ~0;
-        }
-        else if(next_execute == (Uint32)~0 || next_animate == (Uint32)~0) {
-            // reschedule execute and animate
-            next_execute = tick;
-            next_animate = tick;
-        }
+    // this is kind of janky, but it works for now
+    if( simDelay == SIM_DELAY_PAUSE || blockingDialogIsOpen ) {
+      // deschedule execute and animate
+      next_execute = ~0;
+      next_animate = ~0;
+    }
+    else if(next_execute == (Uint32)~0 || next_animate == (Uint32)~0) {
+        // reschedule execute and animate
+        next_execute = tick;
+        next_animate = tick;
     }
 }
 

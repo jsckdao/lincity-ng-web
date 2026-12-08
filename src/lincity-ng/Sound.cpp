@@ -23,7 +23,7 @@
 
 #include "Sound.hpp"
 
-#include <SDL3/SDL.h>                     // for SDL_GetError, SDL_CreateThread
+#include <SDL3/SDL.h>                     // for SDL_GetError
 #include <SDL3_mixer/SDL_mixer.h>         // for Mix_Volume, Mix_FreeMusic
 #include <fmt/base.h>                     // for println
 #include <fmt/format.h>                   // for format
@@ -52,14 +52,6 @@ Sound* soundPtr = 0;
 Sound *getSound()
 {
   return soundPtr;
-}
-
-int
-Sound::soundThread(void* ptr)
-{
-    Sound* sound = (Sound*) ptr;
-    sound->loadWaves();
-    return 0;
 }
 
 void
@@ -244,7 +236,6 @@ Sound::Sound()
 {
     assert( soundPtr == 0);
     soundPtr = this;
-    loaderThread = 0;
 
     //Load Sound
     audioOpen = false;
@@ -254,12 +245,16 @@ Sound::Sound()
     /* Open the audio device */
     mixer = MIX_CreateMixerDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, NULL);
     if (!mixer) {
+        // No audio device (e.g. in a headless browser): the game still runs,
+        // just without sound.
         fprintf(stderr, "Couldn't open audio: %s\n", SDL_GetError());
         return;
-    } else {
-        audioOpen = true;
-        loaderThread = SDL_CreateThread(soundThread, "Sound", this);
     }
+    audioOpen = true;
+    // The web build has no threads: the sound effects are loaded
+    // synchronously.  (P2 turns this into an on-demand, asynchronous load
+    // that does not block the main loop.)
+    loadWaves();
 
     musicTrack = MIX_CreateTrack(mixer);
     soundTrack = MIX_CreateTrack(mixer);
@@ -284,8 +279,6 @@ Sound::Sound()
 
 Sound::~Sound()
 {
-    //SDL_KillThread( loaderThread );
-    SDL_WaitThread( loaderThread, NULL );
     if(currentMusic)
         MIX_DestroyAudio(currentMusic);
 

@@ -53,7 +53,24 @@ public:
     Game(SDL_Window *window);
     ~Game();
 
-    void run();
+    /**
+     * One time setup of the game (GUI layout, world updates, tools).
+     * Has to be called before the first frame().
+     */
+    void init();
+
+    /**
+     * One iteration of the game loop.
+     *
+     * The web build is driven by emscripten_set_main_loop(), so the game
+     * must not block.  frame() pumps the SDL event queue, runs the
+     * scheduled tasks (gui update, simulation step, animation) and draws
+     * the game.
+     */
+    void frame();
+
+    /** False after the user asked to leave the game. */
+    bool isRunning() const { return running; }
 
     void showHelpWindow(std::string topic);
 
@@ -103,6 +120,14 @@ private:
     void quickSave();
     std::unique_ptr<HelpWindow> helpWindow;
     SDL_Window *window;
+
+    // Scheduling of the periodic tasks of the game loop.  These used to be
+    // local variables of the (blocking) run() loop; the frame driven main
+    // loop needs them to survive between frames.
+    int frameCounter = 0;
+    bool new_day = true, new_month = true, new_year = true;
+    Uint32 next_execute = ~0, next_animate = ~0, next_gui = 0, next_fps = 0;
+    Uint32 prev_execute = 0, prev_animate = 0, prev_gui = 0, prev_fps = 0;
 
     void updateDate() const;
     void updateMoney() const;

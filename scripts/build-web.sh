@@ -5,12 +5,20 @@
 #   bash scripts/build-web.sh              # configure + build
 #   bash scripts/build-web.sh --clean      # wipe the build directory first
 #   bash scripts/build-web.sh --jobs 4     # limit the number of parallel jobs
+#   bash scripts/build-web.sh --no-preload # do not embed web/assets in the wasm
 #
 # The result is written to web/lincity-ng.js and web/lincity-ng.wasm.
+#
+# NOTE about --preload:  by default the game data (web/assets, ~48 MB) is
+# embedded into the wasm data file (web/lincity-ng.data) and mounted at
+# /assets inside the wasm file system.  This is a TEMPORARY measure for the
+# P1 skeleton.  P2 loads the assets on demand with fetch() and the preload
+# has to be switched off then (--no-preload / -DLINCITYNG_WEB_PRELOAD_ASSETS=OFF).
 #
 # Requirements:
 #   * emsdk (https://emscripten.org) on PATH, or ~/.emsdk/emsdk_env.sh
 #   * the prebuilt wasm dependencies in wasm-deps/ (see wasm-deps/build-deps.sh)
+#   * the game assets in web/assets (see scripts/prepare-assets.sh)
 #
 set -euo pipefail
 
@@ -21,14 +29,17 @@ BUILD="$ROOT/build/web"
 WEB="$ROOT/web"
 JOBS="$(sysctl -n hw.ncpu 2>/dev/null || echo 4)"
 CLEAN=0
+PRELOAD=ON
 
 while [ $# -gt 0 ]; do
   case "$1" in
     --clean) CLEAN=1; shift ;;
     --jobs) JOBS="$2"; shift 2 ;;
     --jobs=*) JOBS="${1#--jobs=}"; shift ;;
+    --preload) PRELOAD=ON; shift ;;
+    --no-preload) PRELOAD=OFF; shift ;;
     -h|--help)
-      sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'
+      sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'
       exit 0 ;;
     *)
       echo "error: unknown argument: $1" >&2
@@ -86,6 +97,7 @@ emcmake cmake \
   -DCMAKE_TOOLCHAIN_FILE="$ROOT/cmake/emscripten-toolchain.cmake" \
   -DCMAKE_BUILD_TYPE=Release \
   -DWASM_DEPS_DIR="$DEPS" \
+  -DLINCITYNG_WEB_PRELOAD_ASSETS="$PRELOAD" \
   "$@"
 
 # ---------------------------------------------------------------------------
@@ -94,8 +106,24 @@ emcmake cmake \
 echo ">>> building with $JOBS jobs"
 cmake --build "$BUILD" --parallel "$JOBS"
 
+if [ "$PRELOAD" = "OFF" ] && [ -f "$WEB/lincity-ng.data" ]; then
+  echo ">>> removing the stale data file (the asset preload is disabled)"
+  rm -f "$WEB/lincity-ng.data"
+fi
+
+# ---------------------------------------------------------------------------
+# 5. copy the html shell
+# ---------------------------------------------------------------------------
+# The html shell lives in scripts/web/index.html (the web/ directory itself is
+# a build artefact and is not tracked by git).
+echo ">>> copying the html shell"
+cp "$HERE/web/index.html" "$WEB/index.html"
+
 echo
 echo ">>> artefacts:"
-ls -la "$WEB/lincity-ng.js" "$WEB/lincity-ng.wasm"
+ls -la "$WEB/lincity-ng.js" "$WEB/lincity-ng.wasm" "$WEB/index.html"
+if [ "$PRELOAD" = "ON" ] && [ -f "$WEB/lincity-ng.data" ]; then
+  ls -la "$WEB/lincity-ng.data"
+fi
 echo
 echo "Serve the 'web' directory with any static file server to play."

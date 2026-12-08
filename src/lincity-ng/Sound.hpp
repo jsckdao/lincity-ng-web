@@ -24,7 +24,6 @@
 #ifndef __SOUND_HPP__
 #define __SOUND_HPP__
 
-#include <SDL3/SDL.h>    // for SDL_Thread
 #include <SDL3_mixer/SDL_mixer.h>   // for MIX_Audio
 #include <filesystem>
 #include <map>           // for multimap
@@ -77,14 +76,12 @@ public:
 
 
 private:
-    static int soundThread(void* ptr);
     void loadWaves();
     std::string getIdName(const std::string& filename);
 
     typedef std::multimap<std::string,MIX_Audio*> chunks_t;
     chunks_t waves;
     bool audioOpen;
-    SDL_Thread* loaderThread;
     MIX_Audio* currentMusic;
     int totalTracks;
     std::vector<song> playlist;

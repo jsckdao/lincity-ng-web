@@ -1,7 +1,39 @@
 # 状态：LinCity-NG → 浏览器
 
 ## 当前阶段
-**P1 骨架跑通（进行中）** — P0 已全部通过（GO），源码开始改造。
+**P1 骨架跑通（进行中）** — P1-a 已提交（`2eb511c`），P1-b 运行时骨架进行中。
+
+## 已完成（补充 5）
+- **P1-a1 构建骨架**：✅ 已提交 `2eb511c`
+  - `bash scripts/build-web.sh`（需先 `source ~/.emsdk/emsdk_env.sh`）→ **0 warning / 0 error，约 28 秒**，产物 `web/lincity-ng.js`(199KB) + `web/lincity-ng.wasm`(**4.38 MiB**)。
+  - 新增：`cmake/emscripten-toolchain.cmake`、`src/compat/libxml++/{ustring.h,parsers/textreader.h}`、`scripts/build-web.sh`。
+  - 改动：根 `CMakeLists.txt` 与 6 个子 `CMakeLists`（删 libxml++/gettext/xslt/data/doc/lib 子目录与 xgettext 步骤；libxml2 改 CONFIG 模式；fmt 改 header-only）、`src/util/gettextutil.hpp`（i18n 桩）、`src/lincity-ng/main.cpp`（去 gettext/setlocale）、`src/lincity-ng/Config.cpp`（去 cfgpath，固定 `/assets` `/userdata` `/userdata/lincityconfig.xml`）。
+  - **xmlpp 兼容层**：`src/compat` 假 include 目录 → **61 个源文件的 `#include <libxml++/...>` 一行未改**。11 个方法全部 1:1 转发到 libxml2 `xmlTextReader*`；带内存 buffer 构造函数（P2 用）。已用独立 wasm 测试逐条验证语义（含 `read_inner_xml()` 后 `next()` 走到兄弟、`get_attribute` 缺失返回空串、构造失败抛 `std::runtime_error`、`TextReader(xmlTextReaderPtr)` 接管所有权使析构触发 `gzclose`）。
+  - **zlib 选方案 B**：链 `libzlibstatic.a`（1.3.1，与 SDL3_image vendored 同一份）→ 二进制里只有一份 zlib（`strings` 验证含 `1.3.1` 不含 `1.4`），0 重复/缺失符号。
+
+### P1-a1 带回的硬性约束（P1-b/P2/P3/P5 必须遵守）
+1. 🔴 **emscripten 默认关闭 C++ 异常捕获** → 项目 ~40 处 `throw` 会直接 abort。已加 `-fexceptions`（compile+link），代价 +351KB wasm。P5 可评估 `-fwasm-exceptions`（原生 wasm EH），但 libc++/SDL3/libxml2 都是 JS-based ABI 编的，混用需谨慎。
+2. 🔴 **`Config::save()` 用 `xmlNewTextWriterFilename` 直接写文件** → 必须**在 `Config::init()` 之前**挂好 IDBFS，否则配置与存档静默写进 MEMFS、刷新即丢。当前 `main()` 是先 `Config::init()` 再 SDL 初始化，**P3 要调整顺序**。
+3. emscripten 7.x 挂载写法：`FS.mount(FS.filesystems.IDBFS, {mount:'/userdata'}, '/userdata')`。
+4. 新增 CMake 变量 `LINCITYNG_WEB_ENVIRONMENT`（默认 `web`；设 `web,node` 可产出 node 冒烟二进制，但游戏本体在 node 跑不了 —— SDL3 emscripten video backend 要 `window.matchMedia`）。
+5. 自建 SDL3 全家桶只导出 Release 配置 → 构建强制 `CMAKE_BUILD_TYPE=Release`。
+6. `/assets` 目前不存在 → `Config::init()` 只打 warning（已改非致命）；P1-b 用 `--preload-file` 挂载。
+7. **切勿**加 `-sUSE_SDL3=1`（会引入 sysroot 的 port）。
+8. 孤儿文件（不再参与构建，仍在树里）：`lib/`、`mk/cmake/modules/{FindLibXml++-5.0,TranslateTarget}.cmake`、`data/`、`doc/`。
+
+## 进行中
+- **P1-b 运行时骨架**：`main()` → `emscripten_set_main_loop`；`MainMenu::run()`/`Game::run()` 拆成 `init()`+`frame()`；`SDL_WaitEventTimeout` → `SDL_PollEvent`（保留原调度节奏）；拆掉 `GameView`/`Sound` 两个 SDL 线程（改同步调用）；`Video.cpp` 按 P0-d 的 B 组约束建窗口（GLES2 属性 + `SDL_WINDOW_OPENGL` + `SDL_SetRenderVSync(1)` + scale 防 0 + 不请求 fullscreen + `changeResolution` 防越界）；临时 `--preload-file web/assets@/assets`；写 `web/index.html`（canvas 无 border/padding，固定 1024×768）。
+  - 验收：无头 Chrome 里主菜单可见、模拟点击 "New Game" 能切换子菜单、无致命错误；「应该」项：点 Start 进游戏看到地图。
+
+## 下一步
+1. **P2 按需 fetch 资源层**（需求 1 的核心）：`AssetManager` + EM_JS 桥（照抄 P0-d 的 A 组 5 条）、所有 loader 内存化（`IMG_Load_IO`/`TTF_OpenFontIO`/`MIX_LoadAudio_IO`/`xmlReaderForMemory`）、占位纹理 + 进度条、`assets.json` 清单驱动、移除 `--preload-file`、瓦片流式加载（**必须容忍 images.xml 里 34 个悬空引用的 404**）、声音按需加载（现在是一次性加载 139 个 WAV）、`assets/locale/` 为空时语言列表兜底。
+2. **P3 存档与配置**（需求 2）：IDBFS 挂载（**必须在 `Config::init()` 之前**）、`syncfs` 时机、导出/导入 `.scn.gz`、`visibilitychange`/`beforeunload` 自动存档。
+3. **P4 多语言**（需求 3）：`po → JSON`、内存 catalog 替换 i18n 桩、`ngettext` 复数、`navigator.language` 自动检测、运行时切换重建 GUI、`prepare-assets.sh` 的 NLS 改 `enabled` + `ENABLE_NLS=1`、**OFL 中文字体子集化**（`TTF_AddFallbackFont` 已验证）、`zh_CN.po` 用 `msgmerge` 更新补译、帮助文档回退英文。
+4. **P5 打磨验收**：性能（纹理上传预算）、HiDPI/响应式/全屏、音频「点击开始」手势门控（默认 `AudioContext=suspended`）、内存、静态服务器与缓存头、README、Chrome/Safari/Firefox。
+
+## 改动记录
+- `a9ad4ab`：git 基线（仅 `.gitignore` 变更）。
+- `2eb511c`：**P1-a 里程碑** —— emscripten 构建骨架 + `xmlpp` 兼容层 + i18n/cfgpath 桩 + `scripts/prepare-assets.sh`（`web/` 与 `build-web/` 已 gitignore）。
 
 ## P0-d 浏览器 spike 结论：**GO**（8 项全 PASS）
 - 三轮实测（默认 / 服务器 +600ms 延迟 / autoplay 覆盖）每轮 9 PASS 0 FAIL。

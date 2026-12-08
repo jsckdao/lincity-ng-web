@@ -46,11 +46,41 @@ public:
     MainMenu(SDL_Window* window);
     ~MainMenu();
 
-    void run();
+    /**
+     * One time setup of the main menu (window manager, scale, layout).
+     * Has to be called before the first frame().
+     */
+    void init();
+
+    /**
+     * One iteration of the main loop.
+     *
+     * The web build is driven by emscripten_set_main_loop(), so the menu
+     * must not block.  frame() pumps the SDL event queue, runs the
+     * scheduled tasks (gui update, fps counter) and draws the menu.
+     *
+     * frame() also drives the menu <-> game state machine: when the user
+     * starts a game, the game is initialized and driven from here until it
+     * asks to be left (Game::backToMainMenu()).
+     */
+    void frame();
+
+    /** True when the user asked to quit the game. */
+    bool wantsQuit() const { return state == State::QUIT; }
+
     void gotoMainMenu();
 
 private:
     void switchMenu(Component* component);
+
+    /** One frame of the main menu (events, gui update, drawing). */
+    void menuFrame();
+
+    /** One frame of the running game (events, simulation, drawing). */
+    void gameFrame();
+
+    /** Leave the game and go back to the main menu. */
+    void leaveGame();
 
     void loadMainMenu();
     void loadNewGameMenu();
@@ -85,6 +115,7 @@ private:
 
     std::unique_ptr<Game> game;
     void launchGame();
+    bool gameInitialized = false;
 
     SDL_Window* window;
     std::unique_ptr<Desktop> menu;
@@ -104,7 +135,14 @@ private:
     enum class State {
       MENU, GAME, QUIT, RESTART
     };
-    State state;
+    State state = State::MENU;
+
+    // Scheduling of the periodic tasks of the main menu.  These used to be
+    // local variables of the (blocking) run() loop; the frame driven main
+    // loop needs them to survive between frames.
+    int frameCounter = 0;
+    Uint32 next_gui = 0, next_fps = 0;
+    Uint32 prev_gui = 0, prev_fps = 0;
 
     static const Uint32 doubleClickTime = 1000;
     Uint32 doubleClickTick = 0;

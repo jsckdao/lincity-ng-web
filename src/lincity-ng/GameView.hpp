@@ -23,7 +23,7 @@
 #ifndef __GAMEVIEW_HPP__
 #define __GAMEVIEW_HPP__
 
-#include <SDL3/SDL.h>             // for Uint32, SDL_Surface, SDL_Thread
+#include <SDL3/SDL.h>             // for Uint32, SDL_Surface
 #include <filesystem>             // for path
 #include <memory>                 // for unique_ptr
 #include <string>                 // for string, basic_string
@@ -104,7 +104,6 @@ private:
     void drawOverlay(Painter& painter, const MapPoint &point);
     void fillDiamond( Painter& painter, const Rect2D& rect );
     void drawDiamond( Painter& painter, const Rect2D& rect );
-    static int gameViewThread(void* data);
     void viewportUpdated();
     void setZoom(float newzoom);
     void zoomMouse(float factor, Vector2 mousepos);
@@ -150,8 +149,6 @@ private:
 
     //SDL_mutex* mTextures;
     //SDL_mutex* mThreadRunning;
-    SDL_Thread* loaderThread;
-    bool stopThread;
 
     bool mouseInGameView;
     bool panning;

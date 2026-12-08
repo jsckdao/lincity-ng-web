@@ -7,7 +7,8 @@
 
 **P2 按需 fetch 资源层 —— ✅ 已全部完成**（`--preload-file` 彻底移除）。
 **P3 IndexedDB 存档 —— ✅ 已全部完成**（需求 2 完整落地：P3-1 持久化 + P3-2 导出/导入）。
-**P4 多语言 —— 进行中**：P4-1（启动时语言）✅ 完成；下一步 **P4-2（运行时切换）**。
+**P4 多语言 —— ✅ 已全部完成**（需求 3 完整落地：P4-1 启动时语言 + P4-2 运行时切换）。
+**三项需求全部完成**，下一步是 **P5 打磨验收**（清单见 `plan.md` 四·补五）。
 
 | 子阶段 | 状态 | 提交 |
 |---|---|---|
@@ -21,8 +22,8 @@
 | **P2-b2-3 剧本按需 + 彻底移除 preload** | ✅ 完成（59/59 PASS） | `dac8b17` |
 | **P3-1 IDBFS 挂载 + 自动持久化 + 卸载自动存档** | ✅ 完成（76/76 PASS） | `83f9e0a` |
 | **P3-2 存档导出/导入（HTML 工具条）** | ✅ 完成（107/107 PASS） | `87bb753` |
-| **P4-1 多语言运行时 + 资源 + 中文字体回退 + 启动时语言** | ✅ 完成（134/134 PASS） | 本次提交 |
-| **P4-2 运行时切换语言（重建 GUI）** | ⬜ 待派发 | — |
+| **P4-1 多语言运行时 + 资源 + 中文字体回退 + 启动时语言** | ✅ 完成（134/134 PASS） | `5d6d666` |
+| **P4-2 运行时切换语言（重建 GUI）** | ✅ 完成（165/165 PASS） | `73e9b89` |
 | P5 打磨验收 | ⬜ 清单见 `plan.md` 四·补五 | — |
 | P5 打磨验收 | ⬜ | — |
 
@@ -35,6 +36,40 @@
 → 0.7MB（去 music）→ **0（去 opening）**。
 
 ## 二、已完成（摘要）
+
+### P4-2 运行时切换语言（165/165 浏览器实测 PASS）
+- `changeLanguage()` **不在事件派发栈里重建 `menu`**（会 use-after-free）：改成
+  `setLang(newLang, [this]{ pendingGuiRebuild = true; })` —— 完成回调**只置标志**；
+  `MainMenu::frame()` 开头检查标志（且**只在 `state == State::MENU` 时**消费，
+  catalog 在开局途中到达时会等菜单回来）→ `rebuildGui()` →
+  `assets::loadTree("gui/mainmenu.xml", cb)` → `cb` 里 `rebuildGuiNow()`
+  （`assets::tick()` 里跑，**不在 `menu->event()` 栈上**）。
+- `rebuildGuiNow()`：`game.reset()` + `gameInitialized = false`（让游戏内界面也换；
+  当前局已由 `Game::backToMainMenu()` 存成 `9_currentGameNG.scn.gz`）→ 重置所有指向
+  旧 GUI 的东西（`loadFiles`、三个 `RadioButtonGroup.clear()`、`doubleClickButton`/
+  `doubleClickTick`、`scenarioLoading`、`pendingWorld`、`musicParagraph`、
+  `languageParagraph`、`currentLanguage`）→ `loadGui()` + `init()` →
+  `switchMenu(optionsMenu)`（留在选项菜单，方便继续切换）。
+- 「Restart Required」对话框与上游 `// TODO: re-parse GUI` **删除**；语言行改为显示
+  **生效**语言（`languageDisplayName()`：`autodetect (zh_CN)`）。
+- `setLang` 新签名 `void setLang(const std::string&, std::function<void()> done = {})`；
+  新增 `getEffectiveLanguage()`（无 catalog 返回 `"en"`，而 `getLang()` 仍返回 `"C"`
+  —— `HelpWindow` 依赖后者）。
+- `RadioButtonGroup::clear()`（新增）。
+- 🔴 **`GameView::buildTileTable()` 加了静态守卫**：`game.reset()` 后第二个 `Game`
+  会再调一次，而瓦片图形存在**全局 ResourceGroup**（进程级）→ 第二次会加第二套、
+  `images.xml` 报重复。现在只建一次表，只有属于 GameView 的 `blank` 贴图重新
+  request，并在 `~GameView()` 里释放（它不归 TextureManager 管）。
+- `scripts/verify-web.js` 新增 **run 7**（31 项断言）：英文启动 → 选项菜单切中文 →
+  **全程不刷新页面** → 断言 catalog + 字体被 fetch（200）、`font_missing_glyphs` = 0、
+  主菜单/小地图按钮截图哈希与 run 6 的**中文启动**那次**完全相同**、
+  「Restart Required」图片从未被请求、F1 与 **Continue** 仍可用
+  （`loaded game from /userdata/9_currentGameNG.scn.gz`）、切回英文、瓦片只 fetch
+  一次（344 文件 / 345 请求）、重建时 16 个 GUI 文档没有重新 fetch、无新错误。
+- **主负责人复核**：`executor` 因 Token 额度上限中断、**没来得及回报**，但工作区里
+  的实现是完整的。主负责人独立构建（0 error / 0 warning）+ 重跑验证（165/165），
+  并补了两处：`frame()` 里标志**只在 MENU 状态消费**（catalog 在开局途中到达时不会
+  丢重建）、`RadioButtonGroup.hpp` 的缩进统一。
 
 ### P4-1 多语言运行时 + 资源 + 中文字体回退 + 启动时语言（134/134 浏览器实测 PASS）
 - `src/util/gettextutil.{hpp,cpp}`：头文件只留**声明**（`_()` 两个重载、`ngettext()`、
@@ -669,6 +704,41 @@
 129. ℹ️ 中文主菜单里 `Options`→**选择**、`Credits`→**积分** 正是 `plan.md`「四·补四」
      列的可疑旧译文 —— 界面上看确实别扭（应为「选项」「制作人员/鸣谢」之类），
      P5 人工校对时一起改。
+130. 🔴 **切换语言时绝不能在 `changeLanguage()` 里直接重建 `menu`** —— 它是在
+     `menu->event()` 的事件派发栈里被调用的（`menuFrame()` → `SDL_PollEvent` →
+     `menu->event()` → `CheckButton::clicked` → `optionsMenuButtonClicked` →
+     `changeLanguage`），销毁 `menu` 是 **use-after-free**。
+     安全时机：`assets::tick()` 的回调（`app_frame()` 的顺序是
+     `userdata::scan(); assets::tick(); theMenu->frame();` → `assets::tick()` 在
+     `theMenu->frame()` **之前**且不在 `menu->event()` 栈上）。
+     做法：`setLang(lang, done)` 的 `done` **只置 pending 标志**，
+     `frame()` 开头消费 → `assets::loadTree(..., cb)` → `cb` 里真正重建。
+131. 🔴 **`game.reset()` 会让 `GameView::buildTileTable()` 第二次执行**，而瓦片图形
+     存在**全局的 ResourceGroup**（进程级寿命）→ 第二次会加第二套图形，`images.xml`
+     被报重复。必须用静态守卫只建一次表；只有属于 GameView 自己的 `blank` 贴图要重新
+     `requestTile`，并在 `~GameView()` 里 `delete`（它不归 TextureManager 管）。
+132. ℹ️ 重建 GUI 时 `assets::loadTree("gui/mainmenu.xml", cb)` 找到的 XML/图片
+     **还在内存里** —— 实测重建时 16 个 GUI 文档**没有**重新 fetch。
+133. ℹ️ 重建必须重置的 `MainMenu` 成员（否则野指针）：`loadFiles`、三个
+     `RadioButtonGroup`（新增 `clear()`）、`doubleClickButton` / `doubleClickTick`、
+     `scenarioLoading`、`pendingWorld`、`musicParagraph`、`languageParagraph`、
+     `currentLanguage`。
+134. ℹ️ 重建后建议 `switchMenu(optionsMenu)`（留在选项菜单），用户能立刻看到新语言
+     并继续切换；`switchMenu(optionsMenu)` 会调 `updateOptionsMenu()`。
+135. ℹ️ 「Continue」在 `game.reset()` 之后仍可用 —— 当前局已由
+     `Game::backToMainMenu()` 存成 `9_currentGameNG.scn.gz`；run 7 实测
+     `loaded game from /userdata/9_currentGameNG.scn.gz`。
+136. ℹ️ pending 标志**只在 `state == State::MENU` 时消费**：catalog 是异步 fetch 的，
+     标志可能在用户已经开局之后才置上；这时重建要等菜单回来，不能把正在跑的游戏的
+     GUI 拆掉。
+137. ℹ️ `setLang` 新签名 `void setLang(const std::string& lang,
+     std::function<void()> done = {})`；新增 `getEffectiveLanguage()`（无 catalog 时
+     返回 `"en"`），而 `getLang()` **仍返回 `"C"`** —— `HelpWindow::getHelpFile()`
+     依赖后者，**不要**把它改成 `"en"`。
+138. ℹ️ run 7 的判据（可复用）：切到中文后主菜单与小地图按钮的截图哈希与 run 6 的
+     **中文启动**那次**完全相同**（`f7059b5142e1` / `cabc7550ea09`）；「Restart
+     Required」对话框的图片**从未被请求**；瓦片 344 个文件 / 345 次请求（多出来的那
+     一次是 `blank.png`，第二个 GameView 重新要它）。
 
 ## 四、下一步
 
@@ -679,30 +749,25 @@
    §3 F 组（110-118）。导出文件已用 shell 独立校验（`gzip -t` + `xmllint` + 根元素
    `<lc-game>`），导入的存档游戏能真的载入。
 
-### P4（需求 3）—— 进行中
-3. ✅ **P4-1 启动时语言** —— 本次提交（134/134 PASS），见 §2 与 §3 G 组（119-129）。
-4. **P4-2 运行时切换语言**（下一个要派发的子任务）：
-   - `setLang()` 现在**只换 catalog**（异步），**已经解析过的 GUI 保持旧文字**，
-     所以选项菜单返回时仍弹「Restart Required」对话框
-     （`MainMenu.cpp` 的 `// TODO: re-parse GUI to update translatable text`）。
-   - 要做：换语言后**重建菜单 GUI** —— 重置 `MainMenu` 的 `menu` / `menuSwitch` /
-     6 个子菜单指针 / 3 个 `RadioButtonGroup` / 以 `CheckButton*` 为键的 `loadFiles` /
-     `languageParagraph` / `musicParagraph` / `currentLanguage`，再跑
-     `loadGui()` + `init()`；`game.reset()` 让**游戏内**界面也换
-     （`leaveGame()` 不销毁 `game`；当前局已由 `backToMainMenu()` 存成
-     `9_currentGameNG.scn.gz`，不会丢）。
-   - 把「Restart Required」对话框换成真的重建；顺手让语言行显示**生效**语言（G-128）。
-   - 验证：新 run 7 —— 在选项菜单里点 `LanguageNext`/`LanguagePrev` 切 en↔zh，
-     **不刷新页面**断言主菜单/选项/游戏画面的截图哈希变化、`locale/<lang>.json`
-     与字体的 fetch 发生、`font_missing_glyphs` 仍为 0、切换后键盘与存档仍正常、
-     无新错误。
+### P4（需求 3）—— ✅ 已全部完成
+3. ✅ **P4-1 启动时语言** —— `5d6d666`（134/134 PASS），见 §2 与 §3 G 组（119-129）。
+4. ✅ **P4-2 运行时切换语言** —— `73e9b89`（165/165 PASS），见 §2 与 §3 G 组（130-138）。
 
-### 之后
-5. **P5 打磨验收**：见 `plan.md`「四·补五」的 8 项清单（缓存策略、HiDPI/响应式/全屏、
-   性能、内存、静态服务器与 README、Safari/Firefox、可选清理）。
-   ✅ **音频「点击开始」手势门控不用做**（`state.md` H-106）。
-6. **可选清理**：229 条 `#. MT:` 机器译文 + 11 个可疑旧译文（含 G-129 里界面上看到的
-   `Options`→选择、`Credits`→积分）一起做一次人工校对。
+### 之后：P5 打磨验收（清单见 `plan.md`「四·补五」）
+5. **缓存策略**（H-109）：`fetch(url, {cache:'no-store'})` → 带版本的 `default` 或
+   `no-cache` + ETag；改完重新核对所有「请求数」断言。
+6. **HiDPI / 响应式 / 全屏**：canvas 现在固定 1024×768；硬约束 A-4/A-5（canvas 不能有
+   border/padding/margin、CSS 尺寸不能写死、不用 `SDL_WINDOW_FILL_DOCUMENT`）；
+   全屏建议用页面自己的按钮而不是 SDL。
+7. **性能 / 内存**：只在无头 Chrome 的 SwiftShader 软件 WebGL 上测过（E-79）；
+   已知开销点 `userdata::scan()` 每帧目录遍历（F-89）、
+   `World::load()` 同步解析 22MB XML（C-43）。
+8. **静态服务器与 README**：任意静态服务器 + `.wasm` 的正确 MIME 即可
+   （不用 pthreads/SharedArrayBuffer，`serve.js` 故意不发 COOP/COEP）；
+   `README.md` 现在还是上游桌面版的说明，要改成 web-only 的构建/托管/验证/已知限制。
+9. **Safari / Firefox 未测**：已知风险点只有 `DecompressionStream`（缺失时自动跳过）。
+10. **可选清理**：229 条 `#. MT:` 机器译文 + 11 个可疑旧译文（含 G-129 里界面上看到的
+    `Options`→选择、`Credits`→积分）做一次人工校对；导入同名覆盖没有提示（F-117）。
 
 ## 五、改动记录
 
@@ -722,6 +787,7 @@
 | `83f9e0a` | **P3-1** —— `/userdata` 挂 IDBFS（`autoPersist`）+ 卸载自动存档 + `UserData.cpp` 清单。**需求 2 的核心** |
 | `9dbcf73` / `e768c1d` / `2ee8048` / `4faef5c` | **P4/P5 预备** —— catalog 原型原生验证；子集中文字体入库；音频门控确认不需要；`no-store` 缓存策略记入 P5 |
 | 本次 | **P4-1** —— catalog 运行时（`gettextutil.cpp`）+ `ENABLE_NLS=1` + `locale/` 资源 + 中文字体回退 + 启动时语言 + `font_missing_glyphs` 导出。**需求 3 的启动时部分完成** |
+| `73e9b89` | **P4-2** —— 运行时切换语言（延迟重建 GUI + `game.reset()` + 删「Restart Required」+ 语言行显示生效语言）。**需求 3 完成** |
 
 ## 六、执行方式说明
 
@@ -754,4 +820,9 @@
   主菜单截图（无豆腐块）。**这一轮 `executor` 主动修了两个缺陷**：
   `changeLanguage()` 的 `end()` 自增 UB、以及验证脚本里覆盖层采样的 flaky
   （改成同步记录 `__lincityAssetsBusy()` 调用，断言反而更强）。
+- **P4-2** 由 `executor` 实现，但**因 Token Plan 额度上限中断、没有回报**。主负责人
+  检查工作区发现实现是完整的（8 个文件、含 run 7 的 576 行验证代码），于是自己
+  构建（0 error / 0 warning）+ 重跑验证（165/165）+ 补两处小改动后提交。
+  → 教训：**子代理中断 ≠ 工作区不可用**；先 `git status` + 构建 + 验证，再决定是接手
+  还是重派。
 

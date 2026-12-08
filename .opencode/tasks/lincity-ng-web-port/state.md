@@ -626,18 +626,17 @@
      却无法断言「真的听得到」：suspended 期间 SDL3 喂的是静音 buffer。
 108. ℹ️ `ScriptProcessorNode is deprecated` 警告就来自这个后端（它用
      `createScriptProcessor`），是已知无害噪声。
-109. ⚠️ **资源桥用了 `fetch(url, { cache: 'no-store' })`**
-     （`src/util/AssetManager.cpp` 的 `js_assets_init` → `fetchOne`）→ **每次打开页面
-     都会重新下载全部资源**（343 张瓦片 + 音效 + 音乐），浏览器缓存完全用不上。
-     开发期这样最好（Network 面板里每个请求都看得见），但**上线前必须改**：
-     改成 `cache: 'default'` + 给资源加版本（`assets.idx` 的内容哈希 / 目录名带版本），
-     或者 `no-cache` + 依赖静态服务器的 `ETag`/`Last-Modified`。
-     ⚠️ 改完要重新核对 `scripts/verify-web.js` 里所有「请求数」类断言 —— 命中缓存的
-     资源不会再产生网络请求（memory cache 连 request 事件都不发）。
+109. ✅ **已修（P5，`34c47e7`）**：资源桥原来是 `fetch(url, { cache: 'no-store' })`
+     → 每次开页面都重下全部资源。现在是 **`cache: 'no-cache'`**：请求**仍然到达
+     服务器**（Network 面板照样看得见、仍然是按需 fetch），但发 `ETag` /
+     `Last-Modified` 的服务器（python `http.server`、nginx、apache 都发）可以回 304，
+     第二次打开就不再传字节。
+     ⚠️ **不能用 `'default'`**：命中缓存的资源**根本不产生网络请求**，按需 fetch 会
+     「看不见」，`verify-web.js` 的请求数断言也会全错。改后 176/176 不变、
+     请求数与之前完全一致（run 6 英文启动都是 78 个）。
      桥本身只用了 `fetch` / `Response.ok` / `arrayBuffer()` / `Uint8Array` /
-     `Module._malloc` / `HEAPU8.set` / `stringToNewUTF8`，都是 ES2015 级别的 API，
-     Chrome/Safari/Firefox 都没有兼容性风险；`baseUrl` 是相对路径
-     （`assets::init("assets/")`），所以放在任意子目录下都能托管。
+     `Module._malloc` / `HEAPU8.set` / `stringToNewUTF8`，都是 ES2015 级别的 API；
+     `baseUrl` 是相对路径（`assets::init("assets/")`），所以放在任意子目录下都能托管。
 
 110. 🔴 **`Browser.setDownloadBehavior` / `Page.setDownloadBehavior` 绑定在 CDP session 上：
      `detach()` 会取消它**，下载会**静默地不发生**（没有 `downloadWillBegin`、目录空）。
@@ -739,6 +738,32 @@
      **中文启动**那次**完全相同**（`f7059b5142e1` / `cabc7550ea09`）；「Restart
      Required」对话框的图片**从未被请求**；瓦片 344 个文件 / 345 次请求（多出来的那
      一次是 `blank.png`，第二个 GameView 重新要它）。
+139. ✅ **已验证（P5）**：「任意静态服务器可托管」这条验收标准用
+     **`python3 -m http.server`**（不是我们的 `scripts/serve.js`）实测成立 ——
+     wasm 以 `application/wasm` 返回、主菜单可交互、343 张瓦片按需 fetch、
+     IDBFS 挂载正常、无新错误、无 HTTP 错误（除 favicon）。已做成
+     `scripts/verify-web.js` 的 **run 8**（11 项断言，176/176）。
+140. ℹ️ run 8 的两个坑：① python 要用**独立端口**（`PORT + 8`）—— 上一个 run 的
+     server 可能还没释放 `PORT`，python 会 `Address already in use` 直接退出；
+     ② `python3 -m http.server` 的 banner **只在终端打印**，重定向到管道/文件时
+     **完全没有输出** → 必须**轮询 HTTP** 探测服务器，不能读 stdout/stderr。
+     没有 python3 时 run 8 **跳过**（记一条 pass 说明跳过，不算 FAIL）。
+141. ✅ **已补（P5）**：`scripts/build-wasm-deps.sh` **入库** —— 原来构建 SDL3 家族与
+     libxml2 的两个脚本只存在于被 gitignore 的 `wasm-deps/` 里，`build-web.sh` 与
+     `cmake/emscripten-toolchain.cmake` 的报错信息指向一个全新 clone 根本不存在的
+     路径。新脚本幂等、可单组件（`--list` / `bash scripts/build-wasm-deps.sh libxml2`），
+     版本与 cmake 选项与实测一致；两处引用已改指向它。
+     zlib **不在**其中：SDL3_image 会把 vendored zlib 装成 `libzlibstatic.a`
+     （`SDL3_image::external_zlib`），项目复用它以保证二进制里只有一个 zlib。
+142. ℹ️ emscripten 的 `instantiateAsync()`（`web/lincity-ng.js`）在 streaming 编译失败时
+     会 `err("wasm streaming compile failed")` + `err("falling back to ArrayBuffer
+     instantiation")` 再用 `ArrayBuffer` 实例化 → **服务器把 `.wasm` 发成
+     `application/octet-stream` 也能起来**（只是多两条 console error）。
+143. ℹ️ `scripts/prepare-assets.sh` 需要 `xsltproc`、`rsync`、`python3`（含
+     **fontTools**，缺了直接 `die`，不静默跳过）、`xmllint`（**可选**，缺了用 python3
+     校验 XML）。
+144. ℹ️ 本机只有 Chrome（Safari 装了但没有可用的自动化，**Firefox 未安装、没有
+     geckodriver**）→ 跨浏览器测试在这里做不了；README 已如实写「只测过 Chrome」。
 
 ## 四、下一步
 

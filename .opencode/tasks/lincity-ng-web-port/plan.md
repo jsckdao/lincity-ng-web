@@ -534,11 +534,20 @@ python3 wasm-deps/p4/check_dump.py wasm-deps/p4/zh_CN.json wasm-deps/p4/dump.txt
 **✅ 已确认不需要做的**
 - **音频「点击开始」手势门控** —— SDL3 的 emscripten 音频后端已处理（`state.md` H-106）。
 
+**✅ 已完成**
+- **缓存策略**（`34c47e7`，`state.md` H-109）：`fetch(url, {cache:'no-store'})` →
+  **`{cache:'no-cache'}`**。请求仍到达服务器（Network 面板照样可见、仍是按需 fetch），
+  但发 `ETag`/`Last-Modified` 的服务器可以回 304。**不能用 `'default'`**（命中缓存的
+  资源不产生网络请求 → 按需 fetch 看不见、请求数断言全错）。改后 176/176 不变。
+- **README**（`1e1bd03`）：从上游桌面版说明改成 web port 的「做了什么 / 怎么构建 /
+  怎么托管 / 怎么验证 / 已知限制」。
+- **可复现的依赖构建**（`1e1bd03`）：`scripts/build-wasm-deps.sh` 入库（原来只在
+  gitignore 的 `wasm-deps/` 里，全新 clone 无法构建）。
+- **「任意静态服务器可托管」做成常驻断言**（`d856972`）：`verify-web.js` 的 run 8 用
+  `python3 -m http.server` 托管 `web/`（11 项断言）。
+
 **⬜ 待做（按优先级）**
-1. **缓存策略**（`state.md` H-109）：资源桥现在用 `fetch(url, {cache:'no-store'})`，
-   每次开页面都重下全部资源。要改成「带版本的目录 + `cache:'default'`」或
-   「`no-cache` + ETag」，然后**重新核对 `verify-web.js` 里所有「请求数」类断言**
-   （命中缓存的资源不产生网络请求）。
+1. （原第 1 项已完成，见上）
 2. **HiDPI / 响应式 / 全屏**：
    - canvas 现在固定 1024×768（`scripts/web/index.html` 的 `width/height` 属性）。
    - 🔴 **硬约束**（`state.md` A-4/A-5）：canvas 元素**不能**有 border/padding/margin，
@@ -558,15 +567,15 @@ python3 wasm-deps/p4/check_dump.py wasm-deps/p4/zh_CN.json wasm-deps/p4/dump.txt
    「解码/上传后立刻释放编码字节」处理。可在 P5 用 `performance.memory` /
    `performance.measureUserAgentSpecificMemory()`（后者需要 cross-origin isolation，
    而我们**故意不发 COOP/COEP** → 用不了）粗测。
-5. **静态服务器与缓存头**：`scripts/serve.js` **故意不发 COOP/COEP**
-   （第 9-10、70 行注释），已验证游戏不依赖它们（不用 pthreads / SharedArrayBuffer）。
-   README 要写清楚：**任意静态服务器 + 正确的 MIME（`.wasm` 必须是
-   `application/wasm`）即可**，不需要任何特殊响应头。
-6. **README**：现有 `README.md` 是上游桌面版的构建说明；本分支是 web-only，
-   要改成「怎么构建（`scripts/build-web.sh` + `scripts/prepare-assets.sh`）、
-   怎么托管（把 `web/` 丢到任意静态服务器）、怎么验证（`node scripts/verify-web.js`）、
-   已知限制（帮助文档只有英文、canvas 固定尺寸、真实 GPU 未测）」。
-7. **跨浏览器**：Chrome 已实测（无头）。**Safari / Firefox 未测**。已知的兼容性风险点：
+5. ✅ **静态服务器与缓存头**：`scripts/serve.js` **故意不发 COOP/COEP**
+   （第 9-10、70 行注释），已验证游戏不依赖它们（不用 pthreads / SharedArrayBuffer），
+   并用 `python3 -m http.server` 实测（run 8）。README 已写清楚：**任意静态服务器
+   即可**；`.wasm` 建议 `application/wasm`，发成别的也能起来（emscripten 会退回
+   `ArrayBuffer` 实例化，`state.md` G-142）。
+6. ✅ **README**：已改成 web-only 的构建/托管/验证/已知限制（`1e1bd03`）。
+7. **跨浏览器**：Chrome 已实测（无头）。**Safari / Firefox 未测，且本机做不了**
+   （只有 Chrome；Firefox 未安装、无 geckodriver；Safari 没有可用的自动化，
+   `state.md` G-144）。已知的兼容性风险点：
    - `DecompressionStream`（导入校验用，Safari 16.4+ / Firefox 113+；缺失时自动跳过并提示）。
    - WebGL2（Safari 15+）。
    - 资源桥只用了 `fetch` / `Response.ok` / `arrayBuffer()` / `Uint8Array` /

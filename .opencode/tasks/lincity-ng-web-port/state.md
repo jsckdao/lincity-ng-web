@@ -5,7 +5,8 @@
 
 ## 一、当前阶段
 
-**P2 按需 fetch 资源层（进行中）**
+**P2 按需 fetch 资源层 —— ✅ 已全部完成**（`--preload-file` 彻底移除）。
+下一步是 **P3 IndexedDB 存档与配置**。
 
 | 子阶段 | 状态 | 提交 |
 |---|---|---|
@@ -14,14 +15,42 @@
 | P1-b 帧驱动主循环 + WebGL 窗口 | ✅ 完成（游戏首次可玩） | `d534bb7` |
 | P2-a `AssetManager` + 字体/界面 XML/图片内存化 | ✅ 完成（30/30 PASS） | `c0ee7bd` |
 | P2-b1 瓦片按需 fetch + 流式解码上传 | ✅ 完成（33/33 PASS） | `6c0bca6` |
-| **P2-b2-1 音效按需** | ✅ 完成（37/37 PASS） | `e626bf2` |
-| **P2-b2-2 音乐按需** | ✅ 完成（46/46 PASS） | `e155634` |
-| **P2-b2-3 剧本按需 + 彻底移除 preload** | ⬜ 待派发 | — |
-| P3 IndexedDB 存档与配置 | ⬜ | — |
-| P4 多语言（en + zh） | ⬜ | — |
+| P2-b2-1 音效按需 | ✅ 完成（37/37 PASS） | `e626bf2` |
+| P2-b2-2 音乐按需 | ✅ 完成（46/46 PASS） | `e155634` |
+| **P2-b2-3 剧本按需 + 彻底移除 preload** | ✅ 完成（59/59 PASS） | `dac8b17` |
+| **P3 IndexedDB 存档与配置** | ⬜ 待派发 | — |
+| P4 多语言（en + zh） | ⬜ 构件已备好（见 §2） | — |
 | P5 打磨验收 | ⬜ | — |
 
+### P2 收尾状态（需求 1 完成）
+`web/` 里只有 `index.html` + `lincity-ng.js` + `lincity-ng.wasm` + `assets/`，
+**没有 `lincity-ng.data`**；`lincity-ng.js` 里 `loadPackage` / `datafile_` 零命中。
+所有运行期资源（字体、GUI XML、帮助文档、GUI 图片、343 张瓦片、音效清单 + WAV、
+音乐清单 + OGG、剧本）都在游戏运行过程中通过 `fetch` 按需加载。
+`--preload-file` 从 45.7MB 一路降到 0：45.7 → 23.6（去 tiles）→ 9.0（去 sounds）
+→ 0.7MB（去 music）→ **0（去 opening）**。
+
 ## 二、已完成（摘要）
+
+### P2-b2-3 剧本按需 + 彻底移除 preload（`dac8b17`，59/59 浏览器实测 PASS）
+- `MainMenu::loadScenario()`：fetch `opening/<name>.scn.gz` → 写 **MEMFS `/tmp`**
+  临时文件 → 复用 `World::load()`（`gzopen`，改造面最小）→ 删临时文件 →
+  `assets::release(key)` → `startGame()`。
+  ⚠️ **临时文件必须在 `/tmp`，不能写 `userDataDir`** —— P3 会把 `/userdata` 挂成
+  IDBFS，120KB 剧本会被同步进浏览器存储。
+- `loadCityNG(path, displayName = "")`：错误对话框显示剧本名而不是临时文件名。
+- 防重复点击（`scenarioLoading`）、`shared_ptr<bool> alive` 守卫、**回调只在
+  `state == State::MENU` 时继续**（否则会把正在跑的游戏的 `World` 换掉）。
+  所有失败路径都会 `notifyUiReady()` 收掉覆盖层。
+- `openAssetDocument()` 的**文件系统兜底已删**（这是最后一条能偷偷读 wasm 文件系统
+  的路径）。`Config::init()` 把"`/assets` 不是目录"从 warning 降级成 info
+  （web 构建里本来就没有这个目录）。
+- **preload 彻底移除**：`CMakeLists.txt` 删掉 `LINCITYNG_WEB_PRELOAD_ASSETS` /
+  `LINCITYNG_WEB_PRELOAD_DIRS` / 整个 `--preload-file` 块；`build-web.sh` 删掉
+  `--preload` / `--no-preload` / `--preload-dirs` 三个开关与两个 cmake 参数，
+  无条件删陈旧 `.data`。**其它 link 选项一个没动**（P3 的 IDBFS 要用）。
+- 修掉 `scripts/web/index.html` 的覆盖层竞态：`__lincityAssetsReady()` 的 400ms
+  定时器会把 `__lincityAssetsBusy()` 刚重新显示的覆盖层误关；定时器现在可取消。
 
 ### P2-b2-2 音乐按需加载（`e155634`，46/46 浏览器实测 PASS）
 - boot 只请求 `assets/music/default/default.xml`（602B）+ **恰好 1 个 OGG**
@@ -213,6 +242,32 @@
     `playMusic()` 在"没有任何曲目匹配当前科技等级"时会无限递归、栈溢出**。
     现在先扫一遍 playlist，一个都不匹配就只打 warning 并静音。
     （shipped `default` 主题总有 `lowest-tech-level="0"` 的曲目，但主题可配置。）
+40. ✅ 已修（P2-b2-3，主负责人补的）：🔴 **剧本的异步回调只挡了
+    `state == State::LOADING`，没挡 `State::GAME`** → 剧本若在随机地形那局已进入
+    `GAME` 后才到达，会把正在跑的世界的 `World` 换掉。守卫改成
+    **`state != State::MENU` 就丢弃**。
+41. ✅ 已修（P2-b2-3，主负责人补的）：🔴 **`scripts/web/index.html` 的加载覆盖层
+    竞态** —— `__lincityAssetsReady()` 排一个 400ms 定时器把 `display` 设成 `none`，
+    而 `__lincityAssetsBusy()` 直接设 `display:flex`；busy 在那 400ms 内被调用时
+    （主菜单就绪后立刻去拉地图瓦片正是这种情况），陈旧定时器会把覆盖层误关。
+    现在定时器 id 存起来，busy 里 `clearTimeout`。
+42. ℹ️ **`assets::release(key)` 之后再 `request(key)` 会重新 fetch**（B-21 的
+    后果）：同一会话里**重复开同一个剧本会重复下载 120KB**。当前可接受；P3/P5 若
+    要做"最近剧本"缓存要注意。
+43. ℹ️ **`World::load()` 解析 120KB 的 `.scn.gz`（展开约 22MB XML）是在
+    `assets::tick()` 回调里同步做的**，会阻塞主循环几百毫秒。覆盖层挡着所以可接受；
+    P5 若要做"可中断加载"这里要拆成多帧。
+44. ℹ️ **第二次进游戏不会重新拉 343 张瓦片**：`uploadTile()` 上传纹理后
+    `assets::release(key)` 只释放编码字节，SDL 纹理还在，`tilesReady()` 的计数器也
+    没重置 → 第二次 `startGame()` 直接进 GAME。`enterGame()` 里 `if(!game)` 为假，
+    **第二个游戏复用第一个游戏的 `Game` 对象**（上游既有行为，未改）。
+45. ℹ️ **`Game::backToMainMenu()` 会把当前局存成
+    `userDataDir/9_currentGameNG.scn.gz`** → 剧本游戏退回主菜单后 "Continue" 会加载
+    剧本那一局。P3 挂 IDBFS 后这 700KB 会进 IndexedDB（与 `/tmp` 临时文件无关，
+    别混淆）。
+46. 🔴 **验证脚本里"某段极短的加载过程"的断言必须用采样，不能用单次轮询** ——
+    本地服务器上剧本 fetch + 解析不到 1 秒就完成，轮询式检查会错过覆盖层窗口。
+    现在是在页面里每 25ms 采样 `#loading-overlay` 的可见性与文案。
 
 ### D. API 事实（以实测为准）
 34. `SDL_Surface *IMG_Load_IO(SDL_IOStream *src, bool closeio)`

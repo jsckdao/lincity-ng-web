@@ -15,13 +15,27 @@
 | P2-a `AssetManager` + 字体/界面 XML/图片内存化 | ✅ 完成（30/30 PASS） | `c0ee7bd` |
 | P2-b1 瓦片按需 fetch + 流式解码上传 | ✅ 完成（33/33 PASS） | `6c0bca6` |
 | **P2-b2-1 音效按需** | ✅ 完成（37/37 PASS） | `e626bf2` |
-| **P2-b2-2 音乐按需** | ⬜ 待派发 | — |
+| **P2-b2-2 音乐按需** | ✅ 完成（46/46 PASS） | `e155634` |
 | **P2-b2-3 剧本按需 + 彻底移除 preload** | ⬜ 待派发 | — |
 | P3 IndexedDB 存档与配置 | ⬜ | — |
 | P4 多语言（en + zh） | ⬜ | — |
 | P5 打磨验收 | ⬜ | — |
 
 ## 二、已完成（摘要）
+
+### P2-b2-2 音乐按需加载（`e155634`，46/46 浏览器实测 PASS）
+- boot 只请求 `assets/music/default/default.xml`（602B）+ **恰好 1 个 OGG**
+  （当前曲目 `02_Robert-van-Herk_City-Blues.ogg`）；另外两首**完全不下载**。
+  整场 3 次页面加载都是 `default.xml` + 同一个 OGG，**零 404**。
+- `web/lincity-ng.data` 9.0MB → **716,045 字节**，与 6 个
+  `opening/*.scn.gz` 的顺序拼接**逐字节相同**（已用脚本验证）→ preload 里只剩剧本。
+- `Sound::Sound()` 彻底不碰音乐；`loadAssets()` 同时请求音效清单和音乐主题清单。
+- `playMusic()` 变异步：`assets::request(key)` → `whenSettled` →
+  `MIX_LoadAudio_IO(mixer, io, predecode=false, closeio=true)` →
+  `MIX_SetTrackAudio` + `MIX_PlayTrack` → 立刻 `assets::release(key)`。
+- `musicGeneration` 代数计数器丢弃过期的到达回调；`musicAudio`（key → audio）缓存
+  保证每首每页最多下载一次。
+- **修掉 6 个上游缺陷**（见 §3 C 组 34-39）。
 
 ### P2-b2-1 音效按需加载（`e626bf2`，37/37 浏览器实测 PASS）
 - boot 只请求 `assets/sounds/sounds.xml`（4KB 清单）+ **8 个全局作用域 WAV**
@@ -181,6 +195,24 @@
     **没有调用者**。组音效的唯一触发点是 `Sound::playSound(const MapTile&)`，由
     `Game::executeUserOperation()` 在**任何地图点击**（含查询点击）时调用。
     → 验证脚本里"按需拉 group 声音"用**点地图**来触发。
+34. ✅ 已修（P2-b2-2）：🔴 **`struct song` 没有默认初始化器** → `currentTrack` 的
+    `trackNumber` / `lowestTechLevel` / `highestTechLevel` 在清单到达前是**垃圾值**，
+    而 `playMusic()` 直接读它们。现在 `playMusic()` 在 `playlist.empty()` 时早退，
+    且三个字段都加了默认初始化器。
+35. ✅ 已修（P2-b2-2）：🔴 **`musicTrack` / `soundTrack` / `mixer` / `audioOpen` /
+    `totalTracks` 在"没有音频设备"的早退分支里保持未初始化** →
+    `setMusicVolume()` 会拿野指针调 `MIX_SetTrackGain()`。现在全部有初值，setter 判空。
+36. ✅ 已修（P2-b2-2）：`currentMusic` **只有还在播时才 `MIX_DestroyAudio`** → 放完的
+    曲目全部泄漏。现在每个解码出的 `MIX_Audio` 由 `musicAudio` 持有唯一一份引用，
+    析构时无条件各销毁一次；`currentMusic` 变成非拥有指针。
+37. ✅ 已修（P2-b2-2）：`musicHalted()` 在**用户关掉音乐**时也会推进曲目（因为
+    `MIX_StopTrack()` 会触发 stopped callback）。现在 `musicEnabled` 为假时早退。
+38. ✅ 已修（P2-b2-2）：`changeTrack()` 用 `currentTrack.trackNumber` 索引 playlist
+    无越界检查。
+39. ✅ 已修（P2-b2-2，主负责人补的）：🔴 **`playMusic()` → `changeTrack()` →
+    `playMusic()` 在"没有任何曲目匹配当前科技等级"时会无限递归、栈溢出**。
+    现在先扫一遍 playlist，一个都不匹配就只打 warning 并静音。
+    （shipped `default` 主题总有 `lowest-tech-level="0"` 的曲目，但主题可配置。）
 
 ### D. API 事实（以实测为准）
 34. `SDL_Surface *IMG_Load_IO(SDL_IOStream *src, bool closeio)`
@@ -221,47 +253,67 @@
     `RocketExplosion1`。
 48. `Sound::getIdName()` 用 `find_first_of(".0123456789")` 截断：`Click.wav`→`Click`、
     `Build1.wav`→`Build`、`RocketTakeoff1.wav`→`RocketTakeoff`。
-49. `data/gui/*.xml` 与 `data/gui/dialogs/*.xml` 需经 `xsltproc`（`identity.xsl` /
+49. 🔴 **`MIX_PlayTrack(MIX_Track*, SDL_PropertiesID options)` 的第二个参数是属性 ID，
+    不是循环次数**（SDL2 的 `Mix_PlayMusic(m, 0)` 语义已变）。`0` = 无属性 = **只播
+    一遍**，播完触发 stopped callback → 上游的自动换曲逻辑因此保留。
+50. 🔴 **`MIX_SetTrackAudio()` 内部 `SDL_assert((audio->precache != NULL) ||
+    (audio->decoder == &MIX_Decoder_SINEWAVE))`**
+    （`wasm-deps/src/SDL3_mixer/src/SDL_mixer.c:1699`）→ 只有 `ondemand=false`（默认）
+    路径才满足。**不要用 ondemand 加载路径**。这同时再次确认 `MIX_LoadAudio_IO` 返回后
+    `assets::release(key)` 是安全的。
+51. 🔴 **被作废（stale）的音乐请求不能无条件 `assets::release(key)`** —— 同一个 key
+    可能正被更新的一代等待，无条件 release 会让新回调拿不到字节。必须先判断当前代
+    是否还要这个文件（实现里用 `musicKey != key`）。
+52. 🔴 **SDL3 的 `SDL_AudioStream` 用的 mutex 是递归的**
+    （`wasm-deps/src/SDL3/src/thread/pthread/SDL_sysmutex.c:38` →
+    `PTHREAD_MUTEX_RECURSIVE`）→ SDL_mixer 在 `TrackGetCallback`（持
+    `track->output_stream` 锁）里调 `TrackStopped` → 用户的 stopped callback →
+    `MIX_SetTrackAudio`（再锁同一把锁）**不会死锁**。
+53. 🔴 **SDL3 的 emscripten 音频后端用 `ScriptProcessorNode`**
+    （`wasm-deps/src/SDL3/src/audio/emscripten/SDL_emscriptenaudio.c:260`），
+    `onaudioprocess` 在**主线程**执行 → mixer 的 stopped callback 也在主线程 →
+    在里面调 `assets::request()`（EM_JS → `fetch()`）是安全的。但**不要**在那个回调里
+    做重活或阻塞 I/O。
+54. 🔴 **`.data` 不是 gzip**：`--preload-file` 产出的 `.data` 是各 payload 文件的
+    **裸顺序拼接**（manifest 在 `lincity-ng.js` 里，不在 `.data` 里）。
+    ⚠️ 子代理曾误判为"`.data` 是 gzip 压缩的" —— 那是因为第一个 payload
+    `Beach.scn.gz` 本身就是 gzip，开头魔数 `1f8b0800` 有迷惑性；`gzip.decompress()`
+    会把 6 个 gzip member 全部解开得到 22MB 的 XML，更容易误判。
+    **正确的验证方法**：把源文件按顺序拼接后与 `.data` **逐字节比较**。
+55. `data/gui/*.xml` 与 `data/gui/dialogs/*.xml` 需经 `xsltproc`（`identity.xsl` /
     `dialogs.xsl` + `--stringparam NLS enabled|disabled`）处理 `<if-NLS>` 块（目前只有
     `options.xml` 用了）。`scripts/prepare-assets.sh` 默认 `NLS=disabled`。
-50. `data/fonts/sans.ttf` 覆盖全部运行期字体需求（`Style.cpp` 唯一字体族 `sans`），但
+56. `data/fonts/sans.ttf` 覆盖全部运行期字体需求（`Style.cpp` 唯一字体族 `sans`），但
     **CJK 字形为 0** → P4 必须加 OFL 中文字体。
-51. `web/assets/` 即运行期 `appDataDir`（`/assets`）根，内部相对路径与 `data/` 一致。
+57. `web/assets/` 即运行期 `appDataDir`（`/assets`）根，内部相对路径与 `data/` 一致。
 
 ### E. 仓库 / 构建 / 验证
-52. 构建：`source ~/.emsdk/emsdk_env.sh && bash scripts/build-web.sh`（~30s）。
-53. 验证：`node scripts/verify-web.js --out <dir>`（puppeteer-core 在
+58. 构建：`source ~/.emsdk/emsdk_env.sh && bash scripts/build-web.sh`（~30s）。
+59. 验证：`node scripts/verify-web.js --out <dir>`（puppeteer-core 在
     `wasm-deps/spike/node_modules`）。产出 `verify-report.txt`、
     `network-requests.txt`、`shot-*.png`。
-54. 提交身份：`git -c user.name="LinCity-NG Web Port" -c user.email="webport@localhost"
+60. 提交身份：`git -c user.name="LinCity-NG Web Port" -c user.email="webport@localhost"
     commit`；**由主负责人统一提交，子代理不 commit**。
-55. `web/`、`wasm-deps/`、`build-web/`（`build/web`）、`.codegraph/` 已 gitignore；
+61. `web/`、`wasm-deps/`、`build-web/`（`build/web`）、`.codegraph/` 已 gitignore；
     `web/` 是构建产物，HTML 源文件在 `scripts/web/index.html`。
-56. emsdk 被改造过（保留 3.1.51）：`~/.emsdk/upstream` 是 symlink，快照在
+62. emsdk 被改造过（保留 3.1.51）：`~/.emsdk/upstream` 是 symlink，快照在
     `~/.emsdk/upstream-3.1.51/` 与 `~/.emsdk/upstream-7.0.1/`；`emsdk.py` 打了本地补丁
     （`~/.emsdk/multirelease-support.patch`）；`~/.emsdk/emsdk-use.sh <版本>` 可切换。
     **以后 `emsdk install` 其它版本前必须先 `rm ~/.emsdk/upstream && mkdir
     ~/.emsdk/upstream`。**
-57. `emsdk_env.sh` 不会把 emsdk 自带 node 加进 PATH（`node` 仍是系统 v23.6.0）。
-58. 验证脚本里过期的预期会误报 FAIL —— 改了资源加载方式就要同步改
+63. `emsdk_env.sh` 不会把 emsdk 自带 node 加进 PATH（`node` 仍是系统 v23.6.0）。
+64. 验证脚本里过期的预期会误报 FAIL —— 改了资源加载方式就要同步改
     `scripts/verify-web.js`。
-59. 孤儿文件（不再参与构建，仍在树里）：`lib/`、
+65. 孤儿文件（不再参与构建，仍在树里）：`lib/`、
     `mk/cmake/modules/{FindLibXml++-5.0,TranslateTarget}.cmake`、`data/`、`doc/`。
-60. 无头 Chrome 只有 SwiftShader 软件 WebGL；真实 GPU 性能未测。无头环境无音频设备，
+66. 无头 Chrome 只有 SwiftShader 软件 WebGL；真实 GPU 性能未测。无头环境无音频设备，
     "是否真听到"无法客观验证（环境限制）。
 
 ## 四、下一步
 
 ### P2-b2（详见 `plan.md` 第四节"四·补"）
 1. ✅ **P2-b2-1 音效按需** —— 已完成并提交 `e626bf2`。
-2. **P2-b2-2 音乐按需**：`music/<theme>/<theme>.xml`（602B）走 `assets` +
-   `xmlpp::TextReader(const char*, size_t)` 内存构造函数，`song::filename` 改存
-   **asset key**；`playMusic()` 变异步：`assets::request(key)` → `whenSettled` →
-   `MIX_LoadAudio_IO(mixer, io, /*predecode=*/false, /*closeio=*/true)` →
-   `MIX_SetTrackAudio` + `MIX_PlayTrack` → 立刻 `assets::release(key)`（已确认
-   `closeio=true` 对流式安全，见 §3 D-42）；**必须用 `musicGeneration` 计数器丢弃
-   过期的到达回调**（用户连点"下一首"时旧 OGG 还在路上）；`changeTrack()` /
-   `musicHalted()` 要能容忍"音频还没到"；`PRELOAD_DIRS` 去掉 `music`。
+2. ✅ **P2-b2-2 音乐按需** —— 已完成并提交 `e155634`。
 3. **P2-b2-3 剧本按需 + 移除 preload**：`opening/*.scn.gz` fetch → 写 **MEMFS `/tmp`
    临时文件**（不要写 `userDataDir`，P3 那里是 IDBFS）→ 复用现有 `World::load()`
    （它用 `gzopen`，改造面最小）；`newGameStartButtonClicked()` 变异步 +
@@ -269,6 +321,9 @@
    `LINCITYNG_WEB_PRELOAD_ASSETS`/`LINCITYNG_WEB_PRELOAD_DIRS`/`--preload-file` 与
    `build-web.sh` 的三个开关，`web/lincity-ng.data` 消失；更新
    `scripts/verify-web.js`。
+   ⚠️ 现在 `web/lincity-ng.data`（716,045 字节）与 6 个 `opening/*.scn.gz` 的顺序
+   拼接**逐字节相同** —— 删掉 preload 后必须确认 `web/` 里不再有 `.data`，
+   且 `lincity-ng.js` 里不再有 `loadPackage` / `addRunDependency("datafile_...")`。
 
 ### 之后
 4. **P3 存档与配置**（需求 2）：IDBFS 挂载（**必须在 `Config::init()` 之前**，因为
@@ -293,6 +348,9 @@
 | `c0ee7bd` | **P2-a** —— `AssetManager` + fetch 桥 + 字体/界面 XML/图片改内存加载 + 异步调用点 + 占位纹理兜底 + 加载覆盖层 |
 | `6c0bca6` | **P2-b1** —— 瓦片按需 fetch + 流式解码上传 + 进度门控 + 去 tiles preload。**需求 1 的图片部分完成** |
 | `e626bf2` | **P2-b2-1** —— 音效清单化 + 按需 fetch/解码 + 修 5 个上游缺陷（含 `loadWaves()` 组作用域 bug）。`.data` 23.6MB → 9.0MB |
+| `a68d00e` | **P4 预备** —— `data/locale/zh_CN.po` 重新生成 POT + msgmerge + 机器翻译补齐 229 条 → 417/417 全译 |
+| `1ceb2b3` | 文档：记录 zh_CN 目录刷新与 11 个可疑旧译文 |
+| `e155634` | **P2-b2-2** —— 音乐清单化 + OGG 按需 fetch/解码 + 修 6 个上游缺陷。`.data` 9.0MB → 716KB（只剩剧本） |
 
 ## 六、执行方式说明
 
@@ -305,3 +363,7 @@
 - P2-b2-1 由 `executor` 完成（37/37 PASS），主负责人复核通过后提交为 `e626bf2`。
   子代理额外修掉了 `loadWaves()` 的组作用域 bug —— 这不在原始 prompt 里，但它对
   按需加载是**必需的**（旧作用域下单个组就要拉全部 138 个文件），判断正确。
+- P2-b2-2 由 `executor` 完成（46/46 PASS），主负责人复核通过后提交为 `e155634`。
+  复核时**主负责人自己补了一个栈溢出守卫**（`playMusic()` 在"没有任何曲目匹配科技
+  等级"时会无限递归）。子代理关于"`.data` 是 gzip 压缩"的说法是**误判**，已纠正
+  （见 §3 D-54）。

@@ -81,13 +81,13 @@ if(NOT EXISTS "${WASM_DEPS_PREFIX}/lib/cmake/SDL3"
     "The prebuilt wasm dependencies are missing or incomplete:\n"
     "  expected: ${WASM_DEPS_PREFIX}/lib/cmake/{SDL3,libxml2}\n"
     "  found:    ${WASM_DEPS_DIR}\n"
-    "  Build them with:  bash wasm-deps/build-deps.sh")
+    "  Build them with:  bash scripts/build-wasm-deps.sh")
 endif()
 
 if(NOT EXISTS "${WASM_FMT_INCLUDE_DIR}/fmt/format.h")
   message(FATAL_ERROR
     "The fmt sources are missing: ${WASM_FMT_INCLUDE_DIR}\n"
-    "  They are fetched by wasm-deps/build-deps.sh")
+    "  They are fetched by scripts/build-wasm-deps.sh")
 endif()
 
 

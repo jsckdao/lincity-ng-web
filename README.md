@@ -1,4 +1,4 @@
-# LinCity-NG: A city simulation game
+# LinCity-NG: a city simulation game (WebAssembly port)
 
 https://github.com/lincity-ng/lincity-ng
 
@@ -12,67 +12,110 @@ spaceships.
 
 See the in-game help [F1] for how to play.
 
-## Building and Installation
+**This branch is a port of the game to the browser.** It is compiled to
+WebAssembly with emscripten and runs in a web page: there is no native build
+any more. Everything the game needs at run time is fetched from the web
+server while the game is running, and the savegames live in the browser's
+IndexedDB.
 
-For best results, follow the instructions included in your version of the
-source. That is, consult your local version of README.md. Following instructions
-for a different version than what you are building can cause build failures.
-Notably, the build system was changed in version 2.10.0, and following
-instructions for the wrong build system will definitely cause issues.
+## What the web port does
 
-### Dependencies
+* **Every runtime resource is fetched on demand.** The fonts, the GUI
+  documents, the help documents, the images of the GUI, the 343 tile
+  graphics, the sound effects, the music and the scenarios are requested with
+  `fetch()` from the static server when the game needs them. The build
+  produces no data file: `web/` contains `index.html`, `lincity-ng.js`,
+  `lincity-ng.wasm` and `assets/`, and nothing else.
+* **The savegames and the configuration live in IndexedDB.** The user data
+  directory of the game (`/userdata`) is mounted from IndexedDB before the
+  game starts, so a reload of the page finds the configuration and the
+  savegames again. The game is saved automatically when the page is hidden
+  or closed.
+* **Savegames can be exported and imported.** The toolbar below the game
+  lists the files of the user data directory. *Export* downloads a byte for
+  byte copy, so the desktop version of LinCity-NG can read it; *Import* adds a
+  gzipped savegame (it appears in the "Load" menu of the game); *Delete*
+  removes a file.
+* **English and Chinese.** The language is taken from the browser
+  (`navigator.language`) unless the configuration says otherwise, and it can
+  be switched in the options menu while the game is running -- the menu and
+  the in-game interface follow without a reload. The Chinese font is a subset
+  of Noto Sans SC and is only fetched when a Chinese catalogue is used.
+* **Any static server can host it.** The build does not use pthreads or
+  `SharedArrayBuffer`, so no `Cross-Origin-Opener-Policy` /
+  `Cross-Origin-Embedder-Policy` headers are needed. `.wasm` should be served
+  as `application/wasm`; when a server sends something else, emscripten logs
+  "wasm streaming compile failed" and falls back to instantiating the module
+  from an `ArrayBuffer`, so the game still starts.
 
-See [DEPENDENCIES.md](doc/DEPENDENCIES.md) for the list of dependencies.
+## Building
 
-### Building
+Requirements:
 
-To clone, configure, build, and install:
+* [emsdk](https://emscripten.org) (emscripten 7.0.1), activated with
+  `source ~/.emsdk/emsdk_env.sh`
+* `git`, `cmake`, a build tool (`make` or `ninja`)
+* `xsltproc`, `rsync`, `python3` (with `fontTools`) and `xmllint` for the assets
+  (`xmllint` is optional: the XML validation falls back to `python3`)
+
+```bash
+source ~/.emsdk/emsdk_env.sh
+
+bash scripts/build-wasm-deps.sh     # SDL3 family, libxml2, fmt -> wasm-deps/install
+bash scripts/prepare-assets.sh      # data/ -> web/assets (+ assets.idx manifest)
+bash scripts/build-web.sh           # -> web/lincity-ng.js, web/lincity-ng.wasm
 ```
-git clone https://github.com/lincity-ng/lincity-ng.git
-cd lincity-ng
-cmake -B build -DCMAKE_BUILD_TYPE=Release  # configure
-cmake --build build --parallel             # build
-sudo cmake --install build                 # install
+
+`scripts/build-wasm-deps.sh` clones and builds the third party libraries once
+(SDL3, SDL3_ttf, SDL3_image, SDL3_mixer, libxml2, and fmt as a header-only
+source). They are installed into `wasm-deps/install`, which is not part of the
+repository; the script is idempotent and skips what is already there.
+`scripts/prepare-assets.sh` is idempotent as well: it deletes the directories
+it manages and builds them again.
+
+`bash scripts/build-web.sh --clean` wipes the build directory first.
+
+## Hosting
+
+Copy the contents of `web/` to any static web server, or serve it locally:
+
+```bash
+python3 -m http.server 8080 --directory web
+# then open http://localhost:8080/
 ```
 
-To create a package:
-```
-cmake -B build --install-prefix <expected install path>
-cmake --build build --parallel --target package
-```
+The game can be hosted in a subdirectory of a site: all asset URLs are
+relative to the page.
 
-See [BUILD_OPTIONS.md](doc/BUILD_OPTIONS.md) for a list of build
-configuration options.
+## Verifying
 
-### Running
-
-To run the game from the source directory without installing:
-```
-./build/bin/lincity-ng --app-data build/share/lincity-ng
+```bash
+node scripts/verify-web.js --out wasm-deps/verify
 ```
 
-When the game is installed, you may run it with:
-```
-lincity-ng
-```
+The script drives a headless Chrome through the game and writes
+`verify-report.txt`, `network-requests*.txt` and screenshots into the output
+directory. It checks, among other things, that the resources are fetched on
+demand, that the savegames survive a reload, that an exported savegame is
+byte for byte the one in IndexedDB, that the language can be switched without
+a reload, that no glyph is missing, and that a foreign static server
+(`python3 -m http.server`) can host the game.
 
-## Alternative Binary Releases
+## Known limitations
 
-As an alternative to building from source, there are several places to get
-pre-built binary packages:
-
-- Linux distribution repositories. This is likely the best way to install
-  LinCity-NG pre-built binaries for Linux users. However, LTS and "stable"
-  distributions, by their very nature, may not offer the latest version of
-  LinCity-NG.
-- [Flathub](https://flathub.org/apps/io.github.lincity_ng.lincity-ng). As of
-  version 2.14.1, LinCity-NG is available on Flathub. Flatpak release is likely
-  to be more recent than packages from stable distributions, but it requires
-  installation of a Flatpak runtime and the package will likely be larger than
-  other alternatives.
-- [GitHub](https://github.com/lincity-ng/lincity-ng/releases). Binary packages
-  for both Linux and Windows are available on GitHub. However, these binaries
-  may not work for everyone due to strict library version requirements.
+* The canvas has a fixed logical size of 1024x768; making it responsive to
+  the browser window (and HiDPI aware) is still open.
+* Only Chrome has been tested. Safari and Firefox should work -- the only
+  browser API with a version requirement is `DecompressionStream`, which is
+  used to validate an imported savegame and is skipped with a note when it is
+  missing.
+* Performance has only been measured with the software WebGL of a headless
+  browser; a real GPU has not been measured.
+* The help documents are only available in English (`data/help/` has no
+  Chinese directory), so the help window falls back to English.
+* The assets are requested with `cache: 'no-store'`, so every page load
+  downloads them again. That is deliberate for development (every request is
+  visible in the Network panel) and should be changed for a deployment.
 
 ## Loading games from versions prior to 2.13.0
 
@@ -81,11 +124,10 @@ unfortunately, not backward compatible. (Some old code just needed to go.) The
 good news is all your hard work toward your super-city-utopia is not lost.
 
 You can use the script located at `contrib/ldsv-format-convert/1328-to-2130.sh`
-in the source code (or `/usr/share/lincity-ng/1328-to-2130.sh` on GNU/Linux
-systems) to convert your game to the new format. The script converts games saved
-with Lincity-NG 2.12.x. And the script is likely to also work with games created
-with earlier versions if you had "binary saving" and "seed saving" options
-disabled.
+in the source code to convert your game to the new format. The script converts
+games saved with Lincity-NG 2.12.x. And the script is likely to also work with
+games created with earlier versions if you had "binary saving" and "seed
+saving" options disabled.
 
 Before using the script, first make a backup of the games you want to convert:
 ```
@@ -103,7 +145,7 @@ the new game to standard output:
 If your game is _very_ old, you may find it in the `~/.lincity-ng` directory
 instead.
 
-If the script gives an error, then most likely the game was saved in a format
+If the script gives an error, then most likely your game was saved in a format
 that is incompatible with the script. To fix this, fire up a compatible version
 of LinCity-NG (2.12.x recommended, but prior versions may work if
 "binary saving" and "seed saving" are disabled), and load then save your game.
@@ -115,6 +157,9 @@ about unexpected elements. If you see any warnings, then please [report the
 issue](https://github.com/lincity-ng/lincity-ng/issues/new) and include the file
 you were trying to load. Such warnings could be indicative of critical errors in
 the conversion script.
+
+A converted game can be imported into the web version with the *Import* button
+of the toolbar below the game.
 
 ## Contact
 
@@ -142,3 +187,8 @@ GNU General Public License for more details.
 You should have received a copy of the GNU General Public License along
 with this program; if not, write to the Free Software Foundation, Inc.,
 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
+
+The bundled Chinese font (`data/fonts/NotoSansSC-Regular.otf`, a subset of
+Noto Sans SC) is licensed under the SIL Open Font License 1.1; the licence
+text is in `data/fonts/OFL-NotoSansSC.txt`. The licences of the other data
+files are in `COPYING-data.txt`, `COPYING-dll.txt` and `COPYING-fonts.txt`.

@@ -18,7 +18,7 @@
 #
 # Requirements:
 #   * emsdk (https://emscripten.org) on PATH, or ~/.emsdk/emsdk_env.sh
-#   * the prebuilt wasm dependencies in wasm-deps/ (see wasm-deps/build-deps.sh)
+#   * the prebuilt wasm dependencies in wasm-deps/ (see scripts/build-wasm-deps.sh)
 #   * the game assets in web/assets (see scripts/prepare-assets.sh)
 #
 set -euo pipefail
@@ -75,7 +75,7 @@ done
 if [ "$missing" -ne 0 ]; then
   echo >&2
   echo "  The wasm dependencies have to be built once with:" >&2
-  echo "    bash wasm-deps/build-deps.sh" >&2
+  echo "    bash scripts/build-wasm-deps.sh" >&2
   exit 1
 fi
 

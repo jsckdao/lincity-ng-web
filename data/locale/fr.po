@@ -1,0 +1,2805 @@
+# #-#-#-#-#  fr.po (lincity-ng)  #-#-#-#-#
+# Traduction Française pour lincity-ng
+# French translation for lincity-ng
+# This file is distributed under the same license as the lincity-ng package.
+# Copyright (C) 2026 THE LINCITY-NG'S COPYRIGHT HOLDER.
+#
+# Arnaud Quette <arnaud.quette@free.fr>, 2005.
+# Laurent Rocher <rocherl@club-internet.fr>, 2006.
+# alain <alain.baeckeroot@laposte.net>, 2007
+# Dadu042, 2026
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: lincity-ng-2.15.0\n"
+"Report-Msgid-Bugs-To: https://github.com/lincity-ng/lincity-ng/issues\n"
+"POT-Creation-Date: 2026-05-02 20:05-0400\n"
+"PO-Revision-Date: 2026-05-12 20:34+0200\n"
+"Last-Translator: Dadu042\n"
+"Language-Team: french <https://github.com/Dadu042>\n"
+"Language: fr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: Poedit 3.9\n"
+
+#: src/lincity-ng/ButtonPanel.cpp:341
+#: src/lincity-ng/ButtonPanel.cpp:349
+msgid "requires"
+msgstr "nécessite"
+
+#: src/lincity-ng/ButtonPanel.cpp:344
+msgid "tech level"
+msgstr "niveau tech"
+
+#: src/lincity-ng/ButtonPanel.cpp:351
+#: src/lincity-ng/GameView.cpp:1540
+#: src/lincity-ng/GameView.cpp:1552
+#: src/lincity-ng/GameView.cpp:1581
+#: src/lincity-ng/GameView.cpp:1582
+#: src/lincity-ng/GameView.cpp:1585
+#: src/lincity-ng/GameView.cpp:1594
+#: src/lincity-ng/GameView.cpp:1595
+#: src/lincity-ng/ScreenInterface.cpp:95
+#: data/gui/minimap.xml:37
+msgid "$"
+msgstr "€"
+
+#: src/lincity-ng/ButtonPanel.cpp:368
+msgid "Query Tool"
+msgstr "Outil de requête"
+
+#: src/lincity-ng/ButtonPanel.cpp:373
+msgid ": 50 tenants, low birthrate, high deathrate"
+msgstr ": 50 habitants, faible natalité, importante mortalité"
+
+#: src/lincity-ng/ButtonPanel.cpp:376
+msgid ": 100 tenants, high birthrate, low deathrate"
+msgstr ": 100 habitants, importante natalité, faible mortalité"
+
+#: src/lincity-ng/ButtonPanel.cpp:379
+msgid ": 200 tenants, high birthrate, high deathrate"
+msgstr ": 200 habitants, importante natalité, importante mortalité"
+
+#: src/lincity-ng/ButtonPanel.cpp:382
+msgid ": 100 tenants, low birthrate, high deathrate"
+msgstr ": 100 habitants, faible natalité, importante mortalité"
+
+#: src/lincity-ng/ButtonPanel.cpp:385
+msgid ": 200 tenants, high birthrate, low deathrate"
+msgstr ": 200 habitants, importante natalité, faible mortalité"
+
+#: src/lincity-ng/ButtonPanel.cpp:388
+msgid ": 400 tenants, high birthrate, high deathrate"
+msgstr ": 400 habitants, importante natalité, importante mortalité"
+
+#: src/lincity-ng/ButtonPanel.cpp:393
+msgid "Bulldozer"
+msgstr "Démolition"
+
+#: src/lincity-ng/ButtonPanel.cpp:395
+msgid "Evacuate"
+msgstr "Évacuer"
+
+#: src/lincity-ng/ButtonPanel.cpp:397
+#: src/lincity-ng/GameView.cpp:1594
+#: src/lincity/commodities.cpp:47
+#: src/lincity/modules/tile.cpp:34
+#: src/lincity/modules/tile.cpp:35
+#: data/gui/pbar2nd.xml:106
+msgid "Water"
+msgstr "Eau"
+
+#: src/lincity-ng/ButtonPanel.cpp:401
+msgid "Click right for help."
+msgstr "Clic droit pour l'aide."
+
+#: src/lincity-ng/Config.cpp:416
+msgid "show version and exit"
+msgstr "afficher version et quitter"
+
+#: src/lincity-ng/Config.cpp:417
+msgid "show this text and exit"
+msgstr "afficher cet texte et quitter"
+
+#: src/lincity-ng/Config.cpp:418
+msgid "use OpenGL"
+msgstr "utiliser OpenGL"
+
+#: src/lincity-ng/Config.cpp:419
+msgid "use SDL"
+msgstr "utiliser SDL"
+
+#: src/lincity-ng/Config.cpp:420
+msgid "<width>x<height>"
+msgstr "<largeur>x<hauteur>"
+
+#: src/lincity-ng/Config.cpp:421
+msgid "specify screensize (eg. -S 1024x768)"
+msgstr "spécifier taille d’écran (ex : -S 1024x768)"
+
+#: src/lincity-ng/Config.cpp:422
+msgid "run in window"
+msgstr "exécuter dans fenêtre"
+
+#: src/lincity-ng/Config.cpp:423
+msgid "run fullscreen"
+msgstr "exécuter plein écran"
+
+#: src/lincity-ng/Config.cpp:424
+msgid "mute audio"
+msgstr "audio muet"
+
+#: src/lincity-ng/Config.cpp:425
+msgid "<file>"
+msgstr "<fichier>"
+
+#: src/lincity-ng/Config.cpp:425
+msgid "configuration file location"
+msgstr "emplacement fichier de configuration"
+
+#: src/lincity-ng/Config.cpp:426
+#: src/lincity-ng/Config.cpp:427
+msgid "<dir>"
+msgstr ""
+
+#: src/lincity-ng/Config.cpp:426
+msgid "app data location"
+msgstr "emplacement données d'app"
+
+#: src/lincity-ng/Config.cpp:427
+msgid "user data location"
+msgstr "emplacement données utilisateur"
+
+#: src/lincity-ng/Dialog.cpp:167
+msgid "Launchsite"
+msgstr "Site de lancement"
+
+#: src/lincity-ng/Dialog.cpp:272
+msgid "Game statistics from LinCity-NG Version"
+msgstr "Statistiques de jeu de LinCity-NG version"
+
+#: src/lincity-ng/Dialog.cpp:275
+msgid "Initial loaded scene"
+msgstr "Scène chargée initialement"
+
+#: src/lincity-ng/Dialog.cpp:279
+msgid "Economy is sustainable"
+msgstr "L'économie est durable"
+
+#: src/lincity-ng/Dialog.cpp:283
+#: src/lincity-ng/Mps.cpp:477
+#: data/gui/pbar2nd.xml:22
+#: data/gui/pbar.xml:22
+msgid "Population"
+msgstr "Population"
+
+#: src/lincity-ng/Dialog.cpp:284
+msgid "of which"
+msgstr "dont"
+
+#: src/lincity-ng/Dialog.cpp:284
+msgid "are not housed"
+msgstr "ne sont pas logé(e)s"
+
+#: src/lincity-ng/Dialog.cpp:287
+msgid "Max population"
+msgstr "Population max"
+
+#: src/lincity-ng/Dialog.cpp:288
+msgid "Number evacuated"
+msgstr "Numéro évacué"
+
+#: src/lincity-ng/Dialog.cpp:289
+msgid "Total births"
+msgstr "Total naissances"
+
+#: src/lincity-ng/Dialog.cpp:292
+msgid "Date"
+msgstr "Date"
+
+#: src/lincity-ng/Dialog.cpp:293
+#: src/lincity-ng/EconomyGraph.cpp:115
+#: data/gui/pbar2nd.xml:50
+#: data/gui/pbar.xml:50
+msgid "Money"
+msgstr "Argent"
+
+#: src/lincity-ng/Dialog.cpp:294
+#, fuzzy
+#| msgid "Tech Level"
+msgid "Tech-level"
+msgstr "Niveau tech"
+
+#: src/lincity-ng/Dialog.cpp:298
+msgid "Deaths by starvation"
+msgstr "Morts dues à la famine"
+
+#: src/lincity-ng/Dialog.cpp:299
+#: src/lincity-ng/Dialog.cpp:303
+#: src/lincity-ng/Dialog.cpp:307
+msgid "History"
+msgstr "Historique"
+
+#: src/lincity-ng/Dialog.cpp:302
+msgid "Deaths from pollution"
+msgstr "Morts par la pollution"
+
+#: src/lincity-ng/Dialog.cpp:306
+msgid "Years of unemployment"
+msgstr "Années de chômage"
+
+#: src/lincity-ng/Dialog.cpp:310
+msgid "Rockets launched"
+msgstr "Fusées lancées"
+
+#: src/lincity-ng/Dialog.cpp:311
+msgid "Successful launches"
+msgstr "Lancements réussis"
+
+#: src/lincity-ng/Dialog.cpp:319
+#: src/lincity/modules/residence.cpp:43
+#: src/lincity/modules/residence.cpp:58
+#: src/lincity/modules/residence.cpp:73
+#: src/lincity/modules/residence.cpp:88
+#: src/lincity/modules/residence.cpp:103
+#: src/lincity/modules/residence.cpp:118
+msgid "Residences"
+msgstr "Résidences"
+
+#: src/lincity-ng/Dialog.cpp:326
+#: src/lincity/modules/market.cpp:50
+msgid "Markets"
+msgstr "Marchés"
+
+#: src/lincity-ng/Dialog.cpp:327
+#: src/lincity/modules/organic_farm.cpp:44
+msgid "Farms"
+msgstr "Fermes"
+
+#: src/lincity-ng/Dialog.cpp:329
+msgid "Water wells"
+msgstr "Puits"
+
+#: src/lincity-ng/Dialog.cpp:330
+#: src/lincity/modules/windmill.cpp:45
+msgid "Windmills"
+msgstr "Moulins/Eoliennes"
+
+#: src/lincity-ng/Dialog.cpp:337
+#: src/lincity/modules/monument.cpp:43
+msgid "Monuments"
+msgstr "Monuments"
+
+#: src/lincity-ng/Dialog.cpp:338
+#: src/lincity-ng/Mps.cpp:463
+msgid "Schools"
+msgstr "Ecoles"
+
+#: src/lincity-ng/Dialog.cpp:339
+#: src/lincity/modules/university.cpp:41
+msgid "Universities"
+msgstr "Universités"
+
+#: src/lincity-ng/Dialog.cpp:341
+msgid "Fire stations"
+msgstr "Pompiers"
+
+#: src/lincity-ng/Dialog.cpp:342
+#: src/lincity/modules/parkland.cpp:38
+msgid "Parks"
+msgstr "Parcs"
+
+#: src/lincity-ng/Dialog.cpp:345
+msgid "Sports fields"
+msgstr "Stades"
+
+#: src/lincity-ng/Dialog.cpp:347
+msgid "Health centres"
+msgstr "Hôpitaux"
+
+#: src/lincity-ng/Dialog.cpp:348
+msgid "Tips"
+msgstr "Décharges"
+
+#: src/lincity-ng/Dialog.cpp:349
+#: src/lincity-ng/Mps.cpp:484
+msgid "Shanties"
+msgstr "Bidonvilles"
+
+#: src/lincity-ng/Dialog.cpp:355
+msgid "Wind powers"
+msgstr "Centrales éoliennes"
+
+#: src/lincity-ng/Dialog.cpp:356
+msgid "Coal powers"
+msgstr "Centrales thermiques"
+
+#: src/lincity-ng/Dialog.cpp:357
+msgid "Solar powers"
+msgstr "Centrales solaires"
+
+#: src/lincity-ng/Dialog.cpp:359
+msgid "Substations"
+msgstr "Transformateurs"
+
+#: src/lincity-ng/Dialog.cpp:360
+msgid "Power lines"
+msgstr "Lignes électriques"
+
+#: src/lincity-ng/Dialog.cpp:361
+#: src/lincity/modules/port.cpp:42
+msgid "Ports"
+msgstr "Ports"
+
+#: src/lincity-ng/Dialog.cpp:363
+#: src/lincity/modules/track_road_rail.cpp:49
+msgid "Tracks"
+msgstr "Pistes"
+
+#: src/lincity-ng/Dialog.cpp:366
+#: src/lincity/modules/track_road_rail.cpp:81
+msgid "Roads"
+msgstr "Routes"
+
+#: src/lincity-ng/Dialog.cpp:369
+#: src/lincity/modules/track_road_rail.cpp:112
+msgid "Rail"
+msgstr "Rail"
+
+#: src/lincity-ng/Dialog.cpp:377
+#: src/lincity/modules/pottery.cpp:41
+msgid "Potteries"
+msgstr "Poteries"
+
+#: src/lincity-ng/Dialog.cpp:378
+#: src/lincity/modules/blacksmith.cpp:41
+msgid "Blacksmiths"
+msgstr "Forgerons"
+
+#: src/lincity-ng/Dialog.cpp:379
+msgid "Mills"
+msgstr "Fabriques"
+
+#: src/lincity-ng/Dialog.cpp:381
+msgid "Light inds"
+msgstr "Indust. légéres"
+
+#: src/lincity-ng/Dialog.cpp:382
+msgid "Heavy inds"
+msgstr "Indust. lourdes"
+
+#: src/lincity-ng/Dialog.cpp:383
+msgid "Recyclers"
+msgstr "Centres de recyclage"
+
+#: src/lincity-ng/Dialog.cpp:385
+msgid "Coal mines"
+msgstr "Mines de charbons"
+
+#: src/lincity-ng/Dialog.cpp:386
+msgid "Ore mines"
+msgstr "Carrières"
+
+#: src/lincity-ng/Dialog.cpp:387
+#: src/lincity/modules/commune.cpp:43
+#: src/lincity/modules/tile.cpp:111
+msgid "Forests"
+msgstr "Forêts"
+
+#: src/lincity-ng/Dialog.cpp:543
+#: src/lincity/modules/market.cpp:49
+msgid "Market"
+msgstr "Marché"
+
+#: src/lincity-ng/Dialog.cpp:612
+#: src/lincity/modules/port.cpp:41
+msgid "Port"
+msgstr "Port"
+
+#: src/lincity-ng/EconomyGraph.cpp:111
+msgid "Mining"
+msgstr "Mines"
+
+#: src/lincity-ng/EconomyGraph.cpp:113
+msgid "Trade"
+msgstr "Port"
+
+#: src/lincity-ng/EconomyGraph.cpp:117
+msgid "Popul."
+msgstr "Popul."
+
+#: src/lincity-ng/EconomyGraph.cpp:119
+msgid "Techn."
+msgstr "Techn."
+
+#: src/lincity-ng/EconomyGraph.cpp:121
+#: src/lincity/modules/fire.cpp:44
+msgid "Fire"
+msgstr "Feu"
+
+#: src/lincity-ng/EconomyGraph.cpp:124
+msgid "Economy Overview:"
+msgstr "Vue d'ensemble de l’économie :"
+
+#: src/lincity-ng/EconomyGraph.cpp:127
+msgid "Sustainability:"
+msgstr "Développement durable :"
+
+#: src/lincity-ng/EconomyGraph.cpp:130
+msgid "Frames per Second:"
+msgstr "Images par seconde :"
+
+#: src/lincity-ng/Game.cpp:246
+msgid "New Invention!"
+msgstr "Nouvelle invention !"
+
+#: src/lincity-ng/Game.cpp:247
+#, c++-format
+msgid "{} Available"
+msgstr "{}  disponibles"
+
+#: src/lincity-ng/Game.cpp:248
+#, c++-format
+msgid ""
+"You have reached the tech level which enables you to build {}. See the help "
+"screen for more information about this type of building."
+msgstr ""
+"Vous avez atteint le niveau technologique qui vous permet de construire : "
+"{}. Voir les écrans d'aide pour plus d'informations."
+
+#: src/lincity-ng/Game.cpp:368
+#, c++-format
+msgid "Bulldozing a {} costs a lot of money."
+msgstr "Détruire un(e) {} coûte beaucoup d'argent."
+
+#: src/lincity-ng/Game.cpp:707
+msgid "Fire!"
+msgstr "Feu !"
+
+#: src/lincity-ng/Game.cpp:708
+#, fuzzy
+#| msgid "A Fire has started"
+msgid "A Fire has Started"
+msgstr "Un incendie a débuté"
+
+#: src/lincity-ng/Game.cpp:709
+#, c++-format
+msgid ""
+"A fire has broken out in a {}! You should address this promptly before the "
+"whole city burns down."
+msgstr ""
+"Un incendie a commencé dans un(e) {} ! Vous devriez traiter cela rapidement "
+"avant que toute la ville ne brûle."
+
+#: src/lincity-ng/Game.cpp:721
+#: src/lincity-ng/Game.cpp:732
+msgid "Warning!"
+msgstr "Attention !"
+
+#: src/lincity-ng/Game.cpp:722
+msgid "Out of Credit"
+msgstr "Manque de crédits"
+
+#: src/lincity-ng/Game.cpp:723
+msgid ""
+"You are deep in debt and at the end of yourcredit line. You are about to "
+"find out what happens when government checks bounce."
+msgstr ""
+"Vous êtes profondément endetté et à la fin de votre ligne de crédit. Vous "
+"êtes sur le point de découvrir ce qui se passe lorsque les chèques du "
+"gouvernement rebondissent."
+
+#: src/lincity-ng/Game.cpp:733
+msgid "Out of Money"
+msgstr "À court d'argent"
+
+#: src/lincity-ng/Game.cpp:734
+msgid ""
+"You just spent all your money. Further spending will require you to take out "
+"a loan which you must pay interest on. And certain projects you are not "
+"allowed to pay for with credit. The legislative council strongly advises you "
+"learn to budget."
+msgstr ""
+"Vous venez de dépenser tout votre argent. Toute dépense supplémentaire "
+"nécessitera que vous contractiez un prêt sur lequel vous devrez payer des "
+"intérêts. Et certains projets pour lesquels vous n’êtes pas autorisé à payer "
+"à crédit. Le conseil législatif conseille vivement d’apprendre à budgétiser."
+
+#: src/lincity-ng/Game.cpp:748
+msgid "Rocket Ready"
+msgstr "Fusée prête"
+
+#: src/lincity-ng/Game.cpp:749
+msgid "A Rocket is Ready for Launch"
+msgstr "Une fusée est prête au lancement"
+
+#: src/lincity-ng/Game.cpp:750
+#, c++-format
+msgid ""
+"The rocket at {} has finished construction and is ready for takeoff. You may "
+"choose to launch now or later. If you choose to wait, beware it costs money "
+"to keep the rocket in tip-top shape until launch day."
+msgstr ""
+"La construction de la fusée à {} a terminé et est prête pour le décollage. "
+"Vous pouvez choisir de la lancer maintenant ou plus tard. Si vous choisissez "
+"d’attendre, méfiez-vous, cela coûte de l’argent pour garder la fusée en "
+"parfait état jusqu’au jour du lancement."
+
+#: src/lincity-ng/Game.cpp:755
+msgid "Launch now?"
+msgstr "Lancer maintenant ?"
+
+#: src/lincity-ng/Game.cpp:771
+msgid "Rocket Launched"
+msgstr "Fusée lancée"
+
+#: src/lincity-ng/Game.cpp:777
+msgid "Rocket Crashed"
+msgstr "Fusée écrasée"
+
+#: src/lincity-ng/Game.cpp:778
+msgid ""
+"Looks like your rocket technology leaves some to be desired. Thankfully this "
+"was a test flight, so no people were on board. The scientists say they have "
+"identified the cause of the crash and are confident future launches will go "
+"smoothly."
+msgstr ""
+"Il semble que votre technologie de fusées laisse à désirer. Heureusement, "
+"c’était un vol d’essai, donc personne n’était à bord. Les scientifiques "
+"disent qu’ils ont identifié la cause du crash et sont confiants que les "
+"lancements futurs se passeront sans problème."
+
+#: src/lincity-ng/Game.cpp:786
+msgid "Test Launch Successful"
+msgstr "Test de lancement réussi"
+
+#: src/lincity-ng/Game.cpp:787
+msgid "The rocket successfully completed a test flight."
+msgstr "La fusée a effectué un vol d’essai avec succès."
+
+#: src/lincity-ng/Game.cpp:794
+msgid "Evacuation Launch Successful"
+msgstr "Lancement d’évacuation réussi"
+
+#: src/lincity-ng/Game.cpp:795
+msgid ""
+"You have successfully evacuated 1000 people. You may consider reducing the "
+"size of your economy appropriately."
+msgstr ""
+"Vous avez évacué 1000 personnes. Vous pourriez envisager de réduire la "
+"taille de votre économie afin de refléter la population réduite."
+
+#: src/lincity-ng/Game.cpp:801
+msgid "You Evacuated Everyone!"
+msgstr "Vous avez évacué tout le monde !"
+
+#: src/lincity-ng/Game.cpp:802
+msgid ""
+"Congradulations! You have successfully evacuated everyone from the city and "
+"won the game."
+msgstr ""
+"Félicitations ! Vous avez réussi à évacuer tout le monde de la ville et "
+"gagné le jeu."
+
+#: src/lincity-ng/Game.cpp:814
+msgid "You Lost!"
+msgstr "Vous avez perdu !"
+
+#: src/lincity-ng/Game.cpp:815
+msgid "Everyone Died!"
+msgstr "Tout le monde est mort !"
+
+#: src/lincity-ng/Game.cpp:816
+msgid "Your leadership drove the city to ruin, and all the people died."
+msgstr ""
+"Votre gestion a conduit la ville à la ruine, et tous les gens sont morts."
+
+#: src/lincity-ng/Game.cpp:826
+msgid "You Won!"
+msgstr "Vous avez gagné !"
+
+#: src/lincity-ng/Game.cpp:827
+msgid "Economy Sustainable"
+msgstr "Économie durable"
+
+#: src/lincity-ng/Game.cpp:828
+msgid ""
+"Well done! Thanks to your excellent leadership, the city council has "
+"determined the economy is sustainable and (at least theoretically) may "
+"continue indefinitely in prosperity. Therefore, you may retire from your "
+"position -- of course with a substantial pension."
+msgstr ""
+"Bien joué ! Grâce à votre excellente gestion, le conseil municipal a "
+"déterminé que l’économie est durable et (au moins théoriquement) peut "
+"continuer indéfiniment dans la prospérité. Par conséquent, vous pouvez "
+"prendre la retraite de votre poste -- bien sûr avec une pension "
+"substantielle."
+
+#: src/lincity-ng/Game.cpp:850
+msgid "Cannot Build"
+msgstr "Ne peut pas construire"
+
+#: src/lincity-ng/Game.cpp:852
+#, c++-format
+msgid "Cannot build a {} here."
+msgstr "Ne peut pas construire un(e) {} ici."
+
+#: src/lincity-ng/Game.cpp:852
+#, c++-format
+msgid "Cannot build a {}."
+msgstr "Ne peut pas un(e) {}."
+
+#: src/lincity-ng/Game.cpp:860
+msgid "You do not have sufficient credit to build this."
+msgstr "Vous n’avez pas assez de crédits pour construire cela."
+
+#: src/lincity-ng/Game.cpp:864
+msgid "You cannot build this on credit."
+msgstr "Vous ne pouvez pas construire cela à crédit."
+
+#: src/lincity-ng/Game.cpp:871
+#, c++-format
+msgid ""
+"Your tech level is too low. Building a {} here requires {:.1f} tech level, "
+"but you have only {:.1f} tech level."
+msgstr ""
+"Votre niveau tech est trop faible. La construction d’un(e) {} ici nécessite "
+"un niveau de tech {:.1f}, mais vous n’avez que {:.1f}."
+
+#: src/lincity-ng/Game.cpp:873
+#, c++-format
+msgid ""
+"Your tech level is too low. Building a {} requires {:.1f} tech level, but "
+"you have only {:.1f} tech level."
+msgstr ""
+"Votre niveau tech est trop faible. La construction d’un(e) {} nécessite un "
+"niveau de tech {:.1f}, mais vous n’avez que {:.1f}."
+
+#: src/lincity-ng/Game.cpp:883
+msgid "This space is occupied."
+msgstr "Cet espace est occupé."
+
+#: src/lincity-ng/Game.cpp:888
+msgid "Silly! You cannot build outside the map."
+msgstr "Idiot(e) ! Vous ne pouvez pas construire en dehors de la carte."
+
+#: src/lincity-ng/Game.cpp:894
+#, c++-format
+msgid "A {} needs water, but this space is desert."
+msgstr "Un(e) {} a besoin d’eau, mais cet espace est désert."
+
+#: src/lincity-ng/Game.cpp:900
+msgid "There are no ore reserves left here."
+msgstr "Il n’y a plus de réserves de minerai ici."
+
+#: src/lincity-ng/Game.cpp:921
+msgid "unrecognized reason"
+msgstr "raison non reconnue"
+
+#: src/lincity-ng/Game.cpp:932
+msgid "Cannot Bulldoze"
+msgstr "Ne peut pas démolir"
+
+#: src/lincity-ng/Game.cpp:933
+#, c++-format
+msgid "Cannot bulldoze this {}."
+msgstr "Ne peut pas démolir ce(tte) {}."
+
+#: src/lincity-ng/Game.cpp:940
+msgid "You cannot bulldoze this land fill because it is full of waste."
+msgstr ""
+"Vous ne pouvez pas passer ce terrain au bulldozer car il est plein de "
+"déchets."
+
+#: src/lincity-ng/Game.cpp:946
+msgid ""
+"You cannot bulldoze this monument because it is still under construction."
+msgstr ""
+"Vous ne pouvez pas raser ce monument car il est encore en construction."
+
+#: src/lincity-ng/Game.cpp:953
+#, c++-format
+msgid "You are not allowed to bulldoze {}."
+msgstr "Vous n’êtes pas autorisé à passer {} au bulldozer."
+
+#: src/lincity-ng/Game.cpp:967
+#, c++-format
+msgid ""
+"You are not allowed to bulldoze this {}, but we're not exactly sure why."
+msgstr ""
+"Vous n’êtes pas autorisé à passer au bulldozer ce(tte) {}, mais nous ne "
+"savons pas exactement pourquoi."
+
+#: src/lincity-ng/Game.cpp:979
+msgid "Cannot Evacuate"
+msgstr "Ne peut pas évacuer"
+
+#: src/lincity-ng/Game.cpp:982
+#, c++-format
+msgid "Cannot evacuate {}."
+msgstr "Ne peut pas évacuer{}."
+
+#: src/lincity-ng/Game.cpp:984
+#, c++-format
+msgid "You are not allowed to evacuate {}."
+msgstr "Vous n’êtes pas autorisé à évacuer {}."
+
+#: src/lincity-ng/GameView.cpp:1535
+msgid "Estimated Bulldoze Cost: "
+msgstr "Coût de démolition estimé : "
+
+#: src/lincity-ng/GameView.cpp:1537
+msgid "Bulldoze Cost: "
+msgstr "Coût de démolition : "
+
+#: src/lincity-ng/GameView.cpp:1542
+#: src/lincity-ng/GameView.cpp:1554
+msgid "n/a"
+msgstr "n/d"
+
+#: src/lincity-ng/GameView.cpp:1550
+#: src/lincity-ng/GameView.cpp:1581
+#: src/lincity-ng/GameView.cpp:1594
+msgid ": Cost to build "
+msgstr ": Coût de construction "
+
+#: src/lincity-ng/GameView.cpp:1572
+msgid "Query Tool: Show information about selected building."
+msgstr "Outil de requête : voir les informations sur le bâtiment sélectionné."
+
+#: src/lincity-ng/GameView.cpp:1576
+msgid "Bulldozer: remove building -price varies-"
+msgstr "Démolition : supprime les constructions - prix variables -"
+
+#: src/lincity-ng/GameView.cpp:1582
+#: src/lincity-ng/GameView.cpp:1595
+msgid ", to bulldoze "
+msgstr ", pour détruire "
+
+#: src/lincity-ng/GameView.cpp:1584
+msgid " To build "
+msgstr " Pour en construire "
+
+#: src/lincity-ng/GameView.cpp:1584
+msgid " of them "
+msgstr " cela "
+
+#: src/lincity-ng/GameView.cpp:1585
+msgid "will cost about "
+msgstr "coûtera environ "
+
+#: src/lincity-ng/GameView.cpp:1590
+msgid "Evacuation of commodities is for free."
+msgstr "L’évacuation des matières premières est gratuite."
+
+#: src/lincity-ng/main.cpp:282
+#, c++-format
+msgid "starting {} ..."
+msgstr "débute {} ..."
+
+#: src/lincity-ng/MainLincity.cpp:79
+msgid "Error"
+msgstr "Erreur"
+
+#: src/lincity-ng/MainLincity.cpp:80
+msgid "Error: Failed to load game."
+msgstr "Erreur : impossible de charger le jeu."
+
+#: src/lincity-ng/MainLincity.cpp:81
+#, c++-format
+msgid "Could not load {}."
+msgstr "Impossible de charger {}."
+
+#: src/lincity-ng/MainMenu.cpp:122
+msgid "Good Times"
+msgstr "Temps favorables"
+
+#: src/lincity-ng/MainMenu.cpp:126
+#, fuzzy
+#| msgid "bad_times"
+msgid "Bad Times"
+msgstr "Temps difficiles"
+
+#: src/lincity-ng/MainMenu.cpp:130
+msgid "Extreme Arid"
+msgstr "Extrême aridité"
+
+#: src/lincity-ng/MainMenu.cpp:134
+msgid "Extreme Wetland"
+msgstr "Extrême marécage"
+
+#: src/lincity-ng/MainMenu.cpp:138
+msgid "Beach"
+msgstr "Plage"
+
+#: src/lincity-ng/MainMenu.cpp:142
+msgid "Rocket 98"
+msgstr "Fusée 98"
+
+#: src/lincity-ng/MainMenu.cpp:154
+#: src/lincity-ng/MainMenu.cpp:155
+msgid "empty"
+msgstr "vide"
+
+#: src/lincity-ng/MainMenu.cpp:197
+msgid "river delta"
+msgstr "delta de rivière"
+
+#: src/lincity-ng/MainMenu.cpp:203
+msgid "semi desert"
+msgstr "semi-désertique"
+
+#: src/lincity-ng/MainMenu.cpp:209
+msgid "temperate"
+msgstr "tempéré"
+
+#: src/lincity-ng/MainMenu.cpp:215
+msgid "swamp"
+msgstr "marais"
+
+#: src/lincity-ng/MainMenu.cpp:721
+msgid "Warning"
+msgstr "Attention"
+
+#: src/lincity-ng/MainMenu.cpp:722
+msgid "Restart Required"
+msgstr "Redémarrage nécessaire"
+
+#: src/lincity-ng/MainMenu.cpp:723
+msgid ""
+"Changing the language requires restarting LinCity for changes to take full "
+"effect."
+msgstr ""
+"Changer la langue nécessite de redémarrer LinCity pour que les changements "
+"prennent pleinement effet."
+
+#: src/lincity-ng/MiniMap.cpp:1012
+msgid "Minimap: outline map"
+msgstr "Minicarte : vue d'ensemble"
+
+#: src/lincity-ng/MiniMap.cpp:1015
+msgid "Minimap: unemployment"
+msgstr "Minicarte : chômage"
+
+#: src/lincity-ng/MiniMap.cpp:1018
+msgid "Minimap: pollution"
+msgstr "Minicarte : pollution"
+
+#: src/lincity-ng/MiniMap.cpp:1021
+msgid "Minimap: nourishments"
+msgstr "Minicarte : alimentations"
+
+#: src/lincity-ng/MiniMap.cpp:1024
+msgid "Minimap: power supply"
+msgstr "Minicarte : alimentation d'énergie"
+
+#: src/lincity-ng/MiniMap.cpp:1027
+msgid "Minimap: firedepartment cover"
+msgstr "Minicarte : couverture incendie"
+
+#: src/lincity-ng/MiniMap.cpp:1030
+msgid "Minimap: sport cover"
+msgstr "Minicarte : couverture sportive"
+
+#: src/lincity-ng/MiniMap.cpp:1033
+msgid "Minimap: medical care"
+msgstr "Minicarte : soin médical"
+
+#: src/lincity-ng/MiniMap.cpp:1036
+msgid "Minimap: coal deposits"
+msgstr "Minicarte : gisements de charbon"
+
+#: src/lincity-ng/MiniMap.cpp:1039
+msgid "Minimap: traffic density"
+msgstr "Minicarte : densité du trafic"
+
+#: src/lincity-ng/MiniMap.cpp:1043
+msgid "Minimap: commodities"
+msgstr "Minimap : matières premières"
+
+#: src/lincity-ng/Mps.cpp:275
+#: src/lincity-ng/Mps.cpp:307
+msgid "Lake"
+msgstr "Lac"
+
+#: src/lincity-ng/Mps.cpp:277
+#: src/lincity-ng/Mps.cpp:309
+msgid "River"
+msgstr "Rivière"
+
+#: src/lincity-ng/Mps.cpp:279
+#: src/lincity-ng/Mps.cpp:311
+msgid "Pond"
+msgstr "Étang"
+
+#: src/lincity-ng/Mps.cpp:285
+msgid "no further information available"
+msgstr "aucune autre information disponible"
+
+#: src/lincity-ng/Mps.cpp:292
+msgid "build something here"
+msgstr "construire quelque chose ici"
+
+#: src/lincity-ng/Mps.cpp:302
+msgid "Fertile"
+msgstr "Fertile"
+
+#: src/lincity-ng/Mps.cpp:303
+#: src/lincity-ng/Mps.cpp:319
+#: src/lincity-ng/Mps.cpp:322
+#: src/lincity-ng/Mps.cpp:325
+#: src/lincity-ng/Mps.cpp:328
+#: src/lincity/modules/cricket.cpp:150
+#: src/lincity/modules/firestation.cpp:155
+#: src/lincity/modules/health_centre.cpp:139
+#: src/lincity/modules/waterwell.cpp:108
+#: data/gui/dialog.xml:49
+msgid "Yes"
+msgstr "Oui"
+
+#: src/lincity-ng/Mps.cpp:303
+#: src/lincity-ng/Mps.cpp:319
+#: src/lincity-ng/Mps.cpp:322
+#: src/lincity-ng/Mps.cpp:325
+#: src/lincity-ng/Mps.cpp:328
+#: src/lincity/modules/cricket.cpp:150
+#: src/lincity/modules/firestation.cpp:155
+#: src/lincity/modules/health_centre.cpp:139
+#: src/lincity/modules/waterwell.cpp:108
+#: data/gui/dialog.xml:41
+msgid "No"
+msgstr "Non"
+
+#: src/lincity-ng/Mps.cpp:318
+#: src/lincity/modules/firestation.cpp:155
+#, fuzzy
+#| msgid "Fire Station"
+msgid "Fire Protection"
+msgstr "Caserne de pompiers"
+
+#: src/lincity-ng/Mps.cpp:321
+#: src/lincity/modules/health_centre.cpp:139
+msgid "Health Care"
+msgstr "Soin de santé"
+
+#: src/lincity-ng/Mps.cpp:324
+msgid "Public Sports"
+msgstr "Sports publics"
+
+#: src/lincity-ng/Mps.cpp:327
+#, fuzzy
+#| msgid "Market"
+msgid "Market Range"
+msgstr "Marché"
+
+#: src/lincity-ng/Mps.cpp:332
+msgid "clear"
+msgstr "propre"
+
+#: src/lincity-ng/Mps.cpp:334
+msgid "good"
+msgstr "bon"
+
+#: src/lincity-ng/Mps.cpp:336
+msgid "fair"
+msgstr "juste"
+
+#: src/lincity-ng/Mps.cpp:338
+msgid "smelly"
+msgstr "odeur"
+
+#: src/lincity-ng/Mps.cpp:340
+msgid "smokey"
+msgstr "fumée"
+
+#: src/lincity-ng/Mps.cpp:342
+msgid "smoggy"
+msgstr "brouillard"
+
+#: src/lincity-ng/Mps.cpp:344
+msgid "bad"
+msgstr "mauvais"
+
+#: src/lincity-ng/Mps.cpp:346
+msgid "very bad"
+msgstr "très mauvais"
+
+#: src/lincity-ng/Mps.cpp:348
+msgid "death!"
+msgstr "mortelle !"
+
+#: src/lincity-ng/Mps.cpp:350
+#: src/lincity/modules/fire.cpp:157
+#: src/lincity/modules/parkland.cpp:99
+#: src/lincity/modules/shanty.cpp:247
+#: src/lincity/modules/waterwell.cpp:104
+#: data/gui/pbar2nd.xml:64
+msgid "Air Pollution"
+msgstr "Pollution de l'air"
+
+#: src/lincity-ng/Mps.cpp:353
+#: src/lincity-ng/Mps.cpp:355
+msgid "Bull. Cost"
+msgstr "Coût destruction"
+
+#: src/lincity-ng/Mps.cpp:353
+msgid "N/A"
+msgstr "N/D"
+
+#: src/lincity-ng/Mps.cpp:357
+msgid "Ore Reserve"
+msgstr "Réserve de minerai"
+
+#: src/lincity-ng/Mps.cpp:358
+msgid "Coal Reserve"
+msgstr "Réserve de charbon"
+
+#: src/lincity-ng/Mps.cpp:359
+msgid "ground level"
+msgstr "niveau du sol"
+
+#: src/lincity-ng/Mps.cpp:367
+msgid "saddle point"
+msgstr "point-selle"
+
+#: src/lincity-ng/Mps.cpp:369
+msgid "minimum"
+msgstr "minimum"
+
+#: src/lincity-ng/Mps.cpp:371
+msgid "maximum"
+msgstr "maximum"
+
+#: src/lincity-ng/Mps.cpp:373
+msgid "lowest edge"
+msgstr "bord inférieur"
+
+#: src/lincity-ng/Mps.cpp:404
+msgid "Tax Income"
+msgstr "Revenus des Taxes"
+
+#: src/lincity-ng/Mps.cpp:407
+msgid "Income"
+msgstr "Revenus"
+
+#: src/lincity-ng/Mps.cpp:419
+#: src/lincity/modules/port.cpp:212
+msgid "Export"
+msgstr "Export"
+
+#: src/lincity-ng/Mps.cpp:424
+msgid "Expenses"
+msgstr "Dépenses"
+
+#: src/lincity-ng/Mps.cpp:427
+msgid "Unemp."
+msgstr "Sans emploi"
+
+#: src/lincity-ng/Mps.cpp:431
+msgid "Transport"
+msgstr "Transport"
+
+#: src/lincity-ng/Mps.cpp:435
+msgid "Imports"
+msgstr "Imports"
+
+#: src/lincity-ng/Mps.cpp:448
+msgid "Others"
+msgstr "Autres"
+
+#: src/lincity-ng/Mps.cpp:453
+msgid "Net"
+msgstr "Net"
+
+#: src/lincity-ng/Mps.cpp:459
+msgid "Other Costs"
+msgstr "Autres coûts"
+
+#: src/lincity-ng/Mps.cpp:460
+msgid "For year"
+msgstr "Pour l'année"
+
+#: src/lincity-ng/Mps.cpp:462
+msgid "Interest"
+msgstr "Intérêts"
+
+#: src/lincity-ng/Mps.cpp:464
+msgid "Univers."
+msgstr "Universités"
+
+#: src/lincity-ng/Mps.cpp:465
+msgid "Deaths"
+msgstr "Morts"
+
+#: src/lincity-ng/Mps.cpp:466
+#: src/lincity/modules/windmill.cpp:44
+msgid "Windmill"
+msgstr "Moulin à vent"
+
+#: src/lincity-ng/Mps.cpp:467
+#: src/lincity/modules/health_centre.cpp:44
+msgid "Hospital"
+msgstr "Hôpital"
+
+#: src/lincity-ng/Mps.cpp:468
+msgid "Rockets"
+msgstr "Fusées"
+
+#: src/lincity-ng/Mps.cpp:469
+msgid "Fire Stn"
+msgstr "Caserne de Pompiers"
+
+#: src/lincity-ng/Mps.cpp:470
+msgid "Sport"
+msgstr "Sport"
+
+#: src/lincity-ng/Mps.cpp:471
+msgid "Recycle"
+msgstr "Recyclage"
+
+#: src/lincity-ng/Mps.cpp:479
+msgid "Total"
+msgstr "Total"
+
+#: src/lincity-ng/Mps.cpp:480
+msgid "Housed"
+msgstr "Logés"
+
+#: src/lincity-ng/Mps.cpp:481
+msgid "Homeless"
+msgstr "Sans-abri"
+
+#: src/lincity-ng/Mps.cpp:486
+msgid "Unemployment"
+msgstr "Chômage"
+
+#: src/lincity-ng/Mps.cpp:489
+msgid "Starvation"
+msgstr "Famine"
+
+#: src/lincity-ng/Mps.cpp:496
+#: src/lincity/modules/residence.cpp:417
+msgid "Births p.a."
+msgstr "Naissances par an"
+
+#: src/lincity-ng/Mps.cpp:504
+msgid "Deaths p.a."
+msgstr "Morts par an"
+
+#: src/lincity-ng/Mps.cpp:510
+#, fuzzy
+#| msgid "Deaths"
+msgid "Unnat. Deaths"
+msgstr "Morts"
+
+#: src/lincity-ng/ScreenInterface.cpp:77
+#, fuzzy
+#| msgid "MM"
+msgid "M"
+msgstr "M."
+
+#: src/lincity-ng/ScreenInterface.cpp:80
+msgid "k"
+msgstr "k"
+
+#: src/lincity/commodities.cpp:38
+#: data/gui/pbar.xml:64
+msgid "Food"
+msgstr "Nourriture"
+
+#: src/lincity/commodities.cpp:39
+#: data/gui/pbar.xml:78
+msgid "Labor"
+msgstr "Main-d'œuvre"
+
+#: src/lincity/commodities.cpp:40
+#: data/gui/pbar.xml:106
+msgid "Coal"
+msgstr "Charbon"
+
+#: src/lincity/commodities.cpp:41
+#: data/gui/pbar.xml:92
+msgid "Goods"
+msgstr "Biens"
+
+#: src/lincity/commodities.cpp:42
+#: data/gui/pbar.xml:120
+msgid "Ore"
+msgstr "Minerai"
+
+#: src/lincity/commodities.cpp:43
+#: data/gui/pbar.xml:134
+msgid "Steel"
+msgstr "Acier"
+
+#: src/lincity/commodities.cpp:44
+#: src/lincity/modules/tip.cpp:119
+#: data/gui/pbar2nd.xml:120
+msgid "Waste"
+msgstr "Déchets"
+
+#: src/lincity/commodities.cpp:45
+msgid "Lo-Volt"
+msgstr "Basse tension"
+
+#: src/lincity/commodities.cpp:46
+msgid "Hi-Volt"
+msgstr "Haute tension"
+
+#: src/lincity/lintypes.cpp:80
+msgid "Production:"
+msgstr "Production :"
+
+#: src/lincity/lintypes.cpp:80
+msgid "Inventory:"
+msgstr "Inventaire :"
+
+#: src/lincity/util.cpp:38
+msgid "Jan"
+msgstr "Jan"
+
+#: src/lincity/util.cpp:38
+msgid "Feb"
+msgstr "Fév"
+
+#: src/lincity/util.cpp:38
+msgid "Mar"
+msgstr "Mar"
+
+#: src/lincity/util.cpp:38
+msgid "Apr"
+msgstr "Avr"
+
+#: src/lincity/util.cpp:39
+msgid "May"
+msgstr "Mai"
+
+#: src/lincity/util.cpp:39
+msgid "Jun"
+msgstr "Jun"
+
+#: src/lincity/util.cpp:39
+msgid "Jul"
+msgstr "Jul"
+
+#: src/lincity/util.cpp:39
+msgid "Aug"
+msgstr "Aoû"
+
+#: src/lincity/util.cpp:40
+msgid "Sep"
+msgstr "Sep"
+
+#: src/lincity/util.cpp:40
+msgid "Oct"
+msgstr "Oct"
+
+#: src/lincity/util.cpp:40
+msgid "Nov"
+msgstr "Nov"
+
+#: src/lincity/util.cpp:40
+msgid "Dec"
+msgstr "Déc"
+
+#: src/lincity/modules/blacksmith.cpp:40
+msgid "Blacksmith"
+msgstr "Forge"
+
+#: src/lincity/modules/blacksmith.cpp:127
+#: src/lincity/modules/coal_power.cpp:144
+#: src/lincity/modules/coalmine.cpp:171
+#: src/lincity/modules/commune.cpp:175
+#: src/lincity/modules/cricket.cpp:148
+#: src/lincity/modules/firestation.cpp:153
+#: src/lincity/modules/health_centre.cpp:137
+#: src/lincity/modules/heavy_industry.cpp:191
+#: src/lincity/modules/light_industry.cpp:233
+#: src/lincity/modules/market.cpp:268
+#: src/lincity/modules/mill.cpp:121
+#: src/lincity/modules/monument.cpp:140
+#: src/lincity/modules/oremine.cpp:184
+#: src/lincity/modules/organic_farm.cpp:161
+#: src/lincity/modules/port.cpp:211
+#: src/lincity/modules/pottery.cpp:125
+#: src/lincity/modules/recycle.cpp:117
+#: src/lincity/modules/rocket_pad.cpp:264
+#: src/lincity/modules/school.cpp:144
+#: src/lincity/modules/solar_power.cpp:92
+#: src/lincity/modules/substation.cpp:104
+#: src/lincity/modules/tip.cpp:118
+#: src/lincity/modules/university.cpp:113
+#: src/lincity/modules/waterwell.cpp:103
+#: src/lincity/modules/windmill.cpp:120
+#: src/lincity/modules/windpower.cpp:123
+msgid "busy"
+msgstr "occupé(e)"
+
+#: src/lincity/modules/coal_power.cpp:44
+msgid "Coal Power Station"
+msgstr "Centrale Électrique Thermique"
+
+#: src/lincity/modules/coal_power.cpp:45
+msgid "Coal Power Stations"
+msgstr "Centrale Électrique Thermique"
+
+#: src/lincity/modules/coal_power.cpp:145
+#: src/lincity/modules/heavy_industry.cpp:192
+#: src/lincity/modules/light_industry.cpp:234
+#: src/lincity/modules/organic_farm.cpp:160
+#: src/lincity/modules/recycle.cpp:114
+#: src/lincity/modules/rocket_pad.cpp:265
+#: src/lincity/modules/solar_power.cpp:93
+#: src/lincity/modules/windmill.cpp:121
+#: src/lincity/modules/windpower.cpp:124
+msgid "Tech"
+msgstr "Tech"
+
+#: src/lincity/modules/coal_power.cpp:146
+#: src/lincity/modules/organic_farm.cpp:162
+#: src/lincity/modules/solar_power.cpp:94
+#: src/lincity/modules/windmill.cpp:122
+#: src/lincity/modules/windpower.cpp:125
+msgid "Output"
+msgstr "Production"
+
+#: src/lincity/modules/coalmine.cpp:44
+msgid "Coal Mine"
+msgstr "Mine de Charbon"
+
+#: src/lincity/modules/coalmine.cpp:45
+msgid "Coal Mines"
+msgstr "Mines de charbon"
+
+#: src/lincity/modules/coalmine.cpp:172
+#: src/lincity/modules/oremine.cpp:185
+msgid "Deposits"
+msgstr "Gisements"
+
+#: src/lincity/modules/commune.cpp:42
+#: src/lincity/modules/tile.cpp:110
+msgid "Forest"
+msgstr "Forêt"
+
+#: src/lincity/modules/commune.cpp:174
+#: src/lincity/modules/organic_farm.cpp:159
+#: src/lincity/modules/waterwell.cpp:101
+msgid "Fertility"
+msgstr "Fertilité"
+
+#: src/lincity/modules/commune.cpp:176
+msgid "Pollution"
+msgstr "Pollution"
+
+#: src/lincity/modules/commune.cpp:178
+msgid "lazy months"
+msgstr "les mois paresseux"
+
+#: src/lincity/modules/cricket.cpp:47
+msgid "Basketball Court"
+msgstr "Terrain de basketball"
+
+#: src/lincity/modules/cricket.cpp:48
+msgid "Basketball Courts"
+msgstr "Terrains de basketball"
+
+#: src/lincity/modules/cricket.cpp:150
+msgid "Public sports"
+msgstr "Sports publics"
+
+#: src/lincity/modules/fire.cpp:45
+msgid "Fires"
+msgstr "Feux"
+
+#: src/lincity/modules/fire.cpp:159
+msgid "burnt down"
+msgstr "incendié"
+
+#: src/lincity/modules/fire.cpp:161
+msgid "degraded"
+msgstr "dégradé"
+
+#: src/lincity/modules/firestation.cpp:46
+msgid "Fire Station"
+msgstr "Caserne de pompiers"
+
+#: src/lincity/modules/firestation.cpp:47
+msgid "Fire Stations"
+msgstr "Casernes de pompiers"
+
+#: src/lincity/modules/health_centre.cpp:45
+msgid "Hospitals"
+msgstr "Hôpitaux"
+
+#: src/lincity/modules/heavy_industry.cpp:44
+#: src/lincity/modules/heavy_industry.cpp:45
+msgid "Steel Works"
+msgstr "Usine d'acier"
+
+#: src/lincity/modules/light_industry.cpp:44
+msgid "Light Industry"
+msgstr "Industrie légère"
+
+#: src/lincity/modules/light_industry.cpp:45
+msgid "Light Industries"
+msgstr "Industries légères"
+
+#: src/lincity/modules/mill.cpp:40
+msgid "Textile Mill"
+msgstr "Usine textile"
+
+#: src/lincity/modules/mill.cpp:41
+msgid "Textile Mills"
+msgstr "Usines textile"
+
+#: src/lincity/modules/monument.cpp:42
+msgid "Monument"
+msgstr "Monument"
+
+#: src/lincity/modules/monument.cpp:137
+#, fuzzy
+#| msgid "Wisdom Bestowed"
+msgid "Wisdom bestowed"
+msgstr "Sagesse accordée"
+
+#: src/lincity/modules/monument.cpp:144
+#: src/lincity/modules/rocket_pad.cpp:266
+msgid "Completion"
+msgstr "Avancement"
+
+#: src/lincity/modules/oremine.cpp:43
+msgid "Ore Mine"
+msgstr "Mine de minerai"
+
+#: src/lincity/modules/oremine.cpp:44
+msgid "Ore Mines"
+msgstr "Mines de minerai"
+
+#: src/lincity/modules/organic_farm.cpp:43
+msgid "Farm"
+msgstr "Ferme"
+
+#: src/lincity/modules/parkland.cpp:37
+msgid "Park"
+msgstr "Parc"
+
+#: src/lincity/modules/parkland.cpp:52
+msgid "Park (Pond)"
+msgstr "Parc (étang)"
+
+#: src/lincity/modules/parkland.cpp:53
+msgid "Parks (Pond)"
+msgstr "Parc (étangs)"
+
+#: src/lincity/modules/port.cpp:213
+msgid "Import"
+msgstr "Imports"
+
+#: src/lincity/modules/port.cpp:214
+msgid "Culture exchanged"
+msgstr "Culture échangée"
+
+#: src/lincity/modules/pottery.cpp:40
+msgid "Pottery"
+msgstr "Poterie"
+
+#: src/lincity/modules/power_line.cpp:38
+msgid "Power Line"
+msgstr "Ligne électrique"
+
+#: src/lincity/modules/power_line.cpp:39
+msgid "Power Lines"
+msgstr "Lignes électriques"
+
+#: src/lincity/modules/power_line.cpp:105
+msgid "usage"
+msgstr "usage"
+
+#: src/lincity/modules/recycle.cpp:42
+msgid "Recycling Center"
+msgstr "Centre de recyclage"
+
+#: src/lincity/modules/recycle.cpp:43
+msgid "Recycling Centers"
+msgstr "Centres de recyclage"
+
+#: src/lincity/modules/recycle.cpp:115
+msgid "Efficiency Ore"
+msgstr "Efficacité minerai"
+
+#: src/lincity/modules/recycle.cpp:116
+msgid "Efficiency Steel"
+msgstr "Efficacité acier"
+
+#: src/lincity/modules/residence.cpp:42
+#: src/lincity/modules/residence.cpp:57
+#: src/lincity/modules/residence.cpp:72
+#: src/lincity/modules/residence.cpp:87
+#: src/lincity/modules/residence.cpp:102
+#: src/lincity/modules/residence.cpp:117
+msgid "Residence"
+msgstr "Résidence"
+
+#: src/lincity/modules/residence.cpp:415
+#: data/gui/pbar2nd.xml:134
+msgid "Tenants"
+msgstr "Propriétaires"
+
+#: src/lincity/modules/residence.cpp:416
+msgid "Desireability"
+msgstr "Désirabilité"
+
+#: src/lincity/modules/residence.cpp:418
+msgid "Death p.a."
+msgstr "Mort par an"
+
+#: src/lincity/modules/residence.cpp:419
+msgid "Unnat. mortality"
+msgstr "Mortalité non naturelle"
+
+#: src/lincity/modules/rocket_pad.cpp:52
+msgid "Rocket Pad"
+msgstr "Base de lancement de fusée"
+
+#: src/lincity/modules/rocket_pad.cpp:53
+msgid "Rocket Pads"
+msgstr "Bases de lancement de fusées"
+
+#: src/lincity/modules/school.cpp:45
+msgid "Elementary School"
+msgstr "École élémentaire"
+
+#: src/lincity/modules/school.cpp:46
+msgid "Elementary Schools"
+msgstr "Écoles élémentaires"
+
+#: src/lincity/modules/school.cpp:145
+#, fuzzy
+#| msgid "Lessons Learned"
+msgid "Lessons learned"
+msgstr "Leçons apprises"
+
+#: src/lincity/modules/shanty.cpp:51
+#, fuzzy
+#| msgid "Shanty town"
+msgid "Shanty Town"
+msgstr "Bidonville"
+
+#: src/lincity/modules/shanty.cpp:52
+msgid "Shanty Towns"
+msgstr "Bidonvilles"
+
+#: src/lincity/modules/solar_power.cpp:40
+#, fuzzy
+#| msgid "Solar power station"
+msgid "Solar Power Plant"
+msgstr "Centrale électrique solaire"
+
+#: src/lincity/modules/solar_power.cpp:41
+msgid "Solar Power Plants"
+msgstr "Centrales électriques solaires"
+
+#: src/lincity/modules/substation.cpp:39
+msgid "Power Substation"
+msgstr "Transformateur électrique"
+
+#: src/lincity/modules/substation.cpp:40
+msgid "Power Substations"
+msgstr "Transformateurs électriques"
+
+#: src/lincity/modules/tile.cpp:49
+#: src/lincity/modules/tile.cpp:50
+msgid "Empty"
+msgstr "Vide"
+
+#: src/lincity/modules/tile.cpp:64
+#: src/lincity/modules/tile.cpp:65
+msgid "Desert"
+msgstr "Désert"
+
+#: src/lincity/modules/tile.cpp:80
+msgid "Tree"
+msgstr "Arbre"
+
+#: src/lincity/modules/tile.cpp:81
+#: src/lincity/modules/tile.cpp:95
+#: src/lincity/modules/tile.cpp:96
+msgid "Trees"
+msgstr "Arbres"
+
+#: src/lincity/modules/tip.cpp:42
+#, fuzzy
+#| msgid "Landfill"
+msgid "Land Fill"
+msgstr "Remblai"
+
+#: src/lincity/modules/tip.cpp:43
+msgid "Land Fills"
+msgstr "Remblais"
+
+#: src/lincity/modules/tip.cpp:120
+msgid "Filled"
+msgstr "Rempli"
+
+#: src/lincity/modules/track_road_rail.cpp:48
+msgid "Track"
+msgstr "Voie"
+
+#: src/lincity/modules/track_road_rail.cpp:64
+msgid "Track (Bridge)"
+msgstr "Voie (pont)"
+
+#: src/lincity/modules/track_road_rail.cpp:65
+msgid "Tracks (Bridge)"
+msgstr "Voies (ponts)"
+
+#: src/lincity/modules/track_road_rail.cpp:80
+msgid "Road"
+msgstr "Route"
+
+#: src/lincity/modules/track_road_rail.cpp:95
+msgid "Road (Bridge)"
+msgstr "Route (pont)"
+
+#: src/lincity/modules/track_road_rail.cpp:96
+msgid "Roads (Bridge)"
+msgstr "Routes (ponts)"
+
+#: src/lincity/modules/track_road_rail.cpp:113
+#, fuzzy
+#| msgid "Rail"
+msgid "Rails"
+msgstr "Rail"
+
+#: src/lincity/modules/track_road_rail.cpp:127
+msgid "Rail (Bridge)"
+msgstr "Rail (pont)"
+
+#: src/lincity/modules/track_road_rail.cpp:128
+msgid "Rails (Bridge)"
+msgstr "Rails (ponts)"
+
+#: src/lincity/modules/track_road_rail.cpp:308
+msgid "Traffic"
+msgstr "Traffic"
+
+#: src/lincity/modules/university.cpp:40
+msgid "University"
+msgstr "Université"
+
+#: src/lincity/modules/university.cpp:114
+msgid "Tech researched"
+msgstr "Tech recherchée"
+
+#: src/lincity/modules/waterwell.cpp:37
+msgid "Water Tower"
+msgstr "Tour d'eau"
+
+#: src/lincity/modules/waterwell.cpp:38
+msgid "Water Towers"
+msgstr "Tours d'eau"
+
+#: src/lincity/modules/waterwell.cpp:106
+msgid "Drinkable"
+msgstr "Potable"
+
+#: src/lincity/modules/windpower.cpp:44
+#: src/lincity/modules/windpower.cpp:45
+msgid "Wind Power"
+msgstr "Énergie éolienne"
+
+#: data/gui/creditslist.xml:5
+#: data/gui/mainmenu.xml:102
+msgid "Credits"
+msgstr "Crédits"
+
+#: data/gui/creditslist.xml:7
+msgid "Original Idea and Code"
+msgstr "Idée originale et code"
+
+#: data/gui/creditslist.xml:23
+msgid "Code"
+msgstr "Code"
+
+#: data/gui/creditslist.xml:86
+msgid "Graphics"
+msgstr "Graphiques"
+
+#: data/gui/creditslist.xml:117
+msgid "Sound and Music"
+msgstr "Son et musique"
+
+#: data/gui/creditslist.xml:133
+msgid "Translation"
+msgstr "Traduction"
+
+#: data/gui/creditslist.xml:269
+msgid "License"
+msgstr "Licence"
+
+#: data/gui/credits.xml:48
+#: data/gui/loadgame.xml:90
+#: data/gui/newgame.xml:172
+#: data/gui/savegame.xml:92
+msgid "Back"
+msgstr "Retour"
+
+#: data/gui/dialog.xml:31
+#: data/gui/options.xml:174
+msgid "Ok"
+msgstr "Ok"
+
+#: data/gui/helpwindow.xml:17
+msgid "Help"
+msgstr "Aide"
+
+#: data/gui/loadgame.xml:12
+msgid "Load Game"
+msgstr "Charger une partie"
+
+#: data/gui/loadgame.xml:98
+#: data/gui/mainmenu.xml:77
+msgid "Load"
+msgstr "Charger"
+
+#: data/gui/mainmenu.xml:61
+#: data/gui/newgame.xml:18
+msgid "New Game"
+msgstr "Nouveau jeu"
+
+#: data/gui/mainmenu.xml:69
+msgid "Continue"
+msgstr "Continuer"
+
+#: data/gui/mainmenu.xml:85
+#: data/gui/savegame.xml:100
+msgid "Save"
+msgstr "Sauver"
+
+#: data/gui/mainmenu.xml:94
+#: data/gui/options.xml:12
+msgid "Options"
+msgstr "Options"
+
+#: data/gui/mainmenu.xml:110
+msgid "Quit"
+msgstr "Quitter"
+
+#: data/gui/minimapswitchbuttons.xml:11
+msgid "Show map outline"
+msgstr "Voir vue d'ensemble"
+
+#: data/gui/minimapswitchbuttons.xml:21
+msgid "Show nourishments"
+msgstr "Voir niveau alimentation"
+
+#: data/gui/minimapswitchbuttons.xml:31
+msgid "Show unemployment"
+msgstr "Voir le chômage"
+
+#: data/gui/minimapswitchbuttons.xml:41
+msgid "Show power supply"
+msgstr "Voir l'alimentation électrique"
+
+#: data/gui/minimapswitchbuttons.xml:51
+msgid "Show fire department cover"
+msgstr "Voir couverture incendie"
+
+#: data/gui/minimapswitchbuttons.xml:61
+msgid "Show sport cover"
+msgstr "Voir la couverture sportive"
+
+#: data/gui/minimapswitchbuttons.xml:71
+msgid "Show medical care"
+msgstr "Voir soin médical"
+
+#: data/gui/minimapswitchbuttons.xml:81
+msgid "Show traffic density"
+msgstr "Voir la densité du trafic"
+
+#: data/gui/minimapswitchbuttons.xml:91
+msgid "Show pollution density"
+msgstr "Voir la densité de pollution"
+
+#: data/gui/minimapswitchbuttons.xml:101
+msgid "Show coal depots"
+msgstr "Voir les dépôts de charbon"
+
+#: data/gui/minimap.xml:17
+msgid "Map"
+msgstr "Carte"
+
+#: data/gui/minimap.xml:18
+msgid "Show the MiniMap"
+msgstr "Voir la minicarte"
+
+#: data/gui/minimap.xml:27
+msgid "Stats"
+msgstr "Stats"
+
+#: data/gui/minimap.xml:28
+msgid "Show resources. Use scroll buttons to cycle through views."
+msgstr ""
+"Afficher ressources. Utilisez boutons de défilement pour parcourir les vues."
+
+#: data/gui/minimap.xml:38
+msgid "Show Income and Expenses. Use scroll buttons to cylce through views."
+msgstr ""
+"Afficher revenus et dépenses. Utiliser des boutons de défilement pour "
+"parcourir les vues."
+
+#: data/gui/minimap.xml:47
+msgid "Eco"
+msgstr "Eco"
+
+#: data/gui/minimap.xml:48
+msgid "Show economy graphs."
+msgstr "Voir les graphes économiques"
+
+#: data/gui/minimap.xml:59
+msgid "[m] Scroll up."
+msgstr "[m] Défilement haut."
+
+#: data/gui/minimap.xml:68
+msgid "[n] Scroll down."
+msgstr "[n] Défilement bas."
+
+#: data/gui/minimap.xml:89
+msgid "[+] Zoom in view so that less buildings but more details are visible"
+msgstr ""
+"[+] Zoomer avant dans la vue afin que moins de bâtiments, mais plus de "
+"détails soient visibles"
+
+#: data/gui/minimap.xml:98
+msgid "[-] Zoom out"
+msgstr "[-] Zoom arrière"
+
+#: data/gui/minimap.xml:107
+msgid "toggle terrain height rendering"
+msgstr "bascule le rendu de la hauteur du terrain"
+
+#: data/gui/minimap.xml:125
+msgid "[F1] Press this button to get help"
+msgstr "[F1] Appuyer sur ce bouton pour avoir de l'aide"
+
+#: data/gui/minimap.xml:134
+msgid "[h] Hide high buildings."
+msgstr "[h] Cache les hauts bâtiments."
+
+#: data/gui/minimap.xml:143
+msgid "Press this button to show statistics"
+msgstr "Pressez ce bouton pour voir les statistiques"
+
+#: data/gui/minimap.xml:152
+msgid "[v] Cycle through MiniMap overlay modes."
+msgstr "[v] Bascule modes d'affichage MiniMap."
+
+#: data/gui/newgame.xml:22
+msgid "Choose Scenario"
+msgstr "Choisir un scénario"
+
+#: data/gui/newgame.xml:52
+msgid "Village"
+msgstr "Village"
+
+#: data/gui/newgame.xml:61
+msgid "Without trees"
+msgstr "Sans arbres"
+
+#: data/gui/newgame.xml:180
+msgid "Start"
+msgstr "Démarrer"
+
+#: data/gui/options.xml:17
+msgid "Background Music"
+msgstr "Musique de fond"
+
+#: data/gui/options.xml:62
+msgid "Sound Effects"
+msgstr "Effets sonores"
+
+#: data/gui/options.xml:87
+msgid "Resolution"
+msgstr "Résolution"
+
+#: data/gui/options.xml:111
+msgid "Map Size"
+msgstr "Taille carte"
+
+#: data/gui/options.xml:135
+msgid "Fullscreen"
+msgstr "Plein écran"
+
+#: data/gui/options.xml:147
+msgid "Language"
+msgstr "Langue"
+
+#: data/gui/pbar2nd.xml:36
+#: data/gui/pbar.xml:36
+msgid "Tech Level"
+msgstr "Niveau tech"
+
+#: data/gui/pbar2nd.xml:78
+msgid "Low Voltage"
+msgstr "Bas voltage"
+
+#: data/gui/pbar2nd.xml:92
+msgid "High Voltage"
+msgstr "Haut voltage"
+
+#: data/gui/savegame.xml:12
+msgid "Save Game"
+msgstr "Sauver une partie"
+
+#: data/gui/speedpanel.xml:23
+msgid "Pause the game"
+msgstr "Mettre en pause"
+
+#: data/gui/speedpanel.xml:33
+msgid "Run the simulation with normal speed"
+msgstr "Simulation a vitesse normale"
+
+#: data/gui/speedpanel.xml:43
+msgid "Run the simulation with fast speed"
+msgstr "Simulation a vitesse rapide"
+
+#: data/gui/speedpanel.xml:53
+msgid "Run the simulation with very fast speed"
+msgstr "Simulation a vitesse très rapide"
+
+#: data/gui/speedpanel.xml:62
+msgid "Go back to Main Menu"
+msgstr "Retour au menu principal"
+
+#, c-format
+#~ msgid "%s (Techlevel %.1f required.)"
+#~ msgstr "%s (Niveau tech %.1f nécessaire)"
+
+#, c-format
+#~ msgid "%s is disabled (loaded old game)."
+#~ msgstr "%s est désactivé (chargement d'un ancien jeu)."
+
+#~ msgid "----- IN TEST MODE -------"
+#~ msgstr "----- EN MODE TEST -------"
+
+#, c-format
+#~ msgid "Population  %d  of which  %d  are not housed."
+#~ msgstr "Population  %d  dont  %d  sont sans domicile."
+
+#, c-format
+#~ msgid "Max population %d  Number evacuated %d Total births %d"
+#~ msgstr "Population max %d Nombre d'évacuation %d Naissances totales %d"
+
+#, c-format
+#~ msgid "Date %s %04d  Money %8d   Tech-level %5.1f (%5.1f)"
+#~ msgstr "Date %s %04d  Argent %8d   Niveau tech %5.1f (%5.1f)"
+
+#, c-format
+#~ msgid "Years of unemployment %7d   History %8.3f"
+#~ msgstr "Années de chômage     %7d  Histoire %8.1f"
+
+#, c-format
+#~ msgid "Rockets launched %2d  Successful launches %2d"
+#~ msgstr "Lancements de fusées %2d  Lancements réussis %2d"
+
+#~ msgid "Communes"
+#~ msgstr "Carbonneries"
+
+#~ msgid "$."
+#~ msgstr "€."
+
+#~ msgid "Coverage"
+#~ msgstr "Couverture"
+
+#~ msgid "Health"
+#~ msgstr "Santé"
+
+#~ msgid "Unn Dths"
+#~ msgstr "Morts non naturelles"
+
+#~ msgid "Claims"
+#~ msgstr "Réclamations"
+
+#~ msgid "Rate"
+#~ msgstr "Taux"
+
+#~ msgid "Cases"
+#~ msgstr "Cas"
+
+#~ msgid "Port must be connected to river all along right side."
+#~ msgstr ""
+#~ "Les ports doivent être connectés à une rivière tout au long du coté droit."
+
+#~ msgid "You can't build a tip here: this area was once a landfill"
+#~ msgstr ""
+#~ "Vous ne pouvez pas construire de décharge ici. Il y en a déjà eu une dans "
+#~ "le passé."
+
+#~ msgid "You can't build a mine here: This area was once a landfill"
+#~ msgstr ""
+#~ "Vous ne pouvez pas construire une mine ici. Il y a eu une décharge ici."
+
+#~ msgid "You can't build a mine here: there is no ore left at this site"
+#~ msgstr ""
+#~ "Vous ne pouvez pas construire une carrière ici. Il ne reste plus de "
+#~ "minerai."
+
+#~ msgid "You can't build a park here: it is a desert, parks need water"
+#~ msgstr ""
+#~ "Vous ne pouvez pas construire de parc ici. C'est un désert, hors les "
+#~ "parcs ont besoin d'eau."
+
+#~ msgid "Too many substations + windmills. You cannot build one more"
+#~ msgstr ""
+#~ "Trop d'éoliennes + transformateurs. Vous ne pouvez pas en construire "
+#~ "davantage."
+
+#~ msgid "Too many markets. You cannot build one more"
+#~ msgstr "Trop de marchés. Vous ne pouvez pas en construire davantage."
+
+#~ msgid ""
+#~ "ERROR: group does not exist. This should not happen! Please consider "
+#~ "filling a bug report to lincity-ng team, with the saved game and what you "
+#~ "did :-) "
+#~ msgstr ""
+#~ "ERREUR : ce groupe n'existe pas. Ceci ne devrait _jamais_ se produire. "
+#~ "SVP envoyez un rapport de bug à l'équipe lincity-ng, si possible avec une "
+#~ "copie de la sauvegarde du jeu et ce que vous avez fait pour obtenir ce "
+#~ "message :-)"
+
+#~ msgid "It's at a power line."
+#~ msgstr "C'est sur une ligne électrique."
+
+#~ msgid "It's at a solar power station."
+#~ msgstr "C'est dans une centrale électrique solaire."
+
+#~ msgid "It's at a substation."
+#~ msgstr "C'est dans un transformateur."
+
+#~ msgid "It's at a residential area."
+#~ msgstr "C'est dans une zone résidentielle."
+
+#~ msgid "It's at a farm."
+#~ msgstr "C'est dans une ferme."
+
+#~ msgid "It's at a market."
+#~ msgstr "C'est dans un marché."
+
+#~ msgid "It's at a track."
+#~ msgstr "C'est sur une piste."
+
+#~ msgid "It's at a coal mine."
+#~ msgstr "C'est dans une mine de charbon."
+
+#~ msgid "It's at a railway."
+#~ msgstr "C'est sur une ligne de chemin de fer."
+
+#~ msgid "It's at a coal power station."
+#~ msgstr "C'est dans une centrale électrique au charbon."
+
+#~ msgid "It's at a road."
+#~ msgstr "C'est sur une route."
+
+#~ msgid "It's at light industry."
+#~ msgstr "C'est dans une industrie légère."
+
+#~ msgid "It's at a university."
+#~ msgstr "C'est dans une université."
+
+#~ msgid "It's at a commune."
+#~ msgstr "C'est dans une carbonnerie."
+
+#~ msgid "It's at a tip."
+#~ msgstr "C'est dans une décharge."
+
+#~ msgid "It's at a port."
+#~ msgstr "C'est dans un port."
+
+#~ msgid "It's at a steel works."
+#~ msgstr "C'est dans une aciérie."
+
+#~ msgid "It's at a recycle centre."
+#~ msgstr "C'est dans un centre de recyclage."
+
+#~ msgid "It's at a health centre."
+#~ msgstr "C'est dans un centre de soins."
+
+#~ msgid "It's at a rocket site."
+#~ msgstr "C'est dans un site de lancement de fusée."
+
+#~ msgid "It's at a windmill."
+#~ msgstr "C'est dans un moulin à vent."
+
+#~ msgid "It's at a school."
+#~ msgstr "C'est dans une école."
+
+#~ msgid "It's at a blacksmith."
+#~ msgstr "C'est dans une forge."
+
+#~ msgid "It's at a mill."
+#~ msgstr "C'est dans une fabrique."
+
+#~ msgid "It's at a pottery."
+#~ msgstr "C'est dans une poterie."
+
+#~ msgid "It's at a fire station!!!."
+#~ msgstr "C'est dans une caserne de pompier !!!."
+
+#~ msgid "It's at a sports field!!!."
+#~ msgstr "C'est dans un gymnase !!!."
+
+#~ msgid "It's at a shanty town."
+#~ msgstr "C'est dans un bidonville."
+
+#~ msgid "UNKNOWN!"
+#~ msgstr "INCONNU !"
+
+#~ msgid "Error. Can't find LINCITY_HOME"
+#~ msgstr "Erreur. Impossible de trouver LINCITY_HOME"
+
+#~ msgid "Error verifying package. Can't find colour.pal."
+#~ msgstr "Erreur de vérification du paquet. Impossible de trouver colour.pal."
+
+#, c-format
+#~ msgid "Couldn't create the save directory '%s'\n"
+#~ msgstr "Impossible de créer le répertoire de sauvegarde '%s'\n"
+
+#, c-format
+#~ msgid "Out of memory: malloc failure\n"
+#~ msgstr "Mémoire insuffisante : échec de malloc\n"
+
+#~ msgid "Power line"
+#~ msgstr "Lignes électriques"
+
+#~ msgid "Solar PS"
+#~ msgstr "Centrale électrique solaire"
+
+#~ msgid "Residential LL"
+#~ msgstr "Résidences faible densité"
+
+#~ msgid "Coalmine"
+#~ msgstr "Mine de charbon"
+
+#~ msgid "Railway"
+#~ msgstr "Chemin de fer"
+
+#~ msgid "Coal PS"
+#~ msgstr "Centrale électrique au charbon"
+
+#~ msgid "Lt. Industry"
+#~ msgstr "Industrie légère"
+
+#~ msgid "Commune"
+#~ msgstr "Carbonnerie"
+
+#~ msgid "Ore mine"
+#~ msgstr "Mine de minerai"
+
+#~ msgid "Rubbish tip"
+#~ msgstr "Décharge"
+
+#~ msgid "Hv. Industry"
+#~ msgstr "Industrie lourde"
+
+#~ msgid "Health centre"
+#~ msgstr "Centre de soins"
+
+#~ msgid "School"
+#~ msgstr "Ecole"
+
+#~ msgid "Mill"
+#~ msgstr "Fabrique"
+
+#~ msgid "Fire sta'n"
+#~ msgstr "Caserne de pompiers"
+
+#~ msgid "Sports field"
+#~ msgstr "Stade"
+
+#~ msgid "Burnt"
+#~ msgstr "Brulé"
+
+#~ msgid "Used"
+#~ msgstr "Utilisé"
+
+#~ msgid "Residential ML"
+#~ msgstr "Résidences à moyenne densité"
+
+#~ msgid "Residential HL"
+#~ msgstr "Résidences à haute densité"
+
+#~ msgid "Residential LH"
+#~ msgstr "Résidences modernes à faible densité"
+
+#~ msgid "Residential MH"
+#~ msgstr "Résidences modernes à moyenne densité"
+
+#~ msgid "Residential HH"
+#~ msgstr "Résidences modernes à forte densité"
+
+#, c-format
+#~ msgid "Save file <%s> - "
+#~ msgstr "Sauver le fichier <%s> - "
+
+#~ msgid "Can't open save file!"
+#~ msgstr "Impossible de sauver le fichier !"
+
+#, c-format
+#~ msgid "Can't open <%s> (gzipped)"
+#~ msgstr "Impossible d'ouvrir <%s> (gzippé)"
+
+#~ msgid "Capacity"
+#~ msgstr "Capacité"
+
+#~ msgid "Current Output"
+#~ msgstr "Production actuelle"
+
+#~ msgid "Jobs"
+#~ msgstr "Emplois"
+
+#~ msgid "Grid ID"
+#~ msgstr "Numéro de réseau"
+
+#~ msgid "Stock"
+#~ msgstr "Stock"
+
+#~ msgid "EMPTY"
+#~ msgstr "VIDE"
+
+#~ msgid "Activity"
+#~ msgstr "Activité"
+
+#~ msgid "Health Centre"
+#~ msgstr "Centre de Soins"
+
+#~ msgid "Heavy Industry"
+#~ msgstr "Industrie lourde"
+
+#~ msgid "Grid"
+#~ msgstr "Réseau électrique"
+
+#~ msgid "NO"
+#~ msgstr "NON"
+
+#~ msgid "Store"
+#~ msgstr "Réserve"
+
+#~ msgid "YES"
+#~ msgstr "OUI"
+
+#~ msgid "Organic Farm"
+#~ msgstr "Ferme biologique"
+
+#~ msgid "Prod"
+#~ msgstr "Prod"
+
+#~ msgid "Debug info"
+#~ msgstr "Info"
+
+#~ msgid "max with power&water"
+#~ msgstr "max avec élec et eau"
+
+#~ msgid "N tiles with water"
+#~ msgstr "N cases avec eau"
+
+#~ msgid "Current production"
+#~ msgstr "Production actuelle"
+
+#~ msgid "People"
+#~ msgstr "Habitants"
+
+#~ msgid "Fed"
+#~ msgstr "Nourris"
+
+#~ msgid "Employed"
+#~ msgstr "Employés"
+
+#~ msgid "poor"
+#~ msgstr "pauvre"
+
+#~ msgid "Job"
+#~ msgstr "Travail"
+
+#~ msgid "Local Demand"
+#~ msgstr "Demande locale"
+
+#~ msgid "Grid Status"
+#~ msgstr "Status du réseau"
+
+#~ msgid "T. Cap."
+#~ msgstr "Capacité maximale"
+
+#~ msgid "A. Cap."
+#~ msgstr "Capacité actuelle"
+
+#~ msgid "Demand"
+#~ msgstr "Demande"
+
+#~ msgid "Last Month"
+#~ msgstr "Le mois dernier"
+
+#~ msgid "Tons"
+#~ msgstr "Tonnes"
+
+#~ msgid "Percent"
+#~ msgstr "Pourcent"
+
+#~ msgid "Navigable"
+#~ msgstr "Navigable"
+
+#~ msgid "Water_well"
+#~ msgstr "Puit"
+
+#~ msgid "Local Status"
+#~ msgstr "Statut local"
+
+#~ msgid "Prod."
+#~ msgstr "Prod."
+
+#~ msgid "Loading scene"
+#~ msgstr "Chargement de la scène"
+
+#~ msgid "You have too many power grids. Join some of them"
+#~ msgstr ""
+#~ "Vous avez de trop nombreux réseaux électriques. Réunissez-en quelques uns."
+
+#~ msgid ""
+#~ "Upgrading from old game. You have 10 years to build water wells where "
+#~ "needed. After, starvation will occur!  You should check starvation "
+#~ "minimap, and read waterwell help page :-)"
+#~ msgstr ""
+#~ "Mise à jour depuis une ancienne version. Vous avez 10 ans pour construire "
+#~ "des puits où c'est nécessaire. Ensuite la pénurie d'eau causera des "
+#~ "famines ! Vous devriez regarder la mini-carte \"alimentation/famine\", et "
+#~ "lire l'aide sur les puits :-) "
+
+#~ msgid "Nobody Home"
+#~ msgstr "Personne à la maison "
+
+#~ msgid "You should start a new career elsewhere."
+#~ msgstr "Vous devriez commencer une nouvelle carrière autre part."
+
+#~ msgid "Blacksmiths available"
+#~ msgstr "Forges disponibles"
+
+#~ msgid "See the help screen for more information."
+#~ msgstr "Voir l'écran d'aide pour plus d'informations."
+
+#~ msgid ""
+#~ "You have reached the tech level which enables you to build blacksmiths. "
+#~ "Blacksmiths use jobs and steel to make goods."
+#~ msgstr ""
+#~ "Vous avez atteint le niveau technologique permettant de construire des "
+#~ "forges. Les forges utilisent des emplois et de l'acier pour créer des "
+#~ "biens."
+
+#~ msgid "Warning: Bulldozing monuments is expensive"
+#~ msgstr "Attention : détruire un monument coûte cher"
+
+#~ msgid "Bulldozing a section of river costs a lot of money."
+#~ msgstr "Détruire une section de rivière coûte beaucoup d'argent."
+
+#~ msgid "Warning: Bulldozing water is expensive"
+#~ msgstr "Attention : combler une rivière coûte cher"
+
+#~ msgid "Bulldozing a shanty town costs a lot of money and may cause a fire."
+#~ msgstr ""
+#~ "Détruire un bidonville coûte beaucoup d'argent et peu provoquer un "
+#~ "incendie."
+
+#~ msgid "Warning: Bulldozing shanties is dangerous."
+#~ msgstr "Attention : détruire un bidonville est dangereux"
+
+#~ msgid "Coal Survey"
+#~ msgstr "Prospection de charbon"
+
+#~ msgid "Do coal survey?"
+#~ msgstr "Lancer la prospection de charbon ?"
+
+#~ msgid "Send out Prospectors"
+#~ msgstr "Envoyer des prospecteurs"
+
+#~ msgid ""
+#~ "This will cost you 1 million once. After that it is free to call again."
+#~ msgstr ""
+#~ "Ceci vous coûtera 1 million la première fois. Ensuite, vous pourrez le "
+#~ "rappeler gratuitement."
+
+#~ msgid "Coal Mine available"
+#~ msgstr "Mine de charbon disponible"
+
+#~ msgid ""
+#~ "See the help screen for more information on coal mines and coal surveys."
+#~ msgstr ""
+#~ "Voir l'écran d'aide pour plus d'informations sur les aperçus du charbon "
+#~ "et des mines de charbon ."
+
+#~ msgid ""
+#~ "You have reached the tech level which enables you to dig deep coal mines."
+#~ msgstr ""
+#~ "Vous avez atteint le niveau de technologie qui vous permet de creuser des "
+#~ "mines de charbon profondes."
+
+#~ msgid "Coal Fired Power Stations available"
+#~ msgstr "Centrales électriques au charbon disponibles"
+
+#~ msgid ""
+#~ "You have reached the tech level which enables you to build coal fired "
+#~ "power stations."
+#~ msgstr ""
+#~ "Vous avez atteint le niveau technologique permettant de construire des "
+#~ "centrales électriques au charbon."
+
+#~ msgid ""
+#~ "Your people have invented basketball. Basketball Courts use a few jobs "
+#~ "and goods and make people in the surrounding areas (about 10 units in "
+#~ "each direction) happier."
+#~ msgstr ""
+#~ "Les gens ont inventé le basketball. Les gymnases utilisent un peu "
+#~ "d'emplois, des biens et rendent les personnes dans les environs (environ "
+#~ "10 unités dans chaque direction) plus heureuses."
+
+#~ msgid "You better go and look for it"
+#~ msgstr "Vous feriez mieux de voir cela de plus près"
+
+#~ msgid "Fire Stations available"
+#~ msgstr "Casernes de pompiers disponibles"
+
+#~ msgid ""
+#~ "You have reached the tech level which enables you to build fire stations. "
+#~ "Fire stations prevent most fires from starting. If you haven't had any "
+#~ "fires yet, you might not think you need them."
+#~ msgstr ""
+#~ "Vous avez atteint le niveau technologique permettant de construire des "
+#~ "casernes de pompiers. Les casernes de pompiers empêchent la plupart des "
+#~ "feux de commencer. Si vous n'avez eu aucun feu, vous ne pourriez pas "
+#~ "penser que vous avez besoin d'eux."
+
+#~ msgid "Gamestats"
+#~ msgstr "Stats de jeu"
+
+#~ msgid "Okay"
+#~ msgstr "D'accord"
+
+#~ msgid "Health Centres available"
+#~ msgstr "Centres de soins disponibles"
+
+#~ msgid ""
+#~ "You have reached the tech level which enables you to build health "
+#~ "centres. Heath centres reduce the number of people killed by pollution "
+#~ "and increase overall productivity."
+#~ msgstr ""
+#~ "Vous avez atteint le niveau technologique permettant de construire des "
+#~ "centres de soins. Les centres de soins réduisent le nombre de personnes "
+#~ "tuées par la pollution et augmentent la productivité globale."
+
+#~ msgid "Heavy Industry available"
+#~ msgstr "Industrie lourde disponible"
+
+#~ msgid ""
+#~ "You have reached the tech level which enables you to build heavy industry "
+#~ "(steel works). Heavy industry produces steel. "
+#~ msgstr ""
+#~ "Vous avez atteint le niveau technologique permettant de construire des "
+#~ "industries lourdes (aciéries). Les industries lourdes produisent de "
+#~ "l'acier."
+
+#~ msgid "Import/Export available"
+#~ msgstr "Import / Export disponible"
+
+#~ msgid ""
+#~ "You can now import and export coal, goods, ore and steel. Read the help "
+#~ "pages on these subjects to find out how to use them. "
+#~ msgstr ""
+#~ "Vous pouvez maintenant importer et exporter du charbon, des biens, du "
+#~ "minerai et de l'acier. Lisez les pages d'aide sur ces sujets afin de "
+#~ "comprendre comment les utiliser. "
+
+#~ msgid "Evacuation Launch Good"
+#~ msgstr "Évacuation réussie "
+
+#~ msgid "Launch Failure"
+#~ msgstr "Échec du lancement"
+
+#~ msgid ""
+#~ "Your rocket crashed shortly after launch. People no longer trust the "
+#~ "technology for evacuation. You must launch five more unmanned rockets to "
+#~ "restore confidence."
+#~ msgstr ""
+#~ "Votre fusée s'est écrasée peu après le lancement. Les gens ne font plus "
+#~ "confiance en cette technologie pour l’évacuation. Vous devez lancer cinq "
+#~ "fusées sans pilote pour restaurer la confiance."
+
+#~ msgid "Total Evacuation Complete."
+#~ msgstr "Évacuation totale complétée."
+
+#~ msgid "Well done you have evacuated all your people."
+#~ msgstr "Bravo, vous avez évacué tout le monde."
+
+#~ msgid "You have won the game."
+#~ msgstr "Vous avez gagné la partie."
+
+#~ msgid "Doing well."
+#~ msgstr "Bien réalisé."
+
+#~ msgid ""
+#~ "You can launch the rocket now or wait until later. If you wait it will "
+#~ "continue costing you money to keep the rocket ready. Launch it later by "
+#~ "clicking on the rocket area."
+#~ msgstr ""
+#~ "Vous pouvez lancer la fusée maintenant ou attendre plus tard. Si vous "
+#~ "attendez cela continuera de vous coûter de l'argent pour maintenir la "
+#~ "fusée prête. Lancez-la en cliquant sur le site de lancement."
+
+#~ msgid "Light Industry available"
+#~ msgstr "Industrie légère disponible"
+
+#~ msgid ""
+#~ "You have reached the tech level which enables you to build light "
+#~ "industry. Light industry produces goods. "
+#~ msgstr ""
+#~ "Vous avez atteint le niveau technologique permettant de construire des "
+#~ "industries légères. Les industries légères produisent des biens. "
+
+#~ msgid ""
+#~ "You have reached the tech level which enables you to build mills. Mills "
+#~ "use jobs and food to make goods. Watch out, they can use a lot of food! "
+#~ msgstr ""
+#~ "Vous avez atteint le niveau technologique permettant de construire des "
+#~ "fabriques. Les fabriques utilisent des emplois et de la nourriture pour "
+#~ "produire des biens. Attention, ils utilisent beaucoup de nourriture ! "
+
+#~ msgid "Show resources."
+#~ msgstr "Voir les ressources."
+
+#~ msgid "Modern Windmills available"
+#~ msgstr "Moulins Modernes disponibles"
+
+#~ msgid ""
+#~ "You have reached the tech level which enables you to build modern, more "
+#~ "efficient, windmills. "
+#~ msgstr ""
+#~ "Vous avez atteint le niveau techonologique permettant de construire des "
+#~ "éoliennes, version plus modernes et efficaces moulins à vent."
+
+#~ msgid "Start with empty board."
+#~ msgstr "Démarrer un tableau vide"
+
+#~ msgid "Start with random village."
+#~ msgstr "Démarrer un village aléatoire"
+
+#~ msgid "No Credit Available"
+#~ msgstr "Pas d'argent disponible"
+
+#~ msgid ""
+#~ "You have a budget deficit. The legislative council will not allow you to "
+#~ "build parks on credit."
+#~ msgstr ""
+#~ "Vous avez un déficit budgétaire. Le conseil législatif ne vous autorisera "
+#~ "pas à construire des parcs à crédit."
+
+#~ msgid ""
+#~ "You have a budget deficit. The legislative council will not allow you to "
+#~ "build recycling centres on credit."
+#~ msgstr ""
+#~ "Vous avez un déficit budgétaire. Le conseil législatif ne vous autorisera "
+#~ "pas à construire des centres de recyclage à crédit."
+
+#~ msgid ""
+#~ "You have a budget deficit. The legislative council will not allow you to "
+#~ "build rocket launch pads on credit."
+#~ msgstr ""
+#~ "Vous avez un déficit budgétaire. Le conseil législatif ne vous permettra "
+#~ "pas d'emprunter pour construire un site de lancement de fusée."
+
+#~ msgid ""
+#~ "You have a budget deficit. The legislative council will not allow you to "
+#~ "build solar power stations on credit."
+#~ msgstr ""
+#~ "Vous avez un déficit budgétaire. Le conseil législatif ne vous permettra "
+#~ "pas d'emprunter pour construire une centrale électique solaire."
+
+#~ msgid ""
+#~ "You have a budget deficit. The legislative council will not allow you to "
+#~ "build universities on credit."
+#~ msgstr ""
+#~ "Vous avez un déficit budgétaire. Le conseil législatif ne vous autorisera "
+#~ "pas à construire des universités à crédit."
+
+#~ msgid "Not Allowed"
+#~ msgstr "Non autorisé"
+
+#~ msgid "Sorry you can't bulldoze a tip."
+#~ msgstr "Désolé vous ne pouvez pas démolir une décharge."
+
+#~ msgid "Parks available"
+#~ msgstr "Parcs disponibles"
+
+#~ msgid ""
+#~ "You have reached the tech level which enables you to build parks. Parks "
+#~ "are used to absorb pollution. "
+#~ msgstr ""
+#~ "Vous avez atteint le niveau technologique qui vous permet de construire "
+#~ "des parcs. Les parcs sont employés pour absorber la pollution. "
+
+#~ msgid "Buy"
+#~ msgstr "Ach."
+
+#~ msgid "Harbour Trade Settings"
+#~ msgstr "Paramètres de commerce du port"
+
+#~ msgid "Sell"
+#~ msgstr "Ven."
+
+#~ msgid "Potteries available"
+#~ msgstr "Poteries disponibles"
+
+#~ msgid ""
+#~ "You have reached the tech level which enables you to build potteries. "
+#~ "Potteries use jobs and ore to make goods. (You need ore mines to get ore) "
+#~ msgstr ""
+#~ "Vous avez atteint le niveau technologique qui vous permet de construire "
+#~ "des poteries. Les poteries utilisent des emplois et du minerai pour faire "
+#~ "des biens. (Vous avez besoin des mines de fer pour obtenir le minerai) "
+
+#~ msgid "Railways available"
+#~ msgstr "Chemins de fer disponibles"
+
+#~ msgid ""
+#~ "You have reached the tech level which enables you to build railways. "
+#~ msgstr ""
+#~ "Vous avez atteint le niveau technologique qui vous permet de construire "
+#~ "des chemins de fer. "
+
+#~ msgid "Recycling Centres available"
+#~ msgstr "Centres de recyclage disponibles"
+
+#~ msgid ""
+#~ "You have reached the tech level which enables you to recycling centres. "
+#~ "Recycling centres recycle used goods back into ore. "
+#~ msgstr ""
+#~ "Vous avez atteint le niveau technologique qui vous permet de construire "
+#~ "des centres de recyclage. Le recyclage permet de récupérer le minerai des "
+#~ "déchets. "
+
+#~ msgid "Rivers available"
+#~ msgstr "Rivières disponibles"
+
+#~ msgid "You have reached the tech level which enables you to build rivers. "
+#~ msgstr ""
+#~ "Vous avez atteint le niveau technologique qui vous permet de construire "
+#~ "des rivières. "
+
+#~ msgid "Roads available"
+#~ msgstr "Routes disponibles"
+
+#~ msgid "Rocket Launch Pad available"
+#~ msgstr "Site de lancement de fusée disponible"
+
+#~ msgid ""
+#~ "You have reached the tech level which enables you to build rocket launch "
+#~ "pads. Rockets enable you to evacuate your population and is a way to "
+#~ "'win' the game."
+#~ msgstr ""
+#~ "Vous avez atteint le niveau technologique qui vous permet de construire "
+#~ "des sites de lancement de fusée. Les fusées vous permettent d'évacuer "
+#~ "votre population et sont une manière 'de gagner' le jeu."
+
+#~ msgid "save to selected slot"
+#~ msgstr "Sauver dans l'emplacement"
+
+#~ msgid "Schools available"
+#~ msgstr "Écoles disponibles"
+
+#~ msgid ""
+#~ "You have reached the tech level which enables you to build schools. "
+#~ "Schools use jobs and goods to increase tech level. "
+#~ msgstr ""
+#~ "Vous avez atteint le niveau technologique qui vous permet de construire "
+#~ "des écoles. Les écoles utilisent des emplois et des biens pour augmenter "
+#~ "le niveau technologique. "
+
+#~ msgid ""
+#~ "A fire has broken out at a shanty town. The fire is OUT OF CONTROL and "
+#~ "may spread to other areas. "
+#~ msgstr ""
+#~ "Un incendie a éclaté dans un bidonville. Le feu est HORS DE CONTRÔLE et "
+#~ "peut se répandre à d'autres secteurs."
+
+#~ msgid ""
+#~ "A fire has broken out at a shanty town. It is in a fire cover area and "
+#~ "APPEARS to be under control. "
+#~ msgstr ""
+#~ "Un incendie a éclaté dans un bidonville. Il est dans un secteur de "
+#~ "couverture du feu et SEMBLE être sous contrôle. "
+
+#~ msgid "Solar Power Stations available"
+#~ msgstr "Centrales électriques solaires disponibles"
+
+#~ msgid ""
+#~ "You have reached the tech level which enables you to build solar power "
+#~ "stations. "
+#~ msgstr ""
+#~ "Vous avez atteint le niveau technologique qui vous permet de construire "
+#~ "des centrales électriques solaires. "
+
+#~ msgid "LinCity has determined that you have a sustainable economy."
+#~ msgstr "LinCity a déterminé que votre économie est durable."
+
+#~ msgid ""
+#~ "Sorry, the game you wanted is too old. Cannot load it. Still play with "
+#~ "previous game."
+#~ msgstr ""
+#~ "Désolé, le jeu que vous voulez charger est trop ancien. Impossible de le "
+#~ "charger."
+
+#~ msgid "Trade Settings"
+#~ msgstr "Paramètres du commerce"
+
+#~ msgid "University available"
+#~ msgstr "Université disponible"
+
+#~ msgid ""
+#~ "You have reached the tech level which enables you to build universities. "
+#~ "Universities produces PhDs, which produce more technology. "
+#~ msgstr ""
+#~ "Vous avez atteint le niveau technologique qui vous permet de construire "
+#~ "des universités. Les universités forment des chercheurs, qui produisent "
+#~ "plus de technologie."
+
+#~ msgid "Windmills available"
+#~ msgstr "Moulins à vent disponibles"
+
+#~ msgid ""
+#~ "You have reached the tech level which enables you to build windmills. "
+#~ msgstr ""
+#~ "Vous avez atteint le niveau technologique qui vous permet de construire "
+#~ "des moulins à vent. "
+
+#~ msgid ".     Water wells %4d"
+#~ msgstr ".           Puits %4d"
+
+#~ msgid ".   Coal mines %4d       Ore mines %4d         Communes %4d"
+#~ msgstr ""
+#~ ".Mines de charbon %4d  Carrière de minerai %4d              Communes %4d"
+
+#~ msgid ".   Light inds %4d      Heavy inds %4d        Recyclers %4d"
+#~ msgstr ""
+#~ ".   Inds. légères %4d        Inds. lourdes %4d  Centres de recyclage %4d"
+
+#~ msgid ".    Potteries %4d     Blacksmiths %4d            Mills %4d"
+#~ msgstr ""
+#~ ".        Poteries %4d               Forges %4d             Fabriques %4d"
+
+#~ msgid ".       Tracks %4d           Roads %4d             Rail %4d"
+#~ msgstr ""
+#~ ".          Pistes %4d               Routes %4d                 Rails %4d"
+
+#~ msgid ".  Substations %4d     Power lines %4d            Ports %4d"
+#~ msgstr ""
+#~ ". Transformateurs %4d   Lignes électriques %4d                 Ports %4d"
+
+#~ msgid ".    Windmills %4d     Coal powers %4d     Solar powers %4d"
+#~ msgstr ""
+#~ ".  Moulins à vent %4d  Centrales à charbon %4d     Centrales solaire %4d"
+
+#~ msgid "Health centres %4d            Tips %4d         Shanties %4d"
+#~ msgstr ""
+#~ ". Centre de soins %4d            Décharges %4d           Bidonvilles %4d"
+
+#~ msgid ".Fire stations %4d           Parks %4d    Sports fields %4d"
+#~ msgstr ""
+#~ ".        Pompiers %4d                Parcs %4d                Stades %4d"
+
+#~ msgid ".    Monuments %4d         Schools %4d     Universities %4d"
+#~ msgstr ""
+#~ ".       Monuments %4d               Ecoles %4d           Universités %4d"
+
+#~ msgid ".   Residences %4d         Markets %4d            Farms %4d"
+#~ msgstr ""
+#~ ".      Résidences %4d              Marchés %4d                Fermes %4d"
+
+#~ msgid ".Deaths by starvation %7d   History %8.3f"
+#~ msgstr "Morts de la famine    %7d  Histoire %8.1f"

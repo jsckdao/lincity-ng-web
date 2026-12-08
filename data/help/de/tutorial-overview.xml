@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Document style="helpdocument">
+<p style="htitle">Bildschirmelemente</p>
+
+<p style="hp"><b>Links oben</b> sind die Symbole für die verschiedenen
+Werkzeuge für den Bau, zur Abfrage und dem Abriss von Gebäuden.</p>
+<li>Ein Linksklick auf ein Symbol öffnet das Untermenü und zeigt mehr Dinge an.</li>
+<li>Mit einem Rechtsklick erhält man Hilfe dazu.</li>
+<li>Lassen Sie den Mauszeiger kurz über einen Knopf stehen, um einen Hilfetext
+anzeigen zu lassen.</li>
+
+<p style="hp"><b>Links unten</b> ist die Einstellung für die
+Spielgeschwindigkeit.</p>
+
+<p style="hp"><b>Rechts unten</b> sind alle
+»Informationswerkzeuge«: Die Minikarte mit vier Registerkarten, darunter kleine
+Symbole, mit denen verschiedene Informationen auf der Minikarte angezeigt werden.
+Klicken Sie drauf, und sehen Sie, was passiert.</p> 
+<p style="hp">Benutzen Sie Tastatur und Maus (Links-, Mittel-, Rechtsklick und Rad), F1 für Hilfe.</p>
+
+<p style="hp">Siehe auch:</p>
+<li><a href="tutorial-basics">Erste Schritte</a></li>
+<li><a href="tutorial-advanced">Fortgeschrittenes</a></li>
+<li><a href="tutorial-scenario">Vordefinierte Szenarien</a></li>
+</Document>
+

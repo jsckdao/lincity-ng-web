@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Document style="helpdocument">
+	<p style="htitle">Schwerindustrie (Stahlwerke)</p>
+	<p style="hp">Die Stahlwerke produzieren Stahl aus Erz, Energie und Arbeit. Erz und Arbeit werden vom verbundenen Verkehrsnetz oder Märkten bezogen.</p>
+	<p style="hp">Die Energie kann den Stahlwerken auf zwei verschiedene Arten zugeführt werden. Die erste ist das Verbrennen von Kohle. Die zweite ist aus Elektrizität, entweder von ineffizienter Niedrigspannungsenergie von verbundenen Verkehrswegen oder von Hochspannungsenergie direkt aus Stromleitungen. Das Verbrennen von Kohle in den Stahlwerken ist arbeitslastiger. Windmühlen werden kaum ausreichend Energie produzieren.</p>
+	<p style="hp">Die Schwerindustrie verschmutzt die Umwelt stark. Sie können auf die gewöhnliche Weise sehen, ob die Schwerindustrie arbeitet: Indem Sie darauf klicken – außerdem ist sie animiert.</p>
+	
+	<p style="hp">Dies sind Stahlwerke</p>
+	<img src="images/tiles/industryhl1.png" halign="center"/>
+	<p style="hp">und das ihr Symbol</p>
+	<img src="images/gui/buttonpanel/industry/heavyindustry2.png" halign="center"/>
+
+        <p style="hsubtitle">Formeln</p>
+        <p style="hp">(3600 Hochspannung oder 7200 Niedrigspannung) + 28 Arbeit + 612 Erz =&gt; 36 Stahl</p>
+        <p style="hp">(3600 Hochspannung oder 7200 Niedrigspannung oder 72 Kohle) + 46 Arbeit + 612 Erz =&gt; 36 Stahl</p>
+        <p style="hp">28 Arbeit + 612 Erz =&gt; 7 Stahl</p>
+	
+	<p style="hsubtitle">Siehe auch:</p>
+	<li><a href="pollution">Verschmutzung</a></li>
+	<li><a href="transport">Verkehr</a></li>
+	<li><a href="power">Energie</a></li>
+	<li><a href="coal">Kohle</a></li>
+	<li><a href="ore">Erz</a></li>
+</Document>

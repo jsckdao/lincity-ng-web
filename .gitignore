@@ -1,0 +1,7 @@
+# Build Files
+/build/
+
+# WebAssembly port
+/wasm-deps/
+/.codegraph/
+

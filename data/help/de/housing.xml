@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Document style="helpdocument">
+	<p style="htitle">Bevölkerungsanzeige</p>
+	<p style="hp">Dies ist die Bevölkerungsanzeige.</p>
+	<p style="hp">Das Fenster zeigt 9 Statistiken:</p>
+	<li>Gesamt – Zeigt die Gesamtbevölkerung in ihrer Stadt.</li>
+	<li>Mit Wohnung – Zeigt die Anzahl der Einwohner mit einer Wohnung.</li>
+	<li>Obdachlos – Zeigt die Anzahl der Einwohner, die keine Wohung haben oder in einer Barackensiedlung leben.</li>
+	<li>Barackensiedlungen: Zeigt die Anzahl der Barackensiedlungen in der Stadt.</li>
+	<li>Unnat. Todesfälle – Zeigt die Anzahl der unnatürlichen Todesfälle, also die Einwohner, die im letzten Monat durch Hunger oder Verschmutzung zu Tode gekommen sind.</li>
+	<li>Arbeitslosigkeit – Zeigt die absolute Zahl derer, die im letzten Monat arbeitslos waren.</li>
+	<li>Rate – Zeigt den Prozentsatz der Arbeitslosen in Ihrer Bevölkerung.</li>
+	<li>Hungernd – Zeigt an, wie viele Menschen im letzten Monat Hunger leideten.</li>
+	<li>Rate – Zeigt den Prozentsatz der im letzten Monat hungernden Bevölkerung an.</li>
+
+    <p style="hp">Durch Linksklick auf den Fenstertitel können Sie zwischen den 
+        verschiedenen Ansichten wechseln: Finanzen, sonstige Kosten und Behausung.</p>
+
+    <p style="hsubtitle">Siehe auch:</p>
+    <li><a href="finance">Finanzübersicht</a></li>
+    <li><a href="other-costs">Sonstige Kosten</a></li>
+</Document>

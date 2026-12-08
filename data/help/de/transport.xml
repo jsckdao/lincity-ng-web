@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Document style="helpdocument">
+	<p style="htitle">Transport</p>
+	<p style="hp">Es gibt drei verschiedene Verkehrswege in Lincity: Wege, 
+    Straßen und Eisenbahnen. Es gibt eine vierte Möglichkeit, Dinge zu transportieren,
+    indem sie einfach über ein einzelnes Feld befördert werden, um einen Markt zu erreichen.
+    Dieser Handel über kurze Distanzen wird im Folgenden nicht mehr als Transport
+    bezeichnet. Allerdings ist er sehr wichtig, Sie sollten also wieder über <a href="market">Märkte</a> lesen.</p>
+        <p style="hp">Wege, Straßen und Eisenbahnen werden gebraucht, um Nahrung, Arbeit,
+        Waren, Kohle, Erz, Stahl und Müll zwischen Gebieten zu transportieren. Der Transport
+        ist zwischen Märkten, für Gebäude außerhalb des Einzugsgebiets eines Marktes (dies ist
+        grundsätzlich eine schlechte Idee) und für Gebäude, die es explizit benötigen.</p>
+        <p style="hp">Das Verkehrsnetz kann beliebige Verbrauchsgüter aufnehmen, verteilen
+        und abliefern, außer Hochspannungsenergie, welche durch Stromleitungen läuft. Alle
+        Schritte zu, in und aus dem Verkehrsnetz benötigen direkte Nachbarschaft. Der Markt
+        verhält sich anders.</p>
+	<p style="hp">Um einen Fluss mit Transport zu überqueren, bauen Sie einfach den
+        Transportweg über den Fluss und Sie werden eine Brücke bauen. Brücken sind viel
+        teurer als normale Transportwege.</p>
+	<p style="hp">Straßen und Eisenbahnen verursachen jährliche Kosten für die
+        Wartung und Verschmutzung (und noch mehr Verschmutzung, wenn sie viel Müll
+        haben).</p>
+
+	<p style="hsubtitle">Siehe auch:</p>
+	<li><a href="track">Wege</a></li>
+	<li><a href="road">Straßen</a></li>
+	<li><a href="rail">Eisenbahnen</a></li>
+	<li><a href="market">Markt</a></li>
+	<li><a href="powerline">Stromleitungen</a></li>
+	<li><a href="commodities">Verbrauchsgüter</a></li>
+	<li><a href="finance">Finanzübersicht</a></li>
+	<li><a href="msb-transport">Transport-Ebene</a></li>
+</Document>

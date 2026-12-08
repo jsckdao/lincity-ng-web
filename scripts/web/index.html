@@ -206,6 +206,7 @@
   <p id="saves-status"></p>
 </section>
 <p id="meta">the game is running; open the devtools console for diagnostics.</p>
+<script src="game-lincity-ng.js"></script>
 <script>
 // ---------------------------------------------------------------------------
 // The progress of the asset fetcher.
@@ -275,53 +276,52 @@ window.__lincityAssetsBusy = function (label) {
 // The preRun hook runs before main(), and the run dependency keeps main()
 // from starting before the savegames and the configuration have been read
 // back from IndexedDB.
+//
+// With -sMODULARIZE=1 the wasm module is built by a factory function and
+// there is no global "Module" object any more: the module only exists in
+// the closure of that factory.  Emscripten calls the preRun hooks with the
+// module as their first argument (libcore.js: "callbacks.shift()(Module)"),
+// so the hook below uses that argument and never the global "Module".
+//
+// The page keeps the module in window.LinCityUserData; the global "Module"
+// is only a courtesy for the verification script.
 // ---------------------------------------------------------------------------
-window.Module = {
-  preRun: [function () {
-    var fs = Module.FS;
-    var mount = null;
-    try {
-      try { fs.mkdir('/userdata'); } catch (e) { /* it exists already */ }
-      mount = fs.mount(Module.IDBFS,
-                       { root: '/userdata', autoPersist: true },
-                       '/userdata');
-      window.__lincityUserDataMount = mount;
-    } catch (e) {
-      console.warn('[idbfs] could not mount the user data directory: ' + e);
-    }
-    // The run dependency has to be removed in every case: when it is not,
-    // main() would never run and the page would stay black.
-    var canWait = typeof Module.addRunDependency === 'function' &&
-                  typeof Module.removeRunDependency === 'function';
-    if (canWait) { Module.addRunDependency('idbfs'); }
-    var finished = false;
-    var finish = function (err) {
-      if (finished) { return; }
-      finished = true;
-      if (err) { console.warn('[idbfs] populate failed: ' + err); }
-      if (canWait) { Module.removeRunDependency('idbfs'); }
-    };
-    if (!mount) { finish(null); return; }
-    try {
-      // populate: read the savegames and the configuration of the last
-      // session back into the file system.
-      fs.syncfs(true, function (err) { finish(err); });
-    } catch (e) {
-      console.warn('[idbfs] populate threw: ' + e);
-      finish(null);
-    }
-  }]
-};
+
+// The module of the game is held by window.LinCityUserData (the shared
+// logic in scripts/web/game-lincity-ng.js): the page hands the module over
+// with LinCityUserData.attachModule(module) and reads it back with
+// LinCityUserData.module().  The global "Module" is only a courtesy for the
+// verification script.
+//
+// The preRun hooks.  Emscripten calls them with the module as the first
+// argument, so they must not use the global "Module".
+//
+// The user data directory is prepared by the shared logic of
+// scripts/web/game-lincity-ng.js (window.LinCityUserData): it renames the
+// IndexedDB database of the game, migrates the files of the old database
+// into the new one and mounts /userdata.  The web component
+// <game-lincity-ng> uses exactly the same code, so there is only one copy
+// of it.
+window.__lincityPreRun = [function (module) {
+  window.LinCityUserData.setupUserDataModule(module);
+}];
+
+// The old build (without MODULARIZE) reads the hooks from the global object.
+window.Module = { preRun: window.__lincityPreRun };
 </script>
 <script>
 // ---------------------------------------------------------------------------
 // The savegame toolbar.
 //
+// The logic of the savegames (the list of the files, the export, the import
+// and the deletion) is in game-lincity-ng.js: window.LinCityUserData.  The
+// web component <game-lincity-ng> uses the same implementation, so there is
+// only one copy of it.
+//
 // The game publishes the list of the files in its user data directory
 // (/userdata) as globalThis.__lincityUserData: an array of
 // {name, bytes, mtime} objects.  The list is pushed whenever it changes
 // (the game scans the directory in every frame, see src/util/UserData.cpp).
-//
 // The toolbar below the canvas can
 //   * export a file to the disk of the user: the copy is byte for byte the
 //     same as the file in /userdata, so the desktop version of LinCity-NG
@@ -335,24 +335,20 @@ window.Module = {
 // between 1 and 6 and an underscore (MainMenu::updateLoadSaveMenus()), so a
 // file with another name is stored as <n>_imported.gz in a free slot.
 //
-// This script has to be before lincity-ng.js: the game may push the list of
-// the files with its very first frame, and the hook has to exist by then.
+// This script has to be before the game starts: the game may push the list
+// of the files with its very first frame, and the hook has to exist by then.
+// (The hook itself is installed by game-lincity-ng.js.)
 // ---------------------------------------------------------------------------
 (function () {
   'use strict';
 
-  var USERDATA = '/userdata';
-  var SAVE_SLOTS = 6;
-  var MAX_IMPORT_BYTES = 64 * 1024 * 1024;
-  var ROOT_MARKER = 2048;   // how much of the decompressed file is checked
-
-  var list = [];
   var panel = null;          // the DOM of the toolbar
   var pendingDelete = null;  // {name, button, label, timer}
+  var rows = {};             // the name of a file -> {tr, size, time}
 
-  // ---------------------------------------------------------------------
-  // The status line (the verification script reads it from the outside)
-  // ---------------------------------------------------------------------
+  // The status line (the verification script reads it from the outside).
+  window.__lincitySavesStatus = { kind: 'ok', text: 'Ready.' };
+
   function setStatus(kind, text) {
     window.__lincitySavesStatus = { kind: kind, text: text };
     if (panel && panel.status) {
@@ -362,25 +358,11 @@ window.Module = {
   }
 
   function humanSize(bytes) {
-    if (!bytes) { return '0 B'; }
-    var units = ['B', 'KB', 'MB', 'GB'];
-    var i = 0;
-    var v = bytes;
-    while (v >= 1024 && i < units.length - 1) { v = v / 1024; i++; }
-    return (i === 0 ? v : v.toFixed(1)) + ' ' + units[i];
+    return window.LinCityUserData.humanSize(bytes);
   }
 
   function formatTime(ms) {
-    if (!ms) { return '-'; }
-    var d = new Date(ms);
-    if (isNaN(d.getTime())) { return '-'; }
-    function pad(n) { return (n < 10 ? '0' : '') + n; }
-    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) +
-      ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
-  }
-
-  function fs() {
-    return (typeof Module !== 'undefined' && Module) ? Module.FS : null;
+    return window.LinCityUserData.formatTime(ms);
   }
 
   // ---------------------------------------------------------------------
@@ -409,8 +391,6 @@ window.Module = {
    * keeps its buttons, so a click cannot land on a button that has just
    * been removed from the document.
    */
-  var rows = {};   // the name of a file -> {tr, size, time}
-
   function makeRow(entry) {
     var tr = document.createElement('tr');
     tr.setAttribute('data-name', entry.name);
@@ -425,11 +405,11 @@ window.Module = {
     return { tr: tr, size: size, time: time };
   }
 
-  function render() {
+  function render(list) {
     if (!panel || !panel.body) { return; }
     var body = panel.body;
     var seen = {};
-    list.forEach(function (entry) {
+    (list || []).forEach(function (entry) {
       seen[entry.name] = true;
       var row = rows[entry.name];
       if (!row) {
@@ -448,192 +428,8 @@ window.Module = {
       delete rows[name];
     });
     if (panel.empty) {
-      panel.empty.style.display = list.length ? 'none' : '';
+      panel.empty.style.display = (list && list.length) ? 'none' : '';
     }
-  }
-
-  // ---------------------------------------------------------------------
-  // Export: a byte for byte copy of the file into the download directory
-  // ---------------------------------------------------------------------
-  function exportFile(name) {
-    var filesystem = fs();
-    if (!filesystem) {
-      setStatus('error', 'Could not export ' + name + ': the file system is not ready.');
-      return;
-    }
-    var data;
-    try {
-      data = filesystem.readFile(USERDATA + '/' + name);
-    } catch (e) {
-      setStatus('error', 'Could not export ' + name + ': ' + e);
-      return;
-    }
-    try {
-      var type = /\.xml$/i.test(name) ? 'application/xml'
-               : /\.gz$/i.test(name) ? 'application/gzip'
-               : 'application/octet-stream';
-      var blob = new Blob([data], { type: type });
-      var url = URL.createObjectURL(blob);
-      var a = document.createElement('a');
-      a.href = url;
-      a.download = name;
-      a.style.display = 'none';
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(function () { URL.revokeObjectURL(url); }, 10000);
-      setStatus('ok', 'Exported ' + name + ' (' + humanSize(data.length) + ').');
-    } catch (e) {
-      setStatus('error', 'Could not export ' + name + ': ' + e);
-    }
-  }
-
-  // ---------------------------------------------------------------------
-  // Import
-  // ---------------------------------------------------------------------
-  function sanitizeName(name) {
-    var base = String(name || '');
-    // only the last part of the path
-    base = base.split(/[\\/]/).pop();
-    // everything that is not a letter, a digit, a dot, an underscore, a
-    // plus or a minus is replaced
-    return base.replace(/[^A-Za-z0-9._+-]/g, '_');
-  }
-
-  // The slot of the "Load" menu a file belongs to (0: it belongs to none).
-  function slotOf(name) {
-    var m = /^([1-6])_/.exec(name);
-    return m ? parseInt(m[1], 10) : 0;
-  }
-
-  // A free slot, or -- when every slot is taken -- the slot of the oldest
-  // file.
-  function pickSlot() {
-    var used = {};
-    list.forEach(function (entry) {
-      var s = slotOf(entry.name);
-      if (!s) { return; }
-      if (!used[s]) { used[s] = []; }
-      used[s].push(entry);
-    });
-    for (var n = 1; n <= SAVE_SLOTS; n++) {
-      if (!used[n]) { return { slot: n, replaced: null }; }
-    }
-    var oldest = null;
-    for (var n = 1; n <= SAVE_SLOTS; n++) {
-      var files = used[n].slice().sort(function (a, b) { return a.mtime - b.mtime; });
-      var candidate = files[0];
-      if (!oldest || candidate.mtime < oldest.mtime) { oldest = candidate; }
-    }
-    return { slot: slotOf(oldest.name), replaced: oldest.name };
-  }
-
-  // Decompress the beginning of the file and look for the root element of a
-  // savegame.  Returns true, false, or null when the browser has no
-  // DecompressionStream and the check could not be made.
-  async function checkRootElement(bytes) {
-    if (typeof DecompressionStream === 'undefined') { return null; }
-    var reader = new Blob([bytes]).stream()
-      .pipeThrough(new DecompressionStream('gzip')).getReader();
-    var decoder = new TextDecoder('utf-8');
-    var text = '';
-    try {
-      while (true) {
-        var r = await reader.read();
-        if (r.done) { break; }
-        text += decoder.decode(r.value, { stream: true });
-        if (text.length >= ROOT_MARKER) { break; }
-      }
-      text += decoder.decode();
-    } catch (e) {
-      try { await reader.cancel(); } catch (e2) { /* ignore */ }
-      throw e;
-    }
-    try { await reader.cancel(); } catch (e) { /* ignore */ }
-    return text.indexOf('<lc-game') >= 0;
-  }
-
-  async function importFile(file) {
-    var original = file.name || '(no name)';
-    var name = sanitizeName(original);
-    if (!/\.gz$/.test(name)) {
-      setStatus('error', 'Rejected "' + original +
-        '": the name of a savegame has to end in .gz.');
-      return;
-    }
-    var bytes;
-    try {
-      bytes = new Uint8Array(await file.arrayBuffer());
-    } catch (e) {
-      setStatus('error', 'Could not read "' + original + '": ' + e);
-      return;
-    }
-    if (!bytes.length) {
-      setStatus('error', 'Rejected "' + original + '": the file is empty.');
-      return;
-    }
-    if (bytes.length > MAX_IMPORT_BYTES) {
-      setStatus('error', 'Rejected "' + original +
-        '": the file is bigger than 64 MB.');
-      return;
-    }
-    if (bytes[0] !== 0x1f || bytes[1] !== 0x8b) {
-      setStatus('error', 'Rejected "' + original +
-        '": it is not a gzipped file.');
-      return;
-    }
-    var hasRoot;
-    try {
-      hasRoot = await checkRootElement(bytes);
-    } catch (e) {
-      setStatus('error', 'Rejected "' + original +
-        '": it is not a valid gzip file (' + e + ').');
-      return;
-    }
-    if (hasRoot === false) {
-      setStatus('error', 'Rejected "' + original +
-        '": it is not a LinCity-NG savegame (no <lc-game> element).');
-      return;
-    }
-
-    // The name of the file decides in which slot of the "Load" menu it
-    // shows up.  A file whose name does not follow the rule of the game is
-    // stored as <n>_imported.gz in a free slot.
-    var target = name;
-    var pick = null;
-    if (!/^[1-6]_.*\.gz$/.test(name)) {
-      pick = pickSlot();
-      target = pick.slot + '_imported.gz';
-    }
-
-    var filesystem = fs();
-    if (!filesystem) {
-      setStatus('error', 'Could not write ' + target +
-        ': the file system is not ready.');
-      return;
-    }
-    try {
-      filesystem.writeFile(USERDATA + '/' + target, bytes);
-    } catch (e) {
-      setStatus('error', 'Could not write ' + target + ': ' + e);
-      return;
-    }
-
-    var message = 'Imported "' + original + '" as ' + target +
-      ' (' + humanSize(bytes.length) + ').';
-    if (pick) {
-      message += ' Slot ' + pick.slot + ' of the "Load" menu shows this file now';
-      if (pick.replaced) {
-        message += '; the old ' + pick.replaced +
-          ' is still in the list, export it as a backup first';
-      }
-      message += '.';
-    }
-    if (hasRoot === null) {
-      message += ' (the root element was not checked: this browser has no ' +
-        'DecompressionStream)';
-    }
-    setStatus('ok', message);
   }
 
   // ---------------------------------------------------------------------
@@ -650,14 +446,8 @@ window.Module = {
   function deleteFile(name, button) {
     if (pendingDelete && pendingDelete.name === name) {
       cancelPendingDelete();
-      var filesystem = fs();
-      if (!filesystem) {
-        setStatus('error', 'Could not delete ' + name +
-          ': the file system is not ready.');
-        return;
-      }
       try {
-        filesystem.unlink(USERDATA + '/' + name);
+        window.LinCityUserData.remove(name);
         setStatus('ok', 'Deleted ' + name + '.');
       } catch (e) {
         setStatus('error', 'Could not delete ' + name + ': ' + e);
@@ -703,7 +493,8 @@ window.Module = {
       var name = t.getAttribute('data-name');
       if (!name) { return; }
       if (t.classList.contains('saves-export')) {
-        exportFile(name);
+        // The copy is byte for byte the file in /userdata.
+        window.LinCityUserData.download(name);
       } else if (t.classList.contains('saves-delete')) {
         deleteFile(name, t);
       }
@@ -722,25 +513,25 @@ window.Module = {
         // the same file can be selected again
         panel.file.value = '';
         blurActive();
-        if (file) { importFile(file); }
+        if (file) {
+          window.LinCityUserData.import(file).then(function (result) {
+            if (!result) { return; }
+            setStatus(result.ok ? 'ok' : 'error', result.message);
+          }, function (e) {
+            setStatus('error', 'Could not import the file: ' + e);
+          });
+        }
       });
     }
 
-    // The game may have pushed the list of the files before this script
-    // was executed (its first frame can be very early).
-    var pushed = globalThis.__lincityUserData;
-    if (Array.isArray(pushed)) { list = pushed; }
-    render();
+    // The shared logic owns the status line and the list of the files.
+    window.LinCityUserData.setStatus(setStatus);
+    window.LinCityUserData.onChange(render);
+    // The game may have pushed the list of the files before this script was
+    // executed (its first frame can be very early).
+    render(window.LinCityUserData.list());
     setStatus('ok', 'Ready.');
   }
-
-  // The hook of the game: it calls this with the new list of the files.
-  globalThis.__lincityUserDataUpdate = function (newList) {
-    list = Array.isArray(newList) ? newList : [];
-    render();
-  };
-
-  window.__lincitySavesStatus = { kind: 'ok', text: 'Ready.' };
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', init);
@@ -750,6 +541,52 @@ window.Module = {
 })();
 </script>
 <script src="lincity-ng.js"></script>
+<script>
+// ---------------------------------------------------------------------------
+// The wasm module.
+//
+// With -sMODULARIZE=1 the script only exports the factory function
+// LinCityNGModule; the page has to create the instance itself and to hand
+// it over to window.LinCityUserData.  The factory returns a promise that
+// resolves with the module.
+//
+// The global "Module" is set to the module as well, but only because the
+// verification script (scripts/verify-web.js) reads Module.FS from the
+// page; the code of the page itself never uses the global.
+//
+// The old build (without MODULARIZE) instantiates itself: then the factory
+// does not exist and there is nothing to do here.
+//
+// The canvas is not passed to the factory: SDL3 resolves the canvas element
+// on its own (by its id) and creates the WebGL context itself, so passing
+// it would only risk a second context with different attributes.
+// ---------------------------------------------------------------------------
+(function () {
+  'use strict';
+
+  if (typeof window.LinCityNGModule !== 'function') {
+    // The old build: lincity-ng.js creates the module itself.
+    return;
+  }
+  // The options of the module.  The preRun hook prepares the user data
+  // directory (see window.__lincityPreRun above).
+  var moduleArg = { preRun: window.__lincityPreRun };
+  // The module is the global "Module" from the very beginning: the
+  // verification script reads Module.FS from the page.
+  window.Module = moduleArg;
+  window.LinCityNGModule(moduleArg).then(function (module) {
+    window.Module = module || moduleArg;   // only for the verification script
+    // The shared logic of the persistent user data (scripts/web/
+    // game-lincity-ng.js) keeps its own reference to the module.
+    if (window.LinCityUserData &&
+        typeof window.LinCityUserData.attachModule === 'function') {
+      window.LinCityUserData.attachModule(module);
+    }
+  }, function (err) {
+    console.error('[wasm] the module could not be created: ' + err);
+  });
+})();
+</script>
 <script>
 // ---------------------------------------------------------------------------
 // Save the game when the page is hidden or closed.
@@ -763,43 +600,22 @@ window.Module = {
 // exists once the wasm module has been instantiated.
 // ---------------------------------------------------------------------------
 window.__lincityFlush = function () {
-  if (window.__lincityFlushing) { return; }
-  window.__lincityFlushing = true;
+  // The shared logic of the persistent user data (scripts/web/
+  // game-lincity-ng.js) writes the current game and the configuration into
+  // IndexedDB.  The name of this function is kept: the verification script
+  // uses it.
   try {
-    if (typeof Module._persist_flush === 'function') {
-      Module._persist_flush();
+    var promise = window.LinCityUserData.flush();
+    if (promise && typeof promise.catch === 'function') {
+      promise.catch(function (e) {
+        console.warn('[persist] the flush failed: ' + e);
+      });
     }
   } catch (e) {
     console.warn('[persist] the flush failed: ' + e);
   }
-  var mount = window.__lincityUserDataMount;
-  try {
-    // A queued (but not yet started) automatic persistence: cancel it, the
-    // synchronisation below does the same work.
-    var state = mount && mount.mount ? mount.mount.idbPersistState : 0;
-    if (typeof state === 'number' && state !== 0) {
-      clearTimeout(state);
-      mount.mount.idbPersistState = 0;
-    }
-  } catch (e) { /* nothing to do */ }
-  try {
-    var done = function (err) {
-      if (err) { console.warn('[idbfs] the synchronisation failed: ' + err); }
-    };
-    if (Module.IDBFS && Module.IDBFS.syncfs && mount && mount.mount) {
-      // The mount is synchronised directly: FS.syncfs() synchronises every
-      // mount and complains (with a console error) when another
-      // synchronisation is still running.
-      Module.IDBFS.syncfs(mount.mount, false, done);
-    } else if (Module.FS && Module.FS.syncfs) {
-      Module.FS.syncfs(false, done);
-    }
-  } catch (e) {
-    console.warn('[idbfs] the synchronisation threw: ' + e);
-  }
-  // The next flush is allowed in the next tick.
-  setTimeout(function () { window.__lincityFlushing = false; }, 0);
 };
+
 
 document.addEventListener('visibilitychange', function () {
   if (document.hidden) { window.__lincityFlush(); }

@@ -242,6 +242,163 @@ browserLanguage() {
   return std::string(buffer, static_cast<std::size_t>(length));
 }
 
+/*
+ * The hooks of the host page.
+ *
+ * The page that embeds the game (or the web component) can set three global
+ * variables before the game starts:
+ *
+ *   globalThis.__lincityCanvasSelector  the CSS selector of the canvas
+ *   globalThis.__lincityLanguage        the language of the game
+ *   globalThis.__lincityAssetBase       the base URL of the assets
+ *
+ * They are read with the same pattern as the language of the browser above:
+ * an EM_JS function copies the string into a buffer of the caller, so the
+ * C++ side never holds a pointer into the memory of JavaScript.  A variable
+ * that is not set (or not a string) gives an empty string.
+ */
+
+/* The CSS selector of the canvas of the game. */
+EM_JS(int, js_canvas_selector, (char* buffer, int capacity), {
+  if (capacity <= 0) { return 0; }
+  var heap = (typeof HEAPU8 !== 'undefined' && HEAPU8) ? HEAPU8 : Module.HEAPU8;
+  var selector = '';
+  try {
+    if (typeof globalThis.__lincityCanvasSelector === 'string') {
+      selector = globalThis.__lincityCanvasSelector;
+    }
+  } catch (e) { }
+  var n = 0;
+  for (var i = 0; i < selector.length && n + 4 < capacity; i++) {
+    var c = selector.charCodeAt(i);
+    if (c < 0x80) {
+      heap[buffer + n++] = c;
+    } else if (c < 0x800) {
+      heap[buffer + n++] = 0xC0 | (c >> 6);
+      heap[buffer + n++] = 0x80 | (c & 0x3F);
+    } else {
+      heap[buffer + n++] = 0xE0 | (c >> 12);
+      heap[buffer + n++] = 0x80 | ((c >> 6) & 0x3F);
+      heap[buffer + n++] = 0x80 | (c & 0x3F);
+    }
+  }
+  heap[buffer + n] = 0;
+  return n;
+});
+
+/* The language the host page asks for, e.g. "zh_CN". */
+EM_JS(int, js_language_override, (char* buffer, int capacity), {
+  if (capacity <= 0) { return 0; }
+  var heap = (typeof HEAPU8 !== 'undefined' && HEAPU8) ? HEAPU8 : Module.HEAPU8;
+  var language = '';
+  try {
+    if (typeof globalThis.__lincityLanguage === 'string') {
+      language = globalThis.__lincityLanguage;
+    }
+  } catch (e) { }
+  var n = 0;
+  for (var i = 0; i < language.length && n + 4 < capacity; i++) {
+    var c = language.charCodeAt(i);
+    if (c < 0x80) {
+      heap[buffer + n++] = c;
+    } else if (c < 0x800) {
+      heap[buffer + n++] = 0xC0 | (c >> 6);
+      heap[buffer + n++] = 0x80 | (c & 0x3F);
+    } else {
+      heap[buffer + n++] = 0xE0 | (c >> 12);
+      heap[buffer + n++] = 0x80 | ((c >> 6) & 0x3F);
+      heap[buffer + n++] = 0x80 | (c & 0x3F);
+    }
+  }
+  heap[buffer + n] = 0;
+  return n;
+});
+
+/* The base URL of the assets, e.g. "https://example.org/lincity/assets/". */
+EM_JS(int, js_asset_base, (char* buffer, int capacity), {
+  if (capacity <= 0) { return 0; }
+  var heap = (typeof HEAPU8 !== 'undefined' && HEAPU8) ? HEAPU8 : Module.HEAPU8;
+  var base = '';
+  try {
+    if (typeof globalThis.__lincityAssetBase === 'string') {
+      base = globalThis.__lincityAssetBase;
+    }
+  } catch (e) { }
+  var n = 0;
+  for (var i = 0; i < base.length && n + 4 < capacity; i++) {
+    var c = base.charCodeAt(i);
+    if (c < 0x80) {
+      heap[buffer + n++] = c;
+    } else if (c < 0x800) {
+      heap[buffer + n++] = 0xC0 | (c >> 6);
+      heap[buffer + n++] = 0x80 | (c & 0x3F);
+    } else {
+      heap[buffer + n++] = 0xE0 | (c >> 12);
+      heap[buffer + n++] = 0x80 | ((c >> 6) & 0x3F);
+      heap[buffer + n++] = 0x80 | (c & 0x3F);
+    }
+  }
+  heap[buffer + n] = 0;
+  return n;
+});
+
+/**
+ * A string that an EM_JS function has written into the heap.
+ *
+ * The length is the return value of the EM_JS function; 0 means that there
+ * is no string at all (the global variable is not set or not a string).
+ */
+static std::string
+heapString(int length, const char* buffer) {
+  if(length <= 0)
+    return "";
+  return std::string(buffer, static_cast<std::size_t>(length));
+}
+
+/**
+ * The CSS selector of the canvas of the game.
+ *
+ * SDL looks for the canvas with document.querySelector, which does not cross
+ * the boundary of a shadow root: the host page has to tell the game where its
+ * canvas is.  An empty string means that the default of SDL ("#canvas") is
+ * used.
+ */
+static std::string
+canvasSelector() {
+  char buffer[256] = {0};
+  return heapString(js_canvas_selector(buffer, sizeof(buffer)), buffer);
+}
+
+/**
+ * The language the host page asks for.
+ *
+ * An empty string means that the host page does not want a language of its
+ * own: the configuration decides then.
+ */
+static std::string
+languageOverride() {
+  char buffer[64] = {0};
+  return heapString(js_language_override(buffer, sizeof(buffer)), buffer);
+}
+
+/**
+ * The base URL of the assets.
+ *
+ * The assets are fetched relative to the document, which is wrong when the
+ * game is embedded in a page that lives in another directory.  The host page
+ * can set the base URL; without it the assets are in "assets/" next to the
+ * document (the trailing slash is added by assets::init()).
+ */
+static std::string
+assetBaseUrl() {
+  char buffer[512] = {0};
+  const std::string base =
+    heapString(js_asset_base(buffer, sizeof(buffer)), buffer);
+  if(base.empty())
+    return "assets/";
+  return base;
+}
+
 /**
  * The name of the catalogue of a language.
  *
@@ -271,13 +428,58 @@ needsCjkFont(const std::string& language) {
 }
 
 /**
+ * The name of the catalogue of a language.
+ *
+ * This is catalogName() (the codeset and the modifier are removed, "zh"
+ * becomes "zh_CN" and "en_US" becomes "en") plus the fallback to the
+ * catalogue of the language without its region: the catalogue of a language
+ * can be named after its region ("de_DE"), while the catalogue that is
+ * shipped is named after the language alone ("de").  The browser reports
+ * "de-DE", so the region has to be dropped when there is no catalogue for
+ * it.  The fallback is resolved here, before the catalogue is requested, so
+ * that only one catalogue is fetched.
+ */
+static std::string
+resolveCatalog(const std::string& language) {
+  std::string catalog = catalogName(language);
+  if(catalog != "en" && catalog != "C") {
+    const std::string::size_type regionPos = catalog.find('_');
+    if(regionPos != std::string::npos) {
+      const std::string bare = catalog.substr(0, regionPos);
+      if(!assets::exists("locale/" + catalog + ".json")
+        && assets::exists("locale/" + bare + ".json"))
+        catalog = bare;
+    }
+  }
+  return catalog;
+}
+
+/**
  * The language the game starts with.
  *
- * The configuration wins.  "autodetect" asks the browser, and the answer is
- * normalised to the name of a catalogue.
+ * The host page wins: it can ask for a language of its own (the web
+ * component has a "lang" attribute).  Then the configuration wins.
+ * "autodetect" asks the browser, and the answer is normalised to the name of
+ * a catalogue.
  */
 static std::string
 detectLanguage() {
+  // The host page can force the language of the game.  It is only taken
+  // when there is a catalogue for it (English needs none), so that an
+  // unknown language does not leave the game in a language it cannot get
+  // out of.
+  const std::string forced = languageOverride();
+  if(!forced.empty() && forced != "autodetect") {
+    const std::string name = resolveCatalog(forced);
+    if(name == "en" || assets::exists("locale/" + name + ".json")) {
+      // The configuration gets the language that is really in use, so that
+      // the options menu shows it.
+      getConfig()->language.set(name);
+      return name;
+    }
+    // An unknown language: fall through to the configuration.
+  }
+
   const std::string wanted = getConfig()->language.get();
   if(!wanted.empty() && wanted != "autodetect")
     return wanted;
@@ -292,22 +494,7 @@ detectLanguage() {
  */
 static void
 loadLanguage(const std::string& language, std::function<void()> done) {
-  // The catalogue of a language can be named after its region ("de_DE"),
-  // while the catalogue that is shipped is named after the language alone
-  // ("de").  The browser reports "de-DE", so the region has to be dropped
-  // when there is no catalogue for it.  The fallback is resolved here,
-  // before the catalogue is requested, so that only one catalogue is
-  // fetched.
-  std::string catalog = language;
-  if(catalog != "en" && catalog != "C") {
-    const std::string::size_type regionPos = catalog.find('_');
-    if(regionPos != std::string::npos) {
-      const std::string bare = catalog.substr(0, regionPos);
-      if(!assets::exists("locale/" + catalog + ".json")
-        && assets::exists("locale/" + bare + ".json"))
-        catalog = bare;
-    }
-  }
+  const std::string catalog = resolveCatalog(language);
 
   const std::string localePath = "locale/" + catalog + ".json";
   const bool wantCatalog = (catalog != "en" && catalog != "C")
@@ -362,7 +549,10 @@ loadLanguage(const std::string& language, std::function<void()> done) {
 
 static void
 bootstrap() {
-  assets::init("assets/");
+  // The assets can be in a directory of their own: the host page can set
+  // the base URL of the assets (the game is not necessarily next to the
+  // document that embeds it).
+  assets::init(assetBaseUrl());
   assets::setFsRoot(getConfig()->appDataDir.get().generic_string());
 
   // The game has exactly one font family ("sans", see src/gui/Style.cpp);
@@ -565,6 +755,14 @@ main(int argc, char** argv) {
       "failed to initialize SDL_ttf: {}", SDL_GetError()));
   SDL_SetHint(SDL_HINT_APP_NAME, PRETTY_NAME);
   SDL_SetHint(SDL_HINT_MOUSE_FOCUS_CLICKTHROUGH, "1");
+  // The canvas of the game: the host page can tell the game where its
+  // canvas is.  SDL looks for it with document.querySelector, which does not
+  // cross the boundary of a shadow root, so the canvas of the web component
+  // has to be found with a selector.  The hint has to be set before the
+  // window is created (see initVideo below).
+  const std::string selector = canvasSelector();
+  if(!selector.empty())
+    SDL_SetHint(SDL_HINT_EMSCRIPTEN_CANVAS_SELECTOR, selector.c_str());
   initVideo();
   initLincity();
   // NOTE: the Sound object is intentionally never destroyed.  In the browser

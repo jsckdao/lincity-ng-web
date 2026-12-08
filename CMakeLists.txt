@@ -203,6 +203,13 @@ add_link_options(
   # counts the characters of a string that the font of the game cannot draw
   # (the "no tofu" check of the Chinese catalogue).
   "-sEXPORTED_FUNCTIONS=_main,_malloc,_free,_asset_on_ready,_asset_on_error,_persist_flush,_font_missing_glyphs"
+  # The module is created by a factory function (MODULARIZE): the web page
+  # and the web component create the instance themselves and pass their own
+  # configuration (the canvas, the language, the size of the game).  Without
+  # MODULARIZE the script would read and overwrite the global "Module"
+  # object of the page, which breaks every other program on the page.
+  "-sMODULARIZE=1"
+  "-sEXPORT_NAME=LinCityNGModule"
 )
 
 

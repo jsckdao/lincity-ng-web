@@ -918,6 +918,9 @@ function helpLinks(lang) {
   // The console of the help document test (run 10).
   let helpConsoleLines = [];
   let helpErrors = [];
+  // The console of the web component test (run 11).
+  let componentConsoleLines = [];
+  let componentErrors = [];
 
   // --- the artefacts: there is no preload any more ------------------------
   // A data file of an earlier build would still be served to the browser, so
@@ -1656,6 +1659,17 @@ function helpLinks(lang) {
         results.pass.push('the user data directory is mounted from IndexedDB and the flush hook is exported');
       } else {
         results.fail.push('the IndexedDB mount or the flush hook is missing: ' + JSON.stringify(mountState));
+      }
+      // The name of the database: it used to be the mount point ("/userdata").
+      const dbNames = await page.evaluate(async () => {
+        if (!indexedDB.databases) { return null; }
+        const dbs = await indexedDB.databases();
+        return dbs.map((d) => d.name);
+      });
+      if (dbNames && dbNames.includes('lincity_ng_userdata') && !dbNames.includes('/userdata')) {
+        results.pass.push('the savegames are in the IndexedDB database "lincity_ng_userdata"');
+      } else {
+        results.fail.push('the IndexedDB databases are wrong: ' + JSON.stringify(dbNames));
       }
 
       // --- enter the game ----------------------------------------------------
@@ -3856,6 +3870,247 @@ function helpLinks(lang) {
     }
   }
 
+  // =========================================================================
+  // Run 11: the web component
+  //
+  // The game can be embedded in another page with the custom element
+  // <game-lincity-ng> (web/game-lincity-ng.js).  This run uses a page of its
+  // own that lives in a subdirectory of the served root, so that the component
+  // has to find the game files with its "base" attribute.  The page has to
+  // work without a global "Module" object, the game has to start in the
+  // language of the "lang" attribute, and the savegames have to end up in the
+  // IndexedDB database "lincity_ng_userdata".
+  //
+  // Before the page is loaded, the database of the earlier versions of this
+  // port ("/userdata") is filled with one file: the component has to move it
+  // into the new database.
+  // =========================================================================
+  console.log('\n=== run 11: the web component ===');
+  {
+    const sink11 = { consoleLines: [], errors: [], warnings: [], requests: [], httpErrors: [] };
+    const embedDir = path.join(ROOT, 'web', 'embed-test');
+    const embedPage = path.join(embedDir, 'index.html');
+    fs.mkdirSync(embedDir, { recursive: true });
+    fs.writeFileSync(embedPage, [
+      '<!DOCTYPE html>',
+      '<html lang="en"><head><meta charset="utf-8"><title>embed test</title></head>',
+      '<body>',
+      '<game-lincity-ng id="game" width="800" height="600" lang="de" base="../"></game-lincity-ng>',
+      '<script src="../game-lincity-ng.js"></script>',
+      '<script>',
+      'window.__events = [];',
+      'var game = document.getElementById("game");',
+      'game.addEventListener("ready", function () { window.__events.push("ready"); });',
+      'game.addEventListener("error", function (ev) {',
+      '  window.__events.push("error: " + (ev.detail || "?"));',
+      '});',
+      '</script>',
+      '</body></html>',
+      '',
+    ].join('\n'));
+    // Every run has its own server: the one of the run before may still hold
+    // the port for a moment.
+    let server11 = null;
+    for (let i = 0; i < 10 && !server11; i++) {
+      try { server11 = await startServer(0); }
+      catch (e) { await sleep(500); }
+    }
+    if (!server11) {
+      results.fail.push('the web component test could not start the server');
+      fs.rmSync(embedDir, { recursive: true, force: true });
+    } else {
+      try {
+        // The test needs an empty IndexedDB: the migration only copies the
+        // files of the old database when the new one is still empty.  A
+        // browser of its own has a profile of its own, and with it an empty
+        // IndexedDB.
+        const componentBrowser = await puppeteer.launch({
+          executablePath: chrome,
+          headless: true,
+          args,
+          defaultViewport: { width: 1200, height: 900, deviceScaleFactor: 1 },
+        });
+        const page = await newPage('run 11 (web component)', sink11, componentBrowser, false);
+        // The database of the earlier versions of the port.  It is created
+        // before any script of the page runs, so that the component finds it
+        // when it starts.
+        await page.evaluateOnNewDocument(() => {
+          window.__oldDatabase = new Promise((resolve) => {
+            let request;
+            try { request = indexedDB.open('/userdata', 21); }
+            catch (e) { resolve(false); return; }
+            request.onupgradeneeded = () => {
+              const db = request.result;
+              if (!db.objectStoreNames.contains('FILE_DATA')) {
+                const store = db.createObjectStore('FILE_DATA');
+                store.createIndex('timestamp', 'timestamp', { unique: false });
+              }
+            };
+            request.onsuccess = () => {
+              const db = request.result;
+              try {
+                const tx = db.transaction(['FILE_DATA'], 'readwrite');
+                tx.objectStore('FILE_DATA').put({
+                  timestamp: new Date(),
+                  mode: 420,
+                  contents: new Uint8Array([1, 2, 3, 4]),
+                  // The key of a file of IDBFS is its full path, the mount
+                  // point included ("/userdata/<name>").
+                }, '/userdata/1_oldgame.scn.gz');
+                tx.oncomplete = () => { db.close(); resolve(true); };
+                tx.onerror = () => { db.close(); resolve(false); };
+              } catch (e) { db.close(); resolve(false); }
+            };
+            request.onerror = () => resolve(false);
+          });
+        });
+        await page.goto(`http://127.0.0.1:${PORT}/embed-test/`,
+          { waitUntil: 'domcontentloaded', timeout: 120000 });
+
+        // --- the component has to start the game --------------------------------
+        const readyDeadline = Date.now() + 180000;
+        let ready11 = false;
+        while (Date.now() < readyDeadline) {
+          const events = await page.evaluate(() => window.__events || []);
+          if (events.includes('ready')) { ready11 = true; break; }
+          if (events.some((e) => e.startsWith('error'))) { break; }
+          await sleep(500);
+        }
+        if (ready11) {
+          results.pass.push('the web component starts the game (the "ready" event was fired)');
+        } else {
+          const events = await page.evaluate(() => window.__events || []);
+          results.fail.push('the web component did not start the game: ' + JSON.stringify(events));
+        }
+
+        // --- the state of the page ----------------------------------------------
+        let state11 = null;
+        try {
+          state11 = await page.evaluate(async () => {
+            const game = document.getElementById('game');
+            if (!game) { return { error: 'the page has no <game-lincity-ng> element' }; }
+            const canvas = game.querySelector('canvas');
+            let dbs = null;
+            if (indexedDB.databases) {
+              dbs = (await indexedDB.databases()).map((d) => d.name);
+            }
+            let bytes = null;
+            let saves = [];
+            try { saves = game.listSaves(); } catch (e) { saves = [{ name: '<error: ' + e + '>' }]; }
+            try {
+              const blob = await game.exportSave('1_oldgame.scn.gz');
+              bytes = Array.from(new Uint8Array(await blob.arrayBuffer()));
+            } catch (e) { bytes = '<error: ' + e + '>'; }
+            return {
+              defined: !!customElements.get('game-lincity-ng'),
+              dbs: dbs,
+              canvasId: canvas ? canvas.id : null,
+              canvasWidth: canvas ? canvas.width : 0,
+              canvasHeight: canvas ? canvas.height : 0,
+              canvasCount: document.querySelectorAll('canvas').length,
+              globalModule: typeof window.Module,
+              events: window.__events || [],
+              saves: saves,
+              bytes: bytes,
+            };
+          });
+        } catch (e) {
+          state11 = { error: String(e) };
+        }
+        console.log('--- the state of the embedded game ---');
+        console.log('  ' + JSON.stringify(state11));
+        if (state11.error) {
+          results.fail.push('the page of the web component could not be inspected: ' + state11.error);
+        }
+
+        if (state11.defined) {
+          results.pass.push('the custom element <game-lincity-ng> is defined');
+        } else {
+          results.fail.push('the custom element <game-lincity-ng> is not defined');
+        }
+        if (state11.canvasWidth === 800 && state11.canvasHeight === 600) {
+          results.pass.push('the canvas of the component has the size of the width and the height attribute (800x600)');
+        } else {
+          results.fail.push(`the canvas of the component is ${state11.canvasWidth}x${state11.canvasHeight} and not 800x600`);
+        }
+        if (state11.canvasCount === 1 && state11.canvasId) {
+          results.pass.push(`the page has exactly one canvas, and it belongs to the component (${state11.canvasId})`);
+        } else {
+          results.fail.push(`the page has ${state11.canvasCount} canvases (the component's one is ${state11.canvasId})`);
+        }
+        if (state11.globalModule === 'undefined') {
+          results.pass.push('the embedded game does not define a global "Module" object');
+        } else {
+          results.fail.push('the embedded game defines a global "Module" object (it would break the page)');
+        }
+        if (state11.dbs && state11.dbs.includes('lincity_ng_userdata')) {
+          results.pass.push('the savegames are in the IndexedDB database "lincity_ng_userdata"');
+        } else {
+          results.fail.push('the IndexedDB database "lincity_ng_userdata" does not exist: ' + JSON.stringify(state11.dbs));
+        }
+        if (state11.dbs && !state11.dbs.includes('/userdata')) {
+          results.pass.push('the old IndexedDB database "/userdata" is gone (its files were moved)');
+        } else {
+          results.fail.push('the old IndexedDB database "/userdata" still exists: ' + JSON.stringify(state11.dbs));
+        }
+        const migrated = (state11.saves || []).find((s) => s.name === '1_oldgame.scn.gz');
+        if (migrated && migrated.bytes === 4) {
+          results.pass.push('the file of the old database was moved into the new one (1_oldgame.scn.gz, 4 bytes)');
+        } else {
+          results.fail.push('the file of the old database was not moved: ' + JSON.stringify(state11.saves));
+        }
+        if (Array.isArray(state11.bytes) && state11.bytes.join(',') === '1,2,3,4') {
+          results.pass.push('exportSave() returns the migrated file byte for byte');
+        } else {
+          results.fail.push('exportSave() did not return the migrated file: ' + JSON.stringify(state11.bytes));
+        }
+
+        // --- the requests of the embedded game ----------------------------------
+        const req11 = sink11.requests.map((u) => u.replace(`http://127.0.0.1:${PORT}/`, ''));
+        fs.writeFileSync(path.join(OUT, 'network-requests-run11.txt'), req11.join('\n') + '\n');
+        if (req11.includes('assets/locale/de.json')) {
+          results.pass.push('the embedded game fetched the German message catalogue (the lang attribute)');
+        } else {
+          results.fail.push('the embedded game did not fetch assets/locale/de.json: ' +
+            req11.filter((u) => u.startsWith('assets/locale/')).join(', '));
+        }
+        if (req11.some((u) => u.startsWith('assets/')) && !req11.some((u) => u.startsWith('embed-test/assets/'))) {
+          results.pass.push('the embedded game fetched the assets from the directory of the "base" attribute');
+        } else {
+          results.fail.push('the embedded game fetched the assets from the wrong directory');
+        }
+        if (!req11.some((u) => u.startsWith('embed-test/') && u.endsWith('lincity-ng.wasm'))) {
+          results.pass.push('the embedded game loaded the wasm module from the directory of the "base" attribute');
+        } else {
+          results.fail.push('the embedded game loaded the wasm module from the directory of the page');
+        }
+
+        const unexpected11 = sink11.errors.filter((e) => !KNOWN_NOISE.some((n) => e.includes(n)));
+        if (unexpected11.length) {
+          results.fail.push('the web component test produced unexpected errors: ' + unexpected11.join(', '));
+        } else {
+          results.pass.push('the web component test produced no unexpected error');
+        }
+        const http11 = sink11.httpErrors.filter((e) => !e.includes('favicon.ico'));
+        if (http11.length) {
+          results.fail.push('the web component test produced HTTP errors: ' + http11.join(', '));
+        } else {
+          results.pass.push('the web component test produced no HTTP error (except the favicon of the browser)');
+        }
+
+          await page.close();
+        await componentBrowser.close();
+      } finally {
+        fs.rmSync(embedDir, { recursive: true, force: true });
+        server11.kill();
+      }
+      console.log('--- the console of run 11 ---');
+      for (const l of sink11.consoleLines) { console.log('  ' + l); }
+      componentConsoleLines = sink11.consoleLines;
+      componentErrors = sink11.errors;
+    }
+  }
+
   await browser.close();
 
   // --- report --------------------------------------------------------------
@@ -3911,6 +4166,12 @@ function helpLinks(lang) {
   out.push('');
   out.push(`================ errors of the help document test (${helpErrors.length}) ================`);
   for (const e of helpErrors) { out.push('  ' + e); }
+  out.push('');
+  out.push('================ console of the web component test (run 11) ================');
+  out.push(...componentConsoleLines);
+  out.push('');
+  out.push(`================ errors of the web component test (${componentErrors.length}) ================`);
+  for (const e of componentErrors) { out.push('  ' + e); }
   out.push('');
   out.push('================ full console log ================');
   out.push(...consoleLines);

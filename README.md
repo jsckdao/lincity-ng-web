@@ -25,12 +25,16 @@ IndexedDB.
   graphics, the sound effects, the music and the scenarios are requested with
   `fetch()` from the static server when the game needs them. The build
   produces no data file: `web/` contains `index.html`, `lincity-ng.js`,
-  `lincity-ng.wasm` and `assets/`, and nothing else.
+  `lincity-ng.wasm`, `game-lincity-ng.js` and `assets/`, and nothing else.
 * **The savegames and the configuration live in IndexedDB.** The user data
-  directory of the game (`/userdata`) is mounted from IndexedDB before the
-  game starts, so a reload of the page finds the configuration and the
-  savegames again. The game is saved automatically when the page is hidden
-  or closed.
+  directory of the game (`/userdata`) is mounted from the IndexedDB database
+  `lincity_ng_userdata` before the game starts, so a reload of the page finds
+  the configuration and the savegames again. The game is saved automatically
+  when the page is hidden or closed.
+* **The game can be embedded in another page.** `web/game-lincity-ng.js`
+  defines the custom element `<game-lincity-ng>`: it puts the game into the
+  ordinary DOM of the page (no iframe, no global variables) and exposes the
+  savegames as an API. See [Embedding the game](#embedding-the-game-in-another-page).
 * **Savegames can be exported and imported.** The toolbar below the game
   lists the files of the user data directory. *Export* downloads a byte for
   byte copy, so the desktop version of LinCity-NG can read it; *Import* adds a
@@ -126,6 +130,75 @@ python3 -m http.server 8080 --directory web
 The game can be hosted in a subdirectory of a site: all asset URLs are
 relative to the page.
 
+## Embedding the game in another page
+
+`web/game-lincity-ng.js` is a custom element: it puts the game into the
+ordinary DOM of the page and gives the page an API for the savegames. There
+is no iframe and no global variable -- the wasm module is created by a
+factory function, so the page keeps its own `Module` (if it has one).
+
+```html
+<script src="/games/lincity-ng/game-lincity-ng.js"></script>
+
+<game-lincity-ng id="game" width="1024" height="768" lang="zh_CN"></game-lincity-ng>
+
+<script>
+  const game = document.getElementById('game');
+  game.addEventListener('ready', () => console.log('the game is running'));
+</script>
+```
+
+### The attributes
+
+| Attribute | Default | Meaning |
+|---|---|---|
+| `width` | `1024` | the width of the game (the canvas) in pixels |
+| `height` | `768` | the height of the game (the canvas) in pixels |
+| `lang` | `autodetect` | the language the game starts in: `de`, `zh_CN`, `en`, ... |
+| `base` | the directory of the script | where the game files are: `lincity-ng.js`, `lincity-ng.wasm` and `assets/` |
+
+`lang` decides the language at every start (the options menu of the game
+shows it); without the attribute the configuration of the last session wins,
+and `autodetect` asks the browser. The language can still be changed in the
+options menu of the game while it is running.
+
+`base` is only needed when the game files are not next to
+`game-lincity-ng.js`; it may be an absolute URL.
+
+The canvas is a normal element of the page (the component does not use a
+shadow root, because SDL3 finds the canvas with `document.querySelector()`).
+It has the class `game-lincity-ng-canvas`; give it **no** border, padding or
+margin in CSS -- SDL3 measures the canvas with `getBoundingClientRect()`, so
+a border would shrink the drawing surface. Put the frame on the wrapper
+element `game-lincity-ng-frame` instead.
+
+### The API
+
+| Member | Meaning |
+|---|---|
+| `whenReady` | a promise that is resolved when the main menu is interactive |
+| `listSaves()` | the files of the user data directory: `[{name, bytes, mtime}]` |
+| `exportSave(name)` | the file as a `Blob`, byte for byte (the desktop version can read it) |
+| `downloadSave(name)` | downloads the file |
+| `importSave(file)` | adds a gzipped savegame: `Promise<{name, message}>` |
+| `deleteSave(name)` | removes a file |
+| `flush()` | writes the savegames into IndexedDB right now: `Promise` |
+| `getCanvas()` | the canvas element |
+| `getLanguage()` | the language the game was started with |
+
+The events are `ready`, `saves-changed` (`event.detail` is the list of the
+files), `progress` (`event.detail` is the progress of the asset loader) and
+`error`.
+
+The savegames live in the IndexedDB database `lincity_ng_userdata` of the
+page. A database of an earlier version of this port (`/userdata`) is moved
+into it automatically the first time the game starts.
+
+Only one game per page: the game is a wasm module with one window and one
+user data directory.
+
+`web/embed-demo.html` is a small page that shows the whole thing.
+
 ## Verifying
 
 ```bash
@@ -143,8 +216,12 @@ can host the game.
 
 ## Known limitations
 
-* The canvas has a fixed logical size of 1024x768; making it responsive to
-  the browser window (and HiDPI aware) is still open.
+* The canvas has a fixed logical size (1024x768 in the page of the game, the
+  size of the `width` and `height` attributes in the web component); making it
+  responsive to the browser window (and HiDPI aware) is still open.
+* Only one game per page: the game is a wasm module with one window, one
+  user data directory and one IndexedDB database. A second `<game-lincity-ng>`
+  on the same page reports an error instead of starting a second game.
 * Only Chrome has been tested. Safari and Firefox should work -- the only
   browser API with a version requirement is `DecompressionStream`, which is
   used to validate an imported savegame and is skipped with a note when it is

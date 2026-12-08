@@ -55,14 +55,9 @@ const server = http.createServer((req, res) => {
     res.end('403');
     return;
   }
-  fs.readFile(file, (err, data) => {
-    if (err) {
-      res.writeHead(404, { 'Content-Type': 'text/plain' });
-      res.end('404 not found');
-      return;
-    }
-    const type = MIME[path.extname(file).toLowerCase()] || 'application/octet-stream';
-    const send = () => {
+  const send = (file2, data) => {
+    const type = MIME[path.extname(file2).toLowerCase()] || 'application/octet-stream';
+    const write = () => {
       res.writeHead(200, {
         'Content-Type': type,
         'Content-Length': data.length,
@@ -71,7 +66,28 @@ const server = http.createServer((req, res) => {
       });
       res.end(data);
     };
-    if (delayMs > 0) { setTimeout(send, delayMs); } else { send(); }
+    if (delayMs > 0) { setTimeout(write, delayMs); } else { write(); }
+  };
+  const notFound = () => {
+    res.writeHead(404, { 'Content-Type': 'text/plain' });
+    res.end('404 not found');
+  };
+  fs.readFile(file, (err, data) => {
+    if (err) {
+      // A directory is served with its index.html, like a normal web server
+      // (the page of the web component test lives in a directory).
+      if (err.code === 'EISDIR') {
+        const index = path.join(file, 'index.html');
+        fs.readFile(index, (err2, data2) => {
+          if (err2) { notFound(); return; }
+          send(index, data2);
+        });
+        return;
+      }
+      notFound();
+      return;
+    }
+    send(file, data);
   });
 });
 

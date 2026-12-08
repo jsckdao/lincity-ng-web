@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LinCity-NG &mdash; web component</title>
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: #14171d;
+    color: #d8dee9;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  h1 {
+    font-size: 15px;
+    font-weight: 600;
+    margin: 10px 14px 6px 14px;
+    color: #88c0d0;
+  }
+  p { margin: 6px 14px; font-size: 12px; color: #9aa5b1; }
+  code { color: #a3be8c; }
+  /* The frame of the game.  The canvas itself must NOT have a border, a
+     padding or a margin: SDL3 measures the canvas with
+     getBoundingClientRect() (the border box) to find out whether the page or
+     SDL controls the size, so a border would shrink the drawing surface
+     down to a few pixels.  Put the frame on the wrapper element instead. */
+  .game-lincity-ng-frame {
+    display: inline-block;
+    position: relative;
+    border: 1px solid #3b4252;
+    line-height: 0;
+    margin: 0 14px;
+  }
+  .game-lincity-ng-canvas { display: block; }
+  .game-lincity-ng-overlay {
+    position: absolute;
+    left: 0; top: 0; right: 0; bottom: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(14, 17, 22, 0.94);
+    z-index: 10;
+    transition: opacity 0.3s ease-out;
+  }
+  .game-lincity-ng-overlay.hidden { opacity: 0; pointer-events: none; }
+  .game-lincity-ng-progress {
+    width: 380px;
+    height: 8px;
+    background: #2b303b;
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  .game-lincity-ng-progress-fill {
+    height: 100%;
+    width: 0%;
+    background: #a3be8c;
+    transition: width 0.2s ease-out;
+  }
+  .game-lincity-ng-progress-text {
+    margin-top: 10px;
+    font-size: 12px;
+    color: #7b8694;
+    text-align: center;
+    width: 380px;
+  }
+  #panel {
+    margin: 10px 14px;
+    padding: 8px 10px;
+    border: 1px solid #2b303b;
+    border-radius: 4px;
+    font-size: 12px;
+    color: #9aa5b1;
+    max-width: 1000px;
+  }
+  #panel h2 { font-size: 12px; margin: 0 0 6px 0; color: #88c0d0; }
+  #panel button {
+    font: inherit;
+    font-size: 11px;
+    color: #d8dee9;
+    background: #2b303b;
+    border: 1px solid #3b4252;
+    border-radius: 3px;
+    padding: 1px 8px;
+    cursor: pointer;
+  }
+  #panel button:hover { background: #3b4252; }
+  #files { border-collapse: collapse; margin: 6px 0; }
+  #files td { padding: 2px 14px 2px 0; white-space: nowrap; }
+  #status { min-height: 1.2em; color: #7b8694; }
+  #status.error { color: #bf616a; }
+  #status.ok { color: #a3be8c; }
+</style>
+</head>
+<body>
+<h1>LinCity-NG &mdash; embedded with the web component</h1>
+<p>
+  The game below is not in an iframe: it is the custom element
+  <code>&lt;game-lincity-ng&gt;</code> of <code>game-lincity-ng.js</code>,
+  in the ordinary DOM of this page.  The savegames live in the IndexedDB
+  database <code>lincity_ng_userdata</code> of this page.
+</p>
+
+<!-- The component.  "width" and "height" are the size of the game (the
+     canvas), "lang" is the language the game starts in and "base" is the
+     directory with the game files (it defaults to the directory of the
+     script that defines the component). -->
+<game-lincity-ng id="game" width="1024" height="768" lang="zh_CN"></game-lincity-ng>
+
+<section id="panel">
+  <h2>The API of the component</h2>
+  <p>
+    <button type="button" id="list">List the savegames</button>
+    <button type="button" id="flush">Write them to IndexedDB now</button>
+  </p>
+  <table id="files"><tbody id="files-body"></tbody></table>
+  <p id="status">Loading the game&hellip;</p>
+</section>
+
+<script src="game-lincity-ng.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  var game = document.getElementById('game');
+  var body = document.getElementById('files-body');
+  var status = document.getElementById('status');
+
+  function say(kind, text) {
+    status.textContent = text;
+    status.className = kind;
+  }
+
+  function render(files) {
+    body.textContent = '';
+    files.forEach(function (f) {
+      var tr = document.createElement('tr');
+      var name = document.createElement('td');
+      name.textContent = f.name;
+      var size = document.createElement('td');
+      size.textContent = f.bytes + ' B';
+      var exportButton = document.createElement('button');
+      exportButton.type = 'button';
+      exportButton.textContent = 'Export';
+      exportButton.addEventListener('click', function () {
+        // exportSave() returns the file byte for byte, so the desktop version
+        // of LinCity-NG can read it.
+        var blob = game.exportSave(f.name);
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = f.name;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 10000);
+        say('ok', 'Exported ' + f.name + '.');
+      });
+      var deleteButton = document.createElement('button');
+      deleteButton.type = 'button';
+      deleteButton.textContent = 'Delete';
+      deleteButton.addEventListener('click', function () {
+        try {
+          game.deleteSave(f.name);
+          say('ok', 'Deleted ' + f.name + '.');
+        } catch (e) {
+          say('error', 'Could not delete ' + f.name + ': ' + e);
+        }
+      });
+      var buttons = document.createElement('td');
+      buttons.appendChild(exportButton);
+      buttons.appendChild(deleteButton);
+      tr.appendChild(name);
+      tr.appendChild(size);
+      tr.appendChild(buttons);
+      body.appendChild(tr);
+    });
+  }
+
+  game.addEventListener('ready', function () {
+    say('ok', 'The game is running.');
+    render(game.listSaves());
+  });
+  game.addEventListener('saves-changed', function (ev) {
+    render(ev.detail);
+  });
+  game.addEventListener('error', function (ev) {
+    say('error', 'The game failed: ' + (ev.detail || 'unknown error'));
+  });
+
+  document.getElementById('list').addEventListener('click', function () {
+    render(game.listSaves());
+  });
+  document.getElementById('flush').addEventListener('click', function () {
+    game.flush().then(function () {
+      say('ok', 'The savegames are in IndexedDB now.');
+    }, function (e) {
+      say('error', 'Could not write the savegames: ' + e);
+    });
+  });
+})();
+</script>
+</body>
+</html>

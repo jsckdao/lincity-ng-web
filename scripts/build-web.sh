@@ -113,15 +113,26 @@ if [ -f "$WEB/lincity-ng.data" ]; then
 fi
 
 # ---------------------------------------------------------------------------
-# 5. copy the html shell
+# 5. copy the web shell
 # ---------------------------------------------------------------------------
-# The html shell lives in scripts/web/index.html (the web/ directory itself is
-# a build artefact and is not tracked by git).
-echo ">>> copying the html shell"
-cp "$HERE/web/index.html" "$WEB/index.html"
+# The html shell and the web component live in scripts/web/ (the web/ directory
+# itself is a build artefact and is not tracked by git):
+#
+#   index.html          the page of the game
+#   game-lincity-ng.js  the web component <game-lincity-ng> and the shared
+#                       savegame logic (window.LinCityUserData)
+#   embed-demo.html     a page that shows how the component is embedded
+echo ">>> copying the web shell"
+for f in "$HERE"/web/*; do
+  cp "$f" "$WEB/$(basename "$f")"
+done
 
 echo
 echo ">>> artefacts:"
-ls -la "$WEB/lincity-ng.js" "$WEB/lincity-ng.wasm" "$WEB/index.html"
+ls -la "$WEB/lincity-ng.js" "$WEB/lincity-ng.wasm" "$WEB/index.html" \
+       "$WEB/game-lincity-ng.js"
 echo
 echo "Serve the 'web' directory with any static file server to play."
+echo "The game can also be embedded in another page with the web component:"
+echo "  <script src=\".../game-lincity-ng.js\"></script>"
+echo "  <game-lincity-ng width=\"1024\" height=\"768\" lang=\"zh_CN\"></game-lincity-ng>"

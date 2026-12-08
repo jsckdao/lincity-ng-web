@@ -443,6 +443,63 @@
     持久化测试用独立浏览器实例即可拿到"首次启动"状态，不必手动清库；测试结束再
     `FS.unlink` + `IDBFS.syncfs` 做双保险清理。
 
+### G. P4 多语言（设计已在 `wasm-deps/p4/` 原生验证，尚未接入构建）
+91. 🔴 **`_()` 返回的 `const char*` 必须在切换语言后继续有效** → 字符串必须进
+    **全局、只增不减**的池。容器用 `std::deque<std::string>`；**不能用
+    `std::vector<std::string>`** —— `vector` 扩容会搬移元素，而短字符串
+    （libc++ SSO ≤ 22 字节）的字符就存在对象内部，搬移后 `c_str()` 立刻变野指针。
+    池是全局的，所以切语言时可以放心销毁旧 catalog 对象。
+92. 🔴 **catalog 的 JSON 读取器必须容忍未知键与嵌套值**（`skipValue()`），否则
+    `po2json.py` 加一个字段就会让整个语言加载失败。
+93. ✅ **已验证**（`wasm-deps/p4/catalog_proto.cpp` 原生 69 项全过 +
+    `check_dump.py` 与 Python `json.load()` 逐条比对）：最小 JSON 读取器逐字节还原
+    `zh_CN.json` 的 **416 条 message + 1 条 plural + header**；`\n \t \" \\
+    \uXXXX`（含代理对）正确解码；**11 种畸形输入全部被拒且保留旧 catalog**。
+    → **catalog 保持 JSON 格式**，不需要自定义格式。
+94. ℹ️ 查找用 `std::unordered_map<std::string_view, const char*>`（键指向池里的
+    字符串，用 `const char*` 查不分配内存）：**200 000 次 9.45ms ≈ 47ns/次**。
+95. ℹ️ 复数索引必须 **clamp 到 `forms.size()-1`**（`nplurals` 与 `forms.size()` 可能
+    不一致）；`plural` 表达式编译失败时退回 `n != 1`。
+96. ℹ️ `data/locale/*.po` **全仓库 0 处 `msgctxt`** → catalog 不用处理上下文。
+97. ℹ️ `src/util/CMakeLists.txt` 里 `gettextutil` 现在是
+    `add_library(gettextutil INTERFACE gettextutil.hpp)`；P4 改成
+    `STATIC gettextutil.cpp gettextutil.hpp PluralExpression.hpp`。
+    **四个 target（`lincity-ng` / `lincity_lib` / `lincity_lib_modules` /
+    `lincity_gui`）已经都 link 了它**，不用改它们的 `CMakeLists.txt`。
+98. ℹ️ `gettextutil` **不要依赖 `assets`**：只暴露
+    `i18n::loadCatalog(const char*, size_t)` / `clearCatalog()` / `language()`，
+    由 `main.cpp` 的 `bootstrap()` 用 `assets::get()` 把字节喂进去。
+99. 🔴 **加载顺序**：`Config::init()` → 定语言（`autodetect` 时用 `navigator.language`，
+    `zh-CN` → `zh_CN`，去 codeset）→ `assets::whenAll({"assets.idx", fontPath})`
+    回调里 `assets::exists("locale/<lang>.json")` → `request` + `whenAll` →
+    `i18n::loadCatalog` → **然后才** `assets::loadTree("gui/mainmenu.xml", ...)`。
+    顺序错了菜单就是英文的。
+100. 🔴 **语言切换要重建菜单 GUI**（`Paragraph::commit_changes()` 在**解析时**过
+     `_()`，`src/gui/Paragraph.cpp:84-105`）。`MainMenu` 持有
+     `std::unique_ptr<Desktop> menu` + 裸指针 `menuSwitch/mainMenu/newGameMenu/
+     loadGameMenu/saveGameMenu/creditsMenu/optionsMenu` + 三个 `RadioButtonGroup` +
+     以 `CheckButton*` 为键的 `loadFiles` → 重建时全部要重置，再跑
+     `loadGui()` + `init()`。
+     ⚠️ `leaveGame()` **不销毁 `game`**（`gameFrame()` 只把 `gameInitialized` 置
+     false）→ 要让**游戏内**界面也换语言，切换时还要 `game.reset()`；当前局已由
+     `Game::backToMainMenu()` 存成 `9_currentGameNG.scn.gz`，不会丢。
+     上游 `MainMenu.cpp:799-810` 的「Restart Required」对话框与
+     `// TODO: re-parse GUI to update translatable text` 要换成真的重建。
+101. 🔴 `updateOptionsMenu()` 的语言列表（`#if ENABLE_NLS`）扫
+     `std::filesystem::directory_iterator(appDataDir / "locale")` 并要求
+     `<lang>/LC_MESSAGES/lincity-ng.mo` —— **web 构建里 `/assets` 根本不存在，会抛
+     异常**。必须换成 `assets::list("locale/")`（清单里是 `locale/<lang>.json`）。
+102. ℹ️ `extern std::string autoLanguage;`（`MainMenu.cpp:79`）**只有声明没有定义**，
+     全仓库无定义也无使用（所以现在能链接）。P4 要么定义要么删掉。
+103. ℹ️ `HelpWindow::getHelpFile()`（`:130`）用 `getLang()`：返回 `"C"` 走 `help/en/`；
+     返回 `zh_CN` 时依次试 `help/zh_CN/` → 去 codeset → 去 region → `help/en/`
+     （都走 `assets::exists()`）。`data/help/` 只有
+     `ca cs de el en es fr gd gl nl pt_BR ru sv tr`，**没有 zh** → 自动回退英文。
+104. ℹ️ 主菜单行号（`data/gui/mainmenu.xml`，8 行 3 列，行高 2.5 / 1×7）：
+     **1 标题、2 Continue、3 New Game、4 Load、5 Save、6 Options、7 Credits、8 Quit**。
+105. ℹ️ `zh_CN.json` 里 6 条 msgstr 与 msgid 相同（`$`、`<dir>`、`<file>`、
+     `<width>x<height>` 等占位符），校对时保持原样。
+
 ## 四、下一步
 
 ### P3（需求 2）—— 进行中

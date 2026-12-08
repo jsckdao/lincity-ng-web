@@ -374,8 +374,7 @@ Sound::assignSound(const std::string& key, MIX_Audio* audio) {
 }
 
 /*
- * Fetch the manifest of the sound effects and the effects of the global
- * scope.
+ * Fetch the manifests of the sound effects and of the music.
  *
  * Has to be called after assets::init(): the constructor of the Sound
  * object runs before the asset layer exists.
@@ -398,88 +397,225 @@ Sound::loadAssets() {
         "error: the sound manifest {} could not be parsed: {}", manifestKey, e.what());
     }
   });
+
+  // The music works the same way: only the manifest of the theme is
+  // fetched now, the music files themselves when they are played.
+  requestMusicManifest();
 }
 
- /*
- * Load music theme from subfolder of 'music/'.
+/*
+ * Fetch the manifest of the music theme.
+ *
+ * The manifest is the small file "music/<theme>/<theme>.xml"; it lists the
+ * tracks of the theme.  A theme that does not exist is not an error: the
+ * game runs without music then.  Nothing may be thrown out of the callback
+ * of the asset layer: it would break the whole game.
  */
-void Sound::loadMusicTheme() {
-  std::filesystem::path musicDir = getConfig()->appDataDir.get() / "music";
-  //Reset track counter:
-  totalTracks=0;
-  playlist.clear();
-  //Get the current music theme
-  std::string theme = getConfig()->musicTheme.get();
-  std::filesystem::path themeDir = musicDir / theme;
-  std::filesystem::path xml_name = themeDir / (theme + ".xml");
-
-  if(!std::filesystem::is_regular_file(xml_name))
-    throw std::runtime_error(
-      std::string("could not load music theme: " + theme));
-
-  //Get the number of songs
-  xmlpp::TextReader reader(xml_name.string());
-  if(!reader.read())
-    throw std::runtime_error(fmt::format("file is empty: {}", xml_name));
-  while(reader.get_node_type() != xmlpp::TextReader::NodeType::Element) {
-    if(!reader.next())
-      throw std::runtime_error(
-        fmt::format("file doesn't contain XML data: {}", xml_name));
+void
+Sound::requestMusicManifest() {
+  const std::string theme = getConfig()->musicTheme.get();
+  if(theme.empty()) {
+    fmt::println(stderr, "warning: no music theme is configured");
+    return;
   }
 
-  if(!reader.is_empty_element() && reader.read())
-  while(reader.get_node_type() != xmlpp::TextReader::NodeType::EndElement) {
-    if(reader.get_node_type() != xmlpp::TextReader::NodeType::Element) {
-      reader.next();
+  const std::string manifestKey = "music/" + theme + "/" + theme + ".xml";
+  if(!assets::exists(manifestKey)) {
+    // The theme is not in the manifest of the assets: it does not exist.
+    // Requesting it would only produce a 404.
+    fmt::println(stderr,
+      "warning: the music theme {} does not exist, there is no music", theme);
+    return;
+  }
+
+  assets::request(manifestKey);
+  assets::whenSettled(manifestKey, [this, manifestKey]() {
+    if(alive && !*alive) return;
+    try {
+      parseMusicManifest(manifestKey);
+    }
+    catch(const std::exception& e) {
+      fmt::println(stderr,
+        "error: the music manifest {} could not be parsed: {}", manifestKey, e.what());
+    }
+  });
+}
+
+/*
+ * Parse the manifest of the music theme and build the playlist.
+ *
+ * The manifest is parsed from the memory buffer of the asset layer: the
+ * file is not in the file system of the wasm any more.
+ *
+ * The structure of the manifest is:
+ *
+ *   <musicTheme>
+ *     <song title="..." filename="..." lowest-tech-level="0"
+ *           highest-tech-level="0" />
+ *   </musicTheme>
+ *
+ * The file name of a song is relative to the theme directory; together
+ * with the theme it becomes the key of the asset that holds the music.
+ */
+void
+Sound::parseMusicManifest(const std::string& manifestKey) {
+  const std::vector<uint8_t>* bytes = assets::get(manifestKey);
+  if(!bytes || bytes->empty()) {
+    fmt::println(stderr,
+      "error: the music manifest {} could not be read", manifestKey);
+    return;
+  }
+
+  const std::string theme = getConfig()->musicTheme.get();
+
+  //Reset the track counter:
+  totalTracks = 0;
+  playlist.clear();
+
+  xmlpp::TextReader reader(
+    reinterpret_cast<const char*>(bytes->data()), bytes->size());
+  if(!reader.read()) {
+    fmt::println(stderr, "error: the music manifest {} is empty", manifestKey);
+    return;
+  }
+  while(reader.get_node_type() != xmlpp::TextReader::NodeType::Element) {
+    if(!reader.next()) {
+      fmt::println(stderr,
+        "error: the music manifest {} does not contain XML data", manifestKey);
+      return;
+    }
+  }
+
+  if(!reader.is_empty_element())
+  while(reader.read()) {
+    const xmlpp::TextReader::NodeType nodeType = reader.get_node_type();
+    if(nodeType == xmlpp::TextReader::NodeType::EndElement) {
+      // The end of the <musicTheme> element.
+      break;
+    }
+    if(nodeType != xmlpp::TextReader::NodeType::Element) {
       continue;
     }
-    xmlpp::ustring element = reader.get_name();
+    if(reader.get_name() != "song") {
+      unexpectedXmlElement(reader);
+      continue;
+    }
 
-    if(element == "song") {
-      std::string title;
-      std::filesystem::path filename;
-      float lowest_tech_level = 0.0;
-      float highest_tech_level = 10000.0;
+    std::string title;
+    std::string filename;
+    float lowest_tech_level = 0.0;
+    float highest_tech_level = 10000.0;
 
-      while(reader.move_to_next_attribute()) {
-        xmlpp::ustring name = reader.get_name();
-        xmlpp::ustring value = reader.get_value();
-        if(name == "title")
-          title = xmlParse<std::string>(value);
-        else if(name == "filename")
-          filename = themeDir / xmlParse<std::filesystem::path>(value);
-        else if(name == "highest-tech-level")
-          highest_tech_level = xmlParse<float>(value);
-        else if(name == "lowest-tech-level")
-          lowest_tech_level = xmlParse<float>(value);
-        else
-          unexpectedXmlAttribute(reader);
-      }
-      reader.move_to_element();
+    while(reader.move_to_next_attribute()) {
+      xmlpp::ustring name = reader.get_name();
+      xmlpp::ustring value = reader.get_value();
+      if(name == "title")
+        title = xmlParse<std::string>(value);
+      else if(name == "filename")
+        filename = xmlParse<std::string>(value);
+      else if(name == "highest-tech-level")
+        highest_tech_level = xmlParse<float>(value);
+      else if(name == "lowest-tech-level")
+        lowest_tech_level = xmlParse<float>(value);
+      else
+        unexpectedXmlAttribute(reader);
+    }
+    reader.move_to_element();
 
-      song tempSong;
-      tempSong.title = title;
-      tempSong.filename = filename;
-      tempSong.trackNumber = totalTracks;
-      tempSong.lowestTechLevel = lowest_tech_level;
-      if(highest_tech_level == 0)
-        highest_tech_level = 10 * MAX_TECH_LEVEL;
-      tempSong.highestTechLevel = highest_tech_level;
+    if(filename.empty()) {
+      fmt::println(stderr,
+        "warning: a song of the music manifest {} has no file name", manifestKey);
+      continue;
+    }
 
-      playlist.push_back(tempSong);
-      totalTracks++;
+    song tempSong;
+    tempSong.title = title;
+    // The music is fetched from the web server: the name of the file is
+    // the key of the asset, not a path in the file system.
+    tempSong.filename = std::filesystem::path("music") / theme / filename;
+    tempSong.trackNumber = totalTracks;
+    tempSong.lowestTechLevel = lowest_tech_level;
+    if(highest_tech_level == 0)
+      highest_tech_level = 10 * MAX_TECH_LEVEL;
+    tempSong.highestTechLevel = highest_tech_level;
+
+    playlist.push_back(tempSong);
+    totalTracks++;
+  }
+
+  //'totalTracks' gets too high value in while loop. Let's fix it.
+  if(totalTracks > 0)
+    totalTracks = totalTracks-1;
+
+  //Load background music.
+  //First check if there really is something in playlist to prevent crashing
+  if(!playlist.empty()) {
+    currentTrack = playlist[0];
+  }
+  playMusic();
+}
+
+/*
+ * Decode a music file that has arrived.
+ *
+ * The mixer copies the file into its own memory, so the bytes of the asset
+ * can be released as soon as MIX_LoadAudio_IO() returns.
+ */
+void
+Sound::decodeMusic(const std::string& key) {
+  MIX_Audio* audio = nullptr;
+  const std::vector<uint8_t>* bytes = assets::get(key);
+  if(bytes && !bytes->empty()) {
+    SDL_IOStream* io = SDL_IOFromConstMem(bytes->data(), bytes->size());
+    if(io) {
+      // The music is not decoded completely: only the compressed data is
+      // kept in memory (a few MB), the mixer decodes it while it plays.
+      audio = MIX_LoadAudio_IO(mixer, io, /*predecode=*/false, /*closeio=*/true);
+      if(!audio)
+        fmt::println(stderr, "warning: failed to decode the music {}: {}",
+          key, SDL_GetError());
     }
     else {
-      unexpectedXmlElement(reader);
+      fmt::println(stderr, "warning: failed to read the music {}", key);
     }
-    reader.next();
+  }
+  else {
+    fmt::println(stderr, "warning: the music {} could not be loaded", key);
   }
 
-  while(reader.next()) {
-    if(reader.get_node_type() != xmlpp::TextReader::NodeType::Element)
-      continue;
-    unexpectedXmlElement(reader);
+  // The mixer has its own copy of the data now.
+  assets::release(key);
+
+  if(!audio)
+    return;
+
+  auto it = musicAudio.find(key);
+  if(it != musicAudio.end()) {
+    // The file has already been decoded: the mixer gets the old one, the
+    // new one is not needed any more.
+    MIX_DestroyAudio(audio);
+    audio = it->second;
   }
+  else {
+    musicAudio[key] = audio;
+  }
+
+  startMusic(audio);
+}
+
+/*
+ * Hand a decoded music file to the mixer and play it.
+ */
+void
+Sound::startMusic(MIX_Audio* audio) {
+  if(!audio || !audioOpen)
+    return;
+  if(!getConfig()->musicEnabled.get())
+    return;
+
+  currentMusic = audio;
+  MIX_SetTrackAudio(musicTrack, audio);
+  MIX_PlayTrack(musicTrack, 0);
 }
 
 Sound::Sound()
@@ -503,8 +639,9 @@ Sound::Sound()
         return;
     }
     audioOpen = true;
-    // NOTE: the sound effects are not loaded here.  They are fetched from
-    // the web server when they are needed, see loadAssets().
+    // NOTE: neither the sound effects nor the music are loaded here.  They
+    // are fetched from the web server when they are needed, see
+    // loadAssets().
 
     musicTrack = MIX_CreateTrack(mixer);
     soundTrack = MIX_CreateTrack(mixer);
@@ -512,18 +649,6 @@ Sound::Sound()
     setMusicVolume(getConfig()->musicVolume.get());
     setSoundVolume(getConfig()->soundVolume.get());
 
-    totalTracks = 0;
-    loadMusicTheme();
-
-    //'totalTracks' gets too high value in while loop. Let's fix it.
-    totalTracks = totalTracks-1;
-
-    //Load background music.
-    //First check if there really is something in playlist to prevent crashing
-    if(!playlist.empty()) {
-        currentTrack = playlist[0];
-    }
-    playMusic();
     MIX_SetTrackStoppedCallback(musicTrack, musicHalted, NULL);
 }
 
@@ -532,8 +657,16 @@ Sound::~Sound()
     if(alive)
         *alive = false;
 
-    if(currentMusic)
-        MIX_DestroyAudio(currentMusic);
+    // Every music file is decoded only once, so every audio is destroyed
+    // only once.  The track that plays the music holds a reference of its
+    // own, so the reference of this object can be dropped here.
+    for(std::map<std::string,MIX_Audio*>::iterator i = musicAudio.begin();
+      i != musicAudio.end(); i++)
+    {
+        MIX_DestroyAudio( i->second );
+    }
+    musicAudio.clear();
+    currentMusic = 0;
 
     if( soundPtr == this )
     {
@@ -668,7 +801,13 @@ Sound::getIdName(const std::string& filename)
 void
 Sound::musicHalted(void *userdate, MIX_Track *track)
 {
-  getSound()->changeTrack(NEXT_OR_FIRST_TRACK);
+  Sound* sound = getSound();
+  if(!sound)
+    return;
+  // The music has been switched off: that is not the end of a track.
+  if(!getConfig()->musicEnabled.get())
+    return;
+  sound->changeTrack(NEXT_OR_FIRST_TRACK);
   //FIXME: options menu song entry doesn't update while song changes.
 }
 
@@ -686,6 +825,13 @@ Sound::changeTrack(MusicTransport command)
     //Something may gone wrong in the initialization:
     if(playlist.empty())
         return;
+
+    // The current track has to be one of the tracks of the playlist.
+    if(currentTrack.trackNumber < 0
+      || currentTrack.trackNumber >= static_cast<int>(playlist.size()))
+    {
+        currentTrack = playlist[0];
+    }
 
     switch(command) {
         case NEXT_TRACK:
@@ -727,42 +873,89 @@ Sound::playMusic()
     if(!audioOpen)
         return;
 
-    if(getConfig()->musicEnabled.get()) {
+    // Every call invalidates the callbacks of the older calls: a music file
+    // that is still on its way is dropped when the track has been changed in
+    // the meantime (the user clicks "next track" again and again).
+    const unsigned generation = ++musicGeneration;
+    musicKey.clear();
 
-        if(currentMusic)
-        {
-            if(MIX_TrackPlaying(musicTrack))
-            {   MIX_DestroyAudio(currentMusic);}
-            currentMusic = 0;
+    if(!getConfig()->musicEnabled.get())
+        return;
+
+    // The manifest of the music has not arrived yet: there is nothing to
+    // play.  The numbers of currentTrack are not valid before the manifest
+    // has been parsed, so they must not be read here.
+    if(playlist.empty())
+        return;
+
+    //Check if current track is allowed at this tech level
+    //This calculates the right tech_level and rounds it by one decimal.
+    float current_tech = tech_level * (float)100 / MAX_TECH_LEVEL;
+    current_tech = round(current_tech*10)/10;
+
+    if(current_tech < currentTrack.lowestTechLevel
+      || current_tech > currentTrack.highestTechLevel
+    ) {
+        //std::cerr << "Next track is " << currentTrack.title
+        //<< " and it's tech level prerequisites range from "
+        //<< currentTrack.lowestTechLevel << " to " << currentTrack.highestTechLevel << "." << std::endl;
+        //std::cerr << "Current tech level is " << current_tech << "." << std::endl;
+        // changeTrack() calls playMusic() again, so a theme in which *no*
+        // track is allowed at this tech level would recurse without an end
+        // and overflow the stack.  The shipped "default" theme always has
+        // a track with lowest-tech-level="0", but the theme is configurable.
+        bool anyAllowed = false;
+        for(const song& candidate : playlist) {
+          if(current_tech >= candidate.lowestTechLevel
+            && current_tech <= candidate.highestTechLevel
+          ) {
+            anyAllowed = true;
+            break;
+          }
         }
-
-        //Check if current track is allowed at this tech level
-        //This calculates the right tech_level and rounds it by one decimal.
-        float current_tech = tech_level * (float)100 / MAX_TECH_LEVEL;
-        current_tech = round(current_tech*10)/10;
-
-        if(current_tech < currentTrack.lowestTechLevel
-          || current_tech > currentTrack.highestTechLevel
-        ) {
-            //std::cerr << "Next track is " << currentTrack.title
-            //<< " and it's tech level prerequisites range from "
-            //<< currentTrack.lowestTechLevel << " to " << currentTrack.highestTechLevel << "." << std::endl;
-            //std::cerr << "Current tech level is " << current_tech << "." << std::endl;
-            changeTrack(NEXT_OR_FIRST_TRACK);
-            return;
+        if(!anyAllowed) {
+          fmt::println(stderr, "warning: no track of the music theme is "
+            "allowed at tech level {:.1f}, the music stays silent",
+            current_tech);
+          return;
         }
-
-        currentMusic = MIX_LoadAudio(NULL, currentTrack.filename.string().c_str(), false);
-        if(currentMusic == 0) {
-            std::cerr << "Couldn't load music file '"
-                << currentTrack.filename << "': "
-                << SDL_GetError() << std::endl;
-            return;
-        }
-
-        MIX_SetTrackAudio(musicTrack, currentMusic);
-        MIX_PlayTrack(musicTrack, 0);
+        changeTrack(NEXT_OR_FIRST_TRACK);
+        return;
     }
+
+    // The name of the file is the key of the asset that holds the music.
+    const std::string key = currentTrack.filename.generic_string();
+    if(key.empty())
+        return;
+    musicKey = key;
+
+    // The file has already been decoded: it can be played right away.
+    auto decodedIt = musicAudio.find(key);
+    if(decodedIt != musicAudio.end()) {
+        startMusic(decodedIt->second);
+        return;
+    }
+
+    if(!assets::exists(key)) {
+        // The file is not in the manifest of the assets: it does not exist.
+        // Requesting it would only produce a 404.
+        fmt::println(stderr,
+            "warning: the music file {} does not exist and is skipped", key);
+        return;
+    }
+
+    assets::request(key);
+    assets::whenSettled(key, [this, key, generation]() {
+        if(alive && !*alive) return;
+        if(generation != musicGeneration) {
+            // The track has been changed while the file was on its way: the
+            // file is dropped, unless the current track is the same one.
+            if(musicKey != key)
+                assets::release(key);
+            return;
+        }
+        decodeMusic(key);
+    });
 }
 
 void
@@ -791,6 +984,8 @@ Sound::setMusicVolume(int vol)
     assert(vol >= 0 && vol <= 100);
     getConfig()->musicVolume.trySet(vol);
     float volvalue = .01f * vol;
+    if(!musicTrack)
+        return;
     MIX_SetTrackGain(musicTrack, volvalue);
 }
 
@@ -800,6 +995,8 @@ Sound::setSoundVolume(int vol)
     assert(vol >= 0 && vol <= 100);
     getConfig()->soundVolume.trySet(vol);
     float volvalue = .01f * vol;
+    if(!soundTrack)
+        return;
     MIX_SetTrackGain(soundTrack, volvalue);
 }
 

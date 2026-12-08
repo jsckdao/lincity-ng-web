@@ -204,10 +204,14 @@ add_link_options(
 
 # TEMPORARY (P2-a): the parts of the game data that have not been moved to
 # the on-demand fetch path yet are still preloaded into the wasm data file.
-# This is the music and the scenarios; they are read from the file system by
-# the (unchanged) desktop code.  P2-b2-2 and P2-b2-3 move them to the fetch
-# path as well and remove the preload completely.
-set(LINCITYNG_WEB_PRELOAD_DIRS "music;opening"
+# This is the scenarios; they are read from the file system by the
+# (unchanged) desktop code.  P2-b2-3 moves them to the fetch path as well
+# and removes the preload completely.
+#
+# NOTE (P2-b2-2): the music is fetched on demand now, so it is not
+# preloaded any more.  If the game still read the music from the file
+# system, it would break here: the files are simply not there any more.
+set(LINCITYNG_WEB_PRELOAD_DIRS "opening"
   CACHE STRING
   "The directories of web/assets that are preloaded into the wasm data file (temporary, removed in P2-b)")
 if(LINCITYNG_WEB_PRELOAD_ASSETS)

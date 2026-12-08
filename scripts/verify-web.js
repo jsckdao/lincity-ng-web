@@ -5,8 +5,9 @@
 // the eight acceptance items of the P2 task:
 //
 //   1. the network panel evidence: only the assets that are really needed are
-//      fetched (no tiles/music/opening, only the sound manifest and the
-//      global sounds during the boot, no 404)
+//      fetched (no tiles/scenarios during the boot, only the sound manifest
+//      and the global sounds plus the manifest of the music theme and the
+//      one music track that is played, no 404)
 //   2. the main menu renders and "New Game" opens the sub menu
 //   3. the help window shows the help document (F1) and its links work
 //   4. a runtime dialog opens (the statistics dialog of the game)
@@ -137,6 +138,16 @@ const GLOBAL_SOUNDS = [
   'assets/sounds/RocketExplosion1.wav',
 ];
 
+// ---------------------------------------------------------------------------
+// The music of the game.
+//
+// The music is fetched on demand (P2-b2-2): the manifest of the theme
+// ("music/default/default.xml", 602 bytes) and the track that is played at
+// the moment -- and only that one track, not all three of them.
+// ---------------------------------------------------------------------------
+const MUSIC_MANIFEST = 'assets/music/default/default.xml';
+const MUSIC_PREFIX = 'assets/music/';
+
 function mainMenuButtonCenter(row) {
   const colWidth = [W / 2.5, W / 5, W / 2.5];
   const rowHeight = [H * 2.5 / 9.5, ...Array(7).fill(H / 9.5)];
@@ -228,6 +239,25 @@ async function waitForRequests(requests, urls, timeoutMs) {
   return false;
 }
 
+// The music requests of the given list (relative URLs).
+function musicRequests(requests) {
+  return requests
+    .map((u) => u.replace(`http://127.0.0.1:${PORT}/`, ''))
+    .filter((u) => u.startsWith(MUSIC_PREFIX));
+}
+
+// Wait until at least one music file has been requested.  Returns the list of
+// the music requests (relative URLs).
+async function waitForMusic(requests, timeoutMs) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const music = musicRequests(requests);
+    if (music.some((u) => u.endsWith('.ogg'))) { return music; }
+    await sleep(250);
+  }
+  return musicRequests(requests);
+}
+
 // The frame counter: it is installed before the page scripts run, so it also
 // counts the frames while the game is still loading its assets.
 async function installFrameCounter(page) {
@@ -291,9 +321,14 @@ async function overlayVisible(page) {
   const warnings = [];
   const results = { pass: [], fail: [] };
   const allRequests = [];
+  // The number of the music requests of every page load (the verification
+  // runs the game three times, in three different pages).
+  const perPageMusic = {};
+  // The music requests of the boot phase of the first run.
+  let bootMusic = [];
   let httpErrors = [];
 
-  const newPage = async () => {
+  const newPage = async (name) => {
     const page = await browser.newPage();
     await installFrameCounter(page);
     page.on('console', (msg) => {
@@ -314,6 +349,11 @@ async function overlayVisible(page) {
     });
     page.on('request', (r) => {
       allRequests.push(r.url());
+      // The number of the music tracks (not of the manifest) of every page
+      // load: the theme only has three tracks.
+      if (r.url().includes('/assets/music/') && r.url().endsWith('.ogg')) {
+        perPageMusic[name] = (perPageMusic[name] || 0) + 1;
+      }
     });
     page.on('response', (r) => {
       if (r.status() >= 400) {
@@ -336,7 +376,7 @@ async function overlayVisible(page) {
     console.log(JSON.stringify(headers, null, 2));
     console.log(`COOP: ${'cross-origin-opener-policy' in headers}  COEP: ${'cross-origin-embedder-policy' in headers}`);
 
-    const page = await newPage();
+    const page = await newPage('run 1 (fast server)');
     const t0 = Date.now();
     await page.goto(URL, { waitUntil: 'domcontentloaded', timeout: 120000 });
 
@@ -370,24 +410,47 @@ async function overlayVisible(page) {
     // during the boot: the menu needs the click sound.
     await waitForRequests(allRequests, GLOBAL_SOUNDS, 20000);
 
+    // The music is fetched on demand as well (P2-b2-2): the manifest of the
+    // theme and the track that is played at the moment -- and only that
+    // one track, not all three of them.
+    await waitForRequests(allRequests, [MUSIC_MANIFEST], 20000);
+    bootMusic = await waitForMusic(allRequests, 25000);
+    const bootMusicOggs = bootMusic.filter((u) => u.endsWith('.ogg'));
+    console.log('--- the music requests of the boot phase ---');
+    for (const u of bootMusic) { console.log('  ' + u); }
+
     // --- 1. the network evidence -------------------------------------------
     const relative = allRequests.map((u) => u.replace(`http://127.0.0.1:${PORT}/`, ''));
     fs.writeFileSync(path.join(OUT, 'network-requests.txt'), relative.join('\n') + '\n');
     console.log('--- the requests of the boot phase ---');
     for (const u of relative) { console.log('  ' + u); }
 
-    // The tiles, the music and the scenarios are still preloaded, so they
-    // must not be fetched.  The sounds are fetched on demand, but only the
-    // manifest and the eight sounds of the global scope belong to the boot.
+    // The tiles and the scenarios are still preloaded, so they must not be
+    // fetched.  The sounds are fetched on demand, but only the manifest
+    // and the eight sounds of the global scope belong to the boot.  The
+    // music is fetched on demand too: the manifest of the theme and the
+    // track that is played at the moment.
     const forbidden = relative.filter((u) =>
       u.startsWith('assets/images/tiles/') ||
       (u.startsWith('assets/sounds/') && !GLOBAL_SOUNDS.includes(u)) ||
-      u.startsWith('assets/music/') ||
+      (u.startsWith(MUSIC_PREFIX) && u !== MUSIC_MANIFEST && !bootMusicOggs.includes(u)) ||
       u.startsWith('assets/opening/'));
     if (forbidden.length) {
       results.fail.push('the boot phase fetched the preloaded resources: ' + forbidden.join(', '));
     } else {
-      results.pass.push('the boot phase did not fetch any tile/music/scenario resource and only the sound manifest and the global sounds');
+      results.pass.push('the boot phase did not fetch any tile/scenario resource and only the sound manifest, the global sounds and the current music track');
+    }
+
+    // The music: the manifest of the theme and exactly one track.
+    if (relative.filter((u) => u === MUSIC_MANIFEST).length === 1) {
+      results.pass.push(`the boot phase fetched the manifest of the music theme (${MUSIC_MANIFEST})`);
+    } else {
+      results.fail.push(`the boot phase did not fetch the manifest of the music theme exactly once: ${MUSIC_MANIFEST}`);
+    }
+    if (bootMusicOggs.length === 1) {
+      results.pass.push(`the boot phase fetched exactly one music track (not all three): ${bootMusicOggs[0]}`);
+    } else {
+      results.fail.push(`the boot phase fetched ${bootMusicOggs.length} music tracks, expected exactly one: ${bootMusicOggs.join(', ')}`);
     }
 
     const missingSounds = GLOBAL_SOUNDS.filter((u) => !relative.includes(u));
@@ -494,15 +557,14 @@ async function overlayVisible(page) {
     } else {
       results.pass.push('fetching the sounds produced no HTTP error');
     }
-    // The music and the scenarios are still preloaded (P2-b2-2/3), the
-    // sounds are fetched on demand.
+    // The scenarios are still preloaded (P2-b2-3); the sounds and the
+    // music are fetched on demand.
     const forbidden2 = relative2.filter((u) =>
-      u.startsWith('assets/music/') ||
       u.startsWith('assets/opening/'));
     if (forbidden2.length) {
-      results.fail.push('entering the game fetched the preloaded resources: ' + forbidden2.join(', '));
+      results.fail.push('entering the game fetched the preloaded scenarios: ' + forbidden2.join(', '));
     } else {
-      results.pass.push('entering the game did not fetch any music/scenario resource');
+      results.pass.push('entering the game did not fetch any scenario resource');
     }
 
     // --- the sounds of a resource group are fetched on demand --------------
@@ -706,7 +768,7 @@ async function overlayVisible(page) {
     console.log('\n=== run 2: the slow server (600 ms per response) ===');
     server = await startServer(600);
     try {
-      const page = await newPage();
+      const page = await newPage('run 2 (slow server)');
       const t0 = Date.now();
       await page.goto(URL, { waitUntil: 'domcontentloaded', timeout: 120000 });
 
@@ -776,7 +838,7 @@ async function overlayVisible(page) {
     console.log('\n=== run 3: the error path of the asset layer ===');
     server = await startServer(0);
     try {
-      const page = await newPage();
+      const page = await newPage('run 3 (error path)');
       await page.goto(URL, { waitUntil: 'domcontentloaded', timeout: 120000 });
       await sleep(8000);
       const res = await page.evaluate(() => {
@@ -812,6 +874,50 @@ async function overlayVisible(page) {
     } finally {
       server.kill();
     }
+  }
+
+  // --- the music of the whole session ------------------------------------
+  // The theme has three tracks.  Only the tracks that are played are
+  // fetched, and a track is only fetched once per page load (the decoded
+  // music is kept, so switching back and forth does not download it
+  // again).
+  const allMusic = musicRequests(allRequests);
+  const allMusicOggs = allMusic.filter((u) => u.endsWith('.ogg'));
+  const distinctMusicOggs = [...new Set(allMusicOggs)];
+  fs.writeFileSync(path.join(OUT, 'music-requests.txt'), allMusic.join('\n') + '\n');
+  fs.writeFileSync(path.join(OUT, 'music-requests-boot.txt'), bootMusic.join('\n') + '\n');
+  console.log('--- the music requests of the whole session ---');
+  for (const u of allMusic) { console.log('  ' + u); }
+  if (distinctMusicOggs.length <= 3) {
+    results.pass.push(`only ${distinctMusicOggs.length} of the 3 tracks of the music theme were fetched: ${distinctMusicOggs.join(', ') || '(none)'}`);
+  } else {
+    results.fail.push(`${distinctMusicOggs.length} music tracks were fetched, but the theme only has 3: ${distinctMusicOggs.join(', ')}`);
+  }
+  if (allMusicOggs.length <= 3) {
+    results.pass.push(`the whole session fetched ${allMusicOggs.length} music track(s), at most the 3 tracks of the theme`);
+  } else {
+    results.fail.push(`the whole session fetched ${allMusicOggs.length} music tracks, at most the 3 tracks of the theme are allowed`);
+  }
+  for (const [name, count] of Object.entries(perPageMusic)) {
+    if (count <= 3) {
+      results.pass.push(`${name}: ${count} music track(s) fetched, at most the 3 tracks of the theme`);
+    } else {
+      results.fail.push(`${name}: ${count} music tracks fetched, at most the 3 tracks of the theme are allowed`);
+    }
+  }
+  const musicErrors = httpErrors.filter((e) => e.includes('/assets/music/'));
+  if (musicErrors.length) {
+    results.fail.push('fetching the music produced HTTP errors: ' + musicErrors.join(', '));
+  } else {
+    results.pass.push('fetching the music produced no HTTP error');
+  }
+  const musicDecodeErrors = consoleLines.filter((l) =>
+    l.includes('failed to decode the music') ||
+    (l.includes('could not be loaded') && l.includes('music')));
+  if (musicDecodeErrors.length) {
+    results.fail.push('a music file could not be decoded: ' + musicDecodeErrors.join(', '));
+  } else {
+    results.pass.push('every music file that was fetched was decoded by the mixer');
   }
 
   await browser.close();

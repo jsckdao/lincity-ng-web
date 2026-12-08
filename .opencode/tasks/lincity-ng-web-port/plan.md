@@ -167,14 +167,32 @@ P2-b1 已把瓦片移出 preload，`web/lincity-ng.data` 从 45.7MB 降到 23.6M
 - `Module.FS` / `Module.IDBFS` 已在 `EXPORTED_RUNTIME_METHODS` 里（27 处 `IDBFS`、
   6 处 `syncfs`）。
 
-所以 P3 不需要改 `main()` 的顺序，只需要在 `scripts/web/index.html` 里加：
+所以 P3 不需要改 `main()` 的顺序，只需要在 `scripts/web/index.html` 里加
+`Module.preRun`（见下面的完整片段）。
 
+**核心机制 2：🔴 IDBFS 的 `autoPersist: true` 挂载选项（emscripten 7.0.1）**
+
+`~/.emsdk/upstream/emscripten/src/lib/libidbfs.js:67-115` 的 `IDBFS.mount()` 支持
+`mount.opts.autoPersist`：开启后会在 `node_ops.mknod` / `rmdir` / `symlink` /
+`unlink` / `rename` 与 `stream_ops.write` / `close` 上注入写跟踪，
+**每次文件关闭自动 `IDBFS.queuePersist(mount)`**，而 `queuePersist` 用
+`setTimeout(startPersist, 0)` 把同一帧里的多次写**合并成一次 sync**，并且在
+已有 sync 在飞时排队下一次（`idbPersistState = 'again'`）。
+
+已确认 **`syncfs(true)` 填充回来的节点同样带注入的写跟踪**：
+`reconcile()` → `storeLocalEntry()` → `FS.writeFile(path, contents, {canOwn:true})`
+→ `FS.open(O_CREAT)` → 走注入后的 `mknod`，所以之后 `fopen("w")` 覆盖写 +
+`close` 会触发 `queuePersist`。
+
+→ **结论：P3 不需要手动 `syncfs(false)`**。完整片段：
 ```js
 window.Module = {
   preRun: [function () {
     var fs = Module.FS;
     try { fs.mkdir('/userdata'); } catch (e) { /* 已存在 */ }
-    fs.mount(Module.IDBFS, { root: '/userdata' }, '/userdata');
+    var mount = fs.mount(Module.IDBFS,
+                         { root: '/userdata', autoPersist: true }, '/userdata');
+    window.__lincityUserDataMount = mount;   // 卸载时要用
     Module.addRunDependency();
     fs.syncfs(true, function (err) {          // populate：读回上次的存档与配置
       if (err) { console.warn('[idbfs] populate failed: ' + err); }
@@ -183,19 +201,32 @@ window.Module = {
   }]
 };
 ```
+⚠️ **`autoPersist` 的 `setTimeout(..., 0)` 在 `beforeunload` / `pagehide` 期间可能
+不触发** → 卸载路径必须**直接**调 `FS.syncfs(mount, false, cb)`，绕开队列。
 
-其余要点：
-- **写回**：`Config::save()`（`xmlNewTextWriterFilename` 直写文件）、
-  `saveCityNG()`、`Game::backToMainMenu()`（写 `9_currentGameNG.scn.gz`）之后都要
-  `FS.syncfs(false, cb)`。建议加一个 C++ 侧的 `persist()`（EM_JS 调
-  `FS.syncfs(false, ...)`），在主循环里"有脏标记就 sync"，并用
-  `visibilitychange` / `beforeunload` 兜底。
-- **不要**把剧本临时文件写进 `/userdata`（P2-b2-3 已规定写 `/tmp`），否则 700KB 会
-  被同步进 IndexedDB。
+**其余要点**
+- **自动存档**：`visibilitychange`（`document.hidden`）+ `pagehide` / `beforeunload`
+  → 调导出函数 `Module._persist_flush()`（同步 wasm 调用，可以在 unload 处理器里跑）
+  → C++ 侧保存当前局到 `userDataDir/9_currentGameNG.scn.gz` + `Config::save()`
+  → 再由 JS 直接 `FS.syncfs(mount, false, ...)`。
+  ⚠️ `World::save()` 是同步的（120KB gz / 22MB XML，几百毫秒），在 unload 处理器里
+  可接受，但不要在 `visibilitychange` 上做得太频繁。
+  ⚠️ `MainMenu` **没有公开的 game 访问器** → P3 要加
+  `bool hasGame() const` / `void autosave()`。
+- **不要**把剧本临时文件写进 `/userdata`（P2-b2-3 已规定写 `/tmp`）—— 现在
+  `/userdata` 是 IDBFS + `autoPersist`，写进去会立刻被持久化。
+- `Game::backToMainMenu()` 已经会写 `9_currentGameNG.scn.gz`；`Game::quickSave()`
+  写 `quicksave.scn.gz`；`MainMenu::loadGameSaveButtonClicked()` 写 6 个存档槽
+  （`<n>_Y<year>_Tech<t>_Cash<c>_P<pop>.gz`）。`Config::save()` 的调用点：
+  `MainMenu.cpp:759`（选项菜单返回）、`main.cpp:97`（SDL_EVENT_QUIT）、
+  `main.cpp:124`（`wantsQuit()`）。
+  → 这些**全部不需要改**，autoPersist 会处理。
 - `Config::init()` 已有 `if(!is_directory(userDataDir)) create_directories(...)`
   （`src/lincity-ng/Config.cpp:379-383`），IDBFS 挂载后目录必然存在，不会冲突。
-- 导出/导入：导出 = 读 `/userdata/*.scn.gz` → Blob → `<a download>`；导入 = `<input
-  type=file>` → 写进 `/userdata` → `syncfs(false)`。格式保持 `.scn.gz`，桌面版可读。
+- 导出/导入：导出 = 读 `/userdata/*.scn.gz` → Blob → `<a download>`；导入 =
+  `<input type=file>` → 写进 `/userdata`（autoPersist 持久化）→ 刷新存档菜单。
+  格式保持 `.scn.gz`，桌面版可读。UI 建议放在 HTML 外壳（canvas 外的小工具条），
+  比改 `data/gui/*.xml` 侵入性小得多。
 
 ### 四·补三：P4（多语言）设计要点 —— 已核实
 
@@ -340,8 +371,27 @@ window.Module = {
    - `options.name_IDs = ['*']` **保留 name 表的版权/许可记录**，字体仍然正确署名。
    - 建议用方案 B：多 0.8MB 换来"以后目录加新字符串不用重新子集化"。
 
-**P4 运行时设计要点（待实现）**
-- `src/util/gettextutil.hpp` 现在是 web 桩：`_()` 有 `const char*` 和
+**P4 要改 `scripts/prepare-assets.sh` 的地方（已读全文，逐条列）**
+- `NLS_VALUE="disabled"`（第 40 行）→ **`"enabled"`**（这样 `data/gui/options.xml`
+  的 `<if-NLS value="enabled">` 语言选择 UI 才保留；脚本第 186-200 行内置了双向断言）。
+- 字体段（第 100-102 行）现在只有 `rsync -a "$DATA_DIR/fonts/sans.ttf"`。要加：
+  1. `scripts/subset-font.py` 生成 `web/assets/fonts/NotoSansSC-Regular.otf`
+     （源字体放 `data/fonts/` 或构建期从 `wasm-deps/spike/assets/` 取，
+     **必须入库**否则不可复现）；
+  2. 复制 `data/fonts/OFL-NotoSansSC.txt`（✅ 已写入仓库）。
+- **新增 `locale/` 目录**：`scripts/po2json.py data/locale/zh_CN.po
+  web/assets/locale/zh_CN.json`。要加进 `MANAGED_SUBDIRS`（第 92 行，
+  否则每次运行会被清掉）和内嵌 Python 清单的 `GROUPS`（第 213 行）。
+- 清单的 `MIME` 表（第 214-217 行）要补 `.json` → `application/json`、
+  `.otf` → `font/otf`、`.txt` → `text/plain`。
+- `assets.idx` 是 `os.walk(out_dir)` 生成的（第 220-257 行），所以 `locale/` 与
+  字体许可文本**会自动进清单**，不需要额外处理。
+- 脚本头的目录清单注释（第 10-17 行）要补 `assets/locale/*.json` 与
+  `assets/fonts/NotoSansSC-Regular.otf`。
+- ⚠️ **P3/P4 期间不要跑 `prepare-assets.sh`** —— 它会 `rm -rf web/assets/{fonts,
+  gui,images,sounds,music,opening,help}`，正在跑验证的子代理会被打断。
+
+**P4 运行时设计要点（待实现）**- `src/util/gettextutil.hpp` 现在是 web 桩：`_()` 有 `const char*` 和
   `const std::string&` 两个 **`static`** 重载（**每个 TU 一份**）、`N_(MSG)` 是宏、
   `ngettext(singular, plural, n)` 只按 `n==1` 二分。
   → 必须改成"头文件声明 + `.cpp` 里的全局 catalog"，否则每个 TU 各有一份 catalog。

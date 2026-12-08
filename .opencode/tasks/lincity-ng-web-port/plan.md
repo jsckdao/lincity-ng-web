@@ -219,19 +219,74 @@ window.Module = {
 - `data/gui/options.xml:144-169` 的语言选择 UI 包在 `<if-NLS value="enabled">` 里，
   `scripts/prepare-assets.sh` 默认 `NLS=disabled` 会把它剥掉（脚本内置断言）。
 
-**翻译数据**
+**翻译数据（🔴 2026-12-08 实测：zh_CN.po 严重过时）**
 - `data/locale/*.po` 共 19 个语言，**都是 2007~2013 年的老文件**（`zh_CN.po` 头部
-  `POT-Creation-Date: 2007-12-19`）。`zh_CN.po`：462 个 `msgid`、446 个非空
-  `msgstr`、5 个 fuzzy —— 是所有语言里 msgid 最多的。
+  `POT-Creation-Date: 2007-12-19`）。原文件 `msgfmt --statistics`：
+  **457 translated + 4 fuzzy**（462 个 msgid）。
 - **没有 `.pot` 模板**（桌面构建用 `mk/cmake/modules/TranslateTarget.cmake`
-  在构建期生成，现在已是孤儿文件）。P4 必须自己生成：
-  - C++：`xgettext --keyword='_:1' --keyword='N_:1' --keyword='ngettext:1,2' -o
-    lincity-ng.pot <src/**/*.cpp,*.hpp>`
-  - GUI XML：`xgettext --its=data/gui/gui.its -o gui.pot <data/gui/**/*.xml>`
+  在构建期生成，现在已是孤儿文件）。P4 必须自己生成（已实测可行）：
+  - C++：`xgettext --from-code=UTF-8 --language=C++ -k'_:1' -k'N_:1'
+    -k'ngettext:1,2' --files-from=<src/**/*.cpp,*.hpp 去掉 src/compat/>`
+    → **351 条**（含 1 条 `msgid_plural`）
+  - GUI XML：`xgettext --from-code=UTF-8 --its=data/gui/gui.its
+    --files-from=<data/gui/**/*.xml>` → **81 条**
     （`data/gui/gui.its` 的规则是 `//*[@translatable='yes'] → translate="yes"`，
-    其余 `translate="no"`）
-  - 合并后 `msgmerge data/locale/zh_CN.po lincity-ng.pot -o zh_CN.merged.po`
-- 工具齐备：`/opt/homebrew/bin/{msgfmt,msgmerge,xgettext}`。
+    其余 `translate="no"`；`<if-NLS value="enabled">` 里的 "Language" 能被抽出）
+  - `msgcat --use-first cpp.pot gui.pot` → **417 条**
+  - ⚠️ `xgettext --from-code=C++` 是错的（会 warning 并回退 ASCII），必须
+    `--from-code=UTF-8`。⚠️ 本机 `msgmerge` **不支持 `--previous-id`**。
+- **`msgmerge --no-fuzzy-matching` 后的实际覆盖（关键数字）**：
+  | 来源 | 条目 | 已译 | 覆盖 | fuzzy | 未译 |
+  |---|---|---|---|---|---|
+  | GUI XML | 81 | 62 | **77%** | 3 | 16 |
+  | C++ | 351 | 142 | **40%** | 4 | 205 |
+  | 合计 | 417 | 192 | **46%** | 4 | 221 |
+  另有 **269 条旧条目被废弃**（`#~ msgid`）。
+  允许模糊匹配时是 188 translated / 105 fuzzy / 124 untranslated —— 但 **fuzzy 条目
+  不应当作译文发布**（`--no-fuzzy-matching` 才是可发布的口径）。
+- 🔴 **GUI 里未译的 16 条恰好是最显眼的菜单标签**：`Language`、`Resolution`、
+  `Map Size`、`Help`、`License`、`Village`、`Without trees`、`Air Pollution`、
+  `Labor`、`High Voltage`、`Low Voltage`、`Tenants`，以及一批快捷键提示
+  （`[h] Hide high buildings.`、`[m] Scroll up.` …）。
+  → 直接发布现有 po 会得到一个**中英混杂**的界面。
+- 🔴 **`zh_CN.po` 没有 `Plural-Forms` 头**（`grep Plural-Forms` 零命中）→
+  转换器必须为中文补默认值 `nplurals=1; plural=0;`，`ngettext` 才能正确工作。
+- 工具齐备：`/opt/homebrew/bin/{msgfmt,msgmerge,xgettext,msgcat}`。
+- **机器翻译可行**：`mmx` 1.0.16 已装（`/usr/local/bin/mmx`），
+  `MINIMAX_API_KEY` / `MINIMAX_API_BASE` 已在环境里。
+  → ✅ **用户已确认：机器翻译补齐缺口**。已提交 `a68d00e`：
+  `data/locale/zh_CN.po` 现在 **417/417 全译**（`msgfmt --check` 通过，0 未译
+  0 fuzzy），其中 **229 条带 `#. MT: machine translated (2026-12-08), please
+  review.` 标记**，人工复核清单在 `wasm-deps/p4/mt-review.txt`。
+  可复现脚本（都在 gitignore 的 `wasm-deps/p4/`）：
+  `extract_gap.py`（抽缺口 + 术语表）→ `translate_missing.py`（调 `mmx text chat`，
+  批量 25 条，校验占位符，可断点续跑）→ `apply_mt.py`（回填 po）。
+  🔴 **`#.` 注释必须放在条目最顶部**，不能夹在 `msgid` 和 `msgstr` 之间
+  （否则 `msgfmt` 报 `missing 'msgstr' section`）。
+  🔴 复数条目要**只保留 `msgstr[0]`**（`nplurals=1`），多写一行 `msgstr[0]` 会让
+  `msgfmt` 报 `plural form has wrong index`。
+
+### 四·补四：旧译文里值得人工修的可疑项（P4 后续清理，本轮**故意没动**）
+
+机器翻译在新句子上纠正了旧术语表的几个错误，但旧条目本身保持原样，会造成同一
+界面内译名不一致。以下是抽查出的可疑旧译文（英文 → 现译文 / 建议）：
+
+| 英文 | 现译文 | 建议 | 说明 |
+|---|---|---|---|
+| `Park` / `Parks` | 停车场 | 公园 | 明显错译（park 是公园，不是停车场） |
+| `Coal` | 矿山 | 煤 | 混淆了 coal 与 ore |
+| `Coal Mine` / `Coal mines` | 矿山 | 煤矿 | 同上 |
+| `Coal powers` | 矿石 | 燃煤电厂 | 同上 |
+| `Ore mines` / `Ore Mine` | 矿山 | 矿山 | 正确 |
+| `Credits` | 积分 | 制作人员 | 致谢页不是"积分" |
+| `Unemp.` | 不空的 | 失业 | 明显错译 |
+| `Net` | 网 | 净值 | 经济面板里的净额 |
+| `Residences` | 居住率 | 住宅 | 建筑名 |
+| `Ok` | 可以 | 确定 | 按钮文案 |
+| `Tips` | 垃圾场 | 待确认 | 需查上下文是"提示"还是"垃圾场" |
+
+修这些属于**内容修改**，会改动已有译文，建议与 `#. MT:` 标记的 229 条一起做一次
+人工校对 pass。
 
 **字体**
 - `data/fonts/sans.ttf`（619KB）是唯一字体族 `sans`，**CJK 字形为 0**。

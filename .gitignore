@@ -7,3 +7,5 @@
 /web/
 /build-web/
 
+# macOS
+.DS_Store

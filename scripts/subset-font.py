@@ -1,0 +1,154 @@
+#!/usr/bin/env python3
+"""Subset a CJK font for the web build.
+
+    python3 scripts/subset-font.py <src.otf> <dst.otf> [options]
+
+The web build fetches the fonts from the web server, so the CJK fallback font
+should only contain the glyphs that can actually appear on the screen.  The
+character set is built from
+
+  * every character of the shipped message catalogues (the --catalog files,
+    which are the JSON files produced by scripts/po2json.py);
+  * every non-ASCII character of the GUI XML (data/gui/**/*.xml) -- there are
+    a few strings that are not marked translatable, and contributor names in
+    data/gui/creditslist.xml;
+  * printable ASCII and the CJK punctuation, so that a mixed string renders
+    even when the primary font lacks a glyph;
+  * optionally the GB2312 level-1 set (--gb2312-level1, 4437 characters),
+    which covers essentially all everyday Chinese and keeps the font usable
+    when a catalogue gains new strings.
+
+The output keeps the name table (copyright, licence, licence URL), so the
+font stays properly attributed; ship the OFL text next to it.
+
+The script needs fontTools (pip install fonttools).  It has no other
+dependency.
+"""
+import argparse
+import io
+import json
+import os
+import sys
+
+CJK_PUNCT = (
+    '\u3000\u3001\u3002\u3008\u3009\u300a\u300b\u300c\u300d\u300e\u300f'
+    '\u3010\u3011\u3014\u3015\uff01\uff0c\u3002\uff1b\uff1a\u00b7\u2026'
+    '\u2014\uff5e\u2018\u2019\u201c\u201d\uff08\uff09\uff05\uff03\uff06'
+    '\uff0a\uff0b\uff0d\uff0f\uff1d\uff1c\uff1e\uff20\uff3b\uff3d'
+    '\uff5b\uff5d\uff5c\uff3c\uff3e\u00a0'
+)
+
+
+def gb2312_level1():
+    """The 3755 most common Chinese characters plus the GB2312 symbol rows."""
+    out = set()
+    for hi in range(0xB0, 0xD8):          # level 1: rows 0xB0..0xD7
+        for lo in range(0xA1, 0xFF):
+            try:
+                out.add(bytes([hi, lo]).decode('gb2312'))
+            except UnicodeDecodeError:
+                pass
+    for hi in range(0xA1, 0xAA):          # the symbol and punctuation rows
+        for lo in range(0xA1, 0xFF):
+            try:
+                out.add(bytes([hi, lo]).decode('gb2312'))
+            except UnicodeDecodeError:
+                pass
+    return out
+
+
+def catalog_chars(paths):
+    chars = set()
+    for path in paths:
+        with io.open(path, encoding='utf-8') as f:
+            data = json.load(f)
+        for value in data.get('messages', {}).values():
+            chars |= set(value)
+        for entry in data.get('plurals', {}).values():
+            chars |= set(entry.get('plural', ''))
+            for form in entry.get('forms', []):
+                chars |= set(form)
+    return chars
+
+
+def xml_chars(root):
+    chars = set()
+    for dirpath, _, files in os.walk(root):
+        for name in files:
+            if not name.endswith('.xml'):
+                continue
+            with io.open(os.path.join(dirpath, name), encoding='utf-8') as f:
+                chars |= set(f.read())
+    return {c for c in chars if ord(c) > 0x7f}
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__,
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('src')
+    parser.add_argument('dst')
+    parser.add_argument('--catalog', action='append', default=[],
+                        help='a JSON catalogue from scripts/po2json.py '
+                             '(may be given several times)')
+    parser.add_argument('--gui-dir', default=None,
+                        help='also scan this directory tree for XML characters')
+    parser.add_argument('--gb2312-level1', action='store_true',
+                        help='include the GB2312 level-1 character set')
+    parser.add_argument('--no-ascii', action='store_true',
+                        help='do not add printable ASCII')
+    args = parser.parse_args(argv)
+
+    try:
+        from fontTools import subset
+        from fontTools.ttLib import TTFont
+    except ImportError:
+        sys.stderr.write('error: fontTools is missing (pip install fonttools)\n')
+        return 2
+
+    chars = set()
+    if not args.no_ascii:
+        chars |= {chr(i) for i in range(0x20, 0x7f)}
+    chars |= set(CJK_PUNCT)
+    chars |= catalog_chars(args.catalog)
+    if args.gui_dir:
+        chars |= xml_chars(args.gui_dir)
+    if args.gb2312_level1:
+        chars |= gb2312_level1()
+
+    font = TTFont(args.src)
+    cmap = font.getBestCmap()
+    wanted = {ord(c) for c in chars if ord(c) in cmap}
+    dropped = sorted(c for c in chars if ord(c) not in cmap and ord(c) > 0x7f)
+
+    options = subset.Options()
+    options.layout_features = ['*']
+    options.name_IDs = ['*']        # keep the copyright and licence records
+    options.name_languages = ['*']
+    options.notdef_outline = True
+    options.glyph_names = False
+    options.hinting = False
+    options.desubroutinize = True
+
+    subsetter = subset.Subsetter(options=options)
+    subsetter.populate(unicodes=wanted)
+    subsetter.subset(font)
+
+    out_dir = os.path.dirname(os.path.abspath(args.dst))
+    if out_dir:
+        os.makedirs(out_dir, exist_ok=True)
+    font.save(args.dst)
+
+    print('%s -> %s' % (args.src, args.dst))
+    print('  requested characters: %d' % len(chars))
+    print('  present in the font:  %d' % len(wanted))
+    print('  glyphs:               %d' % font['maxp'].numGlyphs)
+    print('  size:                 %d bytes (%.2f MB)'
+          % (os.path.getsize(args.dst), os.path.getsize(args.dst) / 1048576))
+    if dropped:
+        print('  not in the source font (%d): %s'
+              % (len(dropped), ''.join(dropped[:40])))
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

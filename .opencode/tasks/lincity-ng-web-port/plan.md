@@ -288,8 +288,10 @@ window.Module = {
 修这些属于**内容修改**，会改动已有译文，建议与 `#. MT:` 标记的 229 条一起做一次
 人工校对 pass。
 
-**字体**
-- `data/fonts/sans.ttf`（619KB）是唯一字体族 `sans`，**CJK 字形为 0**。
+**字体（已实测）**
+- `data/fonts/sans.ttf`（619KB）是唯一字体族 `sans`，**族名是 DejaVu Sans**
+  （5440 字形 / 5204 cmap），Latin Extended 覆盖完整（含 `ł` `š` —— 它们出现在
+  `data/gui/creditslist.xml` 的贡献者名字里）。
 - 已有可用素材：`wasm-deps/spike/assets/NotoSansSC-Regular.otf`（8.3MB，31036
   glyphs / 30890 cmap 条目，name 表确认
   `© 2014-2021 Adobe`、`SIL Open Font License 1.1`、许可 URL
@@ -298,6 +300,69 @@ window.Module = {
   `/opt/homebrew/bin/hb-subset`。
 - `TTF_AddFallbackFont(font, fallback)` 已在 P0-d spike 验证可行（OTF/CFF 也能用）。
 - `TTF_FontHasGlyph(font, cp)` 会跟随 fallback 链 → 做成"中文无 tofu"的回归检查。
+
+**✅ 已写好并实测的两个 P4 脚本（都在 `scripts/`，已提交）**
+
+1. `scripts/po2json.py <in.po> <out.json>` —— po → 运行时 JSON。实测
+   `data/locale/zh_CN.po` → **416 条 messages + 1 条 plurals，18.9KB，0 skipped**。
+   JSON 格式（version 1）：
+   ```json
+   { "version": 1, "language": "zh_CN", "nplurals": 1, "plural": "0",
+     "messages": { "<msgid>": "<msgstr>" },
+     "plurals":  { "<msgid>": { "plural": "<msgid_plural>",
+                                "forms": ["<msgstr[0]>"] } } }
+   ```
+   - 空译文、fuzzy、废弃（`#~`）条目**一律不导出** → 运行时回退到 msgid（英文）。
+   - `plurals[].forms` 永远补齐到 `nplurals` 个（缺的用英文源串填），
+     运行时不会遇到空洞。
+   - `plural` 是 gettext 复数表达式，运行时需要一个**小型求值器**
+     （`n`、整数、`==` `!=` `&&` `||` `? :` `%`、比较、括号）。只发 en + zh 时
+     `nplurals=1` / `nplurals=2; plural=(n != 1)` 就够，但求值器能让"多语言配置"
+     真正可扩展。
+
+2. `scripts/subset-font.py <src.otf> <dst.otf> [--catalog F]... [--gui-dir D]
+   [--gb2312-level1]` —— 中文字体子集化。实测：
+   | 方案 | 字符 | 字形 | 体积 |
+   |---|---|---|---|
+   | 只用目录里的字 + ASCII + CJK 标点 | 703 | 1115 | **0.17 MB** |
+   | **+ GB2312 一级字（推荐）** | 4538 | 5197 | **0.98 MB** |
+   | 原字体 | 30890 | 31036 | 8.3 MB |
+   - 两种方案下**目录里的 563 个非 ASCII 字符零缺字**（方案 B 已实测）。
+   - 只有 `ł` `š` 不在 Noto Sans SC 里 —— 它们由主字体 DejaVu Sans 覆盖，不用管。
+   - `options.name_IDs = ['*']` **保留 name 表的版权/许可记录**，字体仍然正确署名。
+   - 建议用方案 B：多 0.8MB 换来"以后目录加新字符串不用重新子集化"。
+
+**P4 运行时设计要点（待实现）**
+- `src/util/gettextutil.hpp` 现在是 web 桩：`_()` 有 `const char*` 和
+  `const std::string&` 两个 **`static`** 重载（**每个 TU 一份**）、`N_(MSG)` 是宏、
+  `ngettext(singular, plural, n)` 只按 `n==1` 二分。
+  → 必须改成"头文件声明 + `.cpp` 里的全局 catalog"，否则每个 TU 各有一份 catalog。
+- 🔴 **`_()` 返回 `const char*`，指针必须长期有效**：catalog 用
+  `std::map<std::string, std::string>` 时切语言会替换整张表，之前返回的指针会悬空。
+  做法：把字符串放进一个**只增不减**的容器（如 `std::deque<std::string>` 或
+  `std::vector<std::unique_ptr<std::string>>`），切语言时新增一批、绝不删除旧的
+  （切换是低频操作，泄漏一点内存完全可接受）。
+- GUI XML 里 `translatable="yes"` 的文本在**解析时**过一次 `_()`
+  （`src/gui/Paragraph.cpp:85-105` 的 `commit_changes()`，会保留/还原首尾空格）
+  → **运行时切换语言必须重新解析 GUI**。上游在
+  `src/lincity-ng/MainMenu.cpp:770-782` 留了 TODO
+  （`// TODO: re-parse GUI to update translatable text`），目前只弹一个
+  "Restart Required" 对话框。P4 要把它换成真的重建。
+- `MainMenu.cpp:289-308`（`#if ENABLE_NLS`）靠扫 `appDataDir/locale` 目录列语言，
+  再硬编码加 `autodetect` 与 `en`；`MainMenu::changeLanguage()`（`:615-638`）调
+  `setLang()`。`HelpWindow.cpp:130` 用 `getLang()` 选帮助文档语言。
+  → preload 已删，`/assets` 不存在，这个目录扫描必须换成
+  `assets::list("locale/")`（`AssetManager` 已提供 `list(prefix)`）。
+- `main.cpp` 里 `setLang()` / `getLang()` 目前是空桩（`getLang()` 返回 `"C"`）。
+- `data/gui/options.xml:144-169` 的语言选择 UI 包在 `<if-NLS value="enabled">` 里，
+  `scripts/prepare-assets.sh` 默认 `NLS=disabled` 会把它剥掉（脚本内置断言）。
+- 🔴 `nplurals=1` 对中文是**必需**的，不只是方便：`GameView.cpp:1485` 有个
+  `ngettext(name, name_plural, count)`，两个参数都是**运行期值**，xgettext 抽不出
+  `name_plural`；只有 `nplurals=1` 才能保证返回已译的单数名。
+- 中文帮助文档：`data/help/` 只有 `en/`，`getHelpFile()` 已有完整 en 回退链
+  → 本轮回退英文（`task.md` 的非目标）。
+- 建议回归检查：切到 zh 后用 `TTF_FontHasGlyph(font, cp)` 遍历目录里所有字符，
+  断言无 tofu。
 
 ## 五、风险与应对
 | 风险 | 应对 |

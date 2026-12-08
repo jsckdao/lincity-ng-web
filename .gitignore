@@ -4,4 +4,6 @@
 # WebAssembly port
 /wasm-deps/
 /.codegraph/
+/web/
+/build-web/
 

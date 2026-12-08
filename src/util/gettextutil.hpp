@@ -3,6 +3,7 @@
  * This file is part of Lincity-NG.
  *
  * Copyright (C) 2025      David Bears <dbear4q@gmail.com>
+ * Copyright (C) 2026      LinCity-NG web port
  *
  * This program is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -26,19 +27,37 @@
 #define ENABLE_NLS false
 #endif
 
-#include <gettext.h>
 #include <string>
 
-#define N_(MSG) gettext_noop(MSG)
+/*
+ * WEB BUILD STUB
+ * ==============
+ * There is no gettext runtime (and no libintl) in the web build, so the
+ * helpers below simply return the original strings.  The signatures are
+ * identical to the ones used by the desktop build, so that no call site has
+ * to be changed.
+ *
+ * P4 replaces this with a runtime message catalogue that is fetched on
+ * demand (see .opencode/tasks/lincity-ng-web-port/plan.md).
+ */
+
+#define N_(MSG) (MSG)
 
 static const char *
 _(const char *msg) {
-  return gettext(msg);
+  return msg;
 }
 
 static const std::string
 _(const std::string& msg) {
-  return gettext(msg.c_str());
+  return msg;
+}
+
+/* Plural form.  Without a catalogue there is only one form, so the singular
+ * is used for exactly one item and the plural for everything else. */
+static const char *
+ngettext(const char *singular, const char *plural, unsigned long n) {
+  return (n == 1) ? singular : plural;
 }
 
 #endif // __LINCITYNG_LINCITYNG_LCGETTEXT_HPP__

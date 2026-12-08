@@ -39,12 +39,11 @@ target_link_libraries(lincity_lib
   PUBLIC
   LinCity::lib_modules
   $<IF:$<TARGET_EXISTS:SDL3::SDL3>,SDL3::SDL3,SDL3::SDL3-static>
-  ZLIB::ZLIB
-  LibXml++-5.0::LibXml++-5.0
   LibXml2::LibXml2
+  lincityng_zlib
   PRIVATE
   LinCity::gui
-  gettext
+  gettextutil
   xmlutil
   randutil
   fmt::fmt
@@ -55,6 +54,3 @@ if (NOT WIN32)
 endif()
 
 include_directories(.)
-
-include(TranslateTarget)
-translate_target(lincity_lib lincity_lib.pot)

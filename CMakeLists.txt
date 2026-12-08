@@ -32,37 +32,52 @@ set(PROJECT_NAME_PRETTY "LinCity-NG")
 set(APPSTREAM_ID "io.github.lincity_ng.lincity-ng")
 
 
+### target platform
+# This tree builds the WebAssembly (emscripten) target only.  See
+# cmake/emscripten-toolchain.cmake and scripts/build-web.sh.
+if(NOT EMSCRIPTEN)
+  message(FATAL_ERROR
+    "This source tree only supports the WebAssembly (emscripten) build.\n"
+    "  Configure with:\n"
+    "    emcmake cmake -DCMAKE_TOOLCHAIN_FILE=cmake/emscripten-toolchain.cmake \\\n"
+    "                  -S . -B build/web\n"
+    "  or simply run:  bash scripts/build-web.sh")
+endif()
+
+
 ### dependencies
 list(APPEND CMAKE_MODULE_PATH
   ${CMAKE_SOURCE_DIR}/mk/cmake/modules
   ${CMAKE_SOURCE_DIR}/mk/cmake/modules/SDL3
 )
 set(CMAKE_FIND_PACKAGE_PREFER_CONFIG TRUE)
-find_package(Threads)
-find_package(ZLIB 1.0 REQUIRED)
+
+# NOTE: LibXml2 has to be found in CONFIG mode.  The built-in FindLibXml2.cmake
+# module inspects the *target* system and fails when cross compiling.
 find_package(SDL3 3.2.0 REQUIRED)
 find_package(SDL3_image REQUIRED)
 find_package(SDL3_mixer REQUIRED)
 find_package(SDL3_ttf REQUIRED)
-find_package(LibXml2 REQUIRED) # requires >=2.6.11
-find_package(fmt 9.0.0 REQUIRED)
-find_package(LibXml++-5.0 REQUIRED)
-find_package(Gettext)
-find_package(Intl)
-find_program(GETTEXT_XGETTEXT NAMES xgettext)
-find_program(INCLUDE_WHAT_YOU_USE NAMES include-what-you-use)
-find_package(Git)
-# find_package(LibXslt NO_CMAKE_FIND_ROOT_PATH)
-# The libxslt find module is broken when cross compiling because it looks in the
-# target environment instead of the host. The workaround is to find only the
-# xsltproc program.
-if(NOT TARGET LibXslt::xsltproc)
-	find_program(LIBXSLT_XSLTPROC_EXECUTABLE NAMES xsltproc REQUIRED)
-	if(LIBXSLT_XSLTPROC_EXECUTABLE)
-		add_executable(LibXslt::xsltproc IMPORTED)
-		set_target_properties(LibXslt::xsltproc PROPERTIES IMPORTED_LOCATION "${LIBXSLT_XSLTPROC_EXECUTABLE}")
-	endif()
-endif()
+find_package(LibXml2 2.15 CONFIG REQUIRED)
+
+# fmt is used header-only from wasm-deps/src/fmt/include.  The include path and
+# the FMT_HEADER_ONLY define are already set by the toolchain file; the
+# interface target below just exposes them to the other targets.
+add_library(fmt INTERFACE)
+add_library(fmt::fmt ALIAS fmt)
+target_include_directories(fmt SYSTEM INTERFACE ${WASM_FMT_INCLUDE_DIR})
+target_compile_definitions(fmt INTERFACE FMT_HEADER_ONLY)
+
+# zlib.  SDL3_image builds its vendored libpng against its own vendored zlib
+# and installs that archive as libzlibstatic.a, exporting it as the imported
+# target SDL3_image::external_zlib.  We reuse that exact archive so that the
+# binary contains exactly ONE zlib implementation: it provides both the
+# inflate/deflate that libpng needs and the gzopen/gzread/gzwrite/gzclose that
+# the .scn.gz savegames need.
+# (Do NOT additionally use emscripten's -sUSE_ZLIB=1 zlib port here: that
+# would put a second zlib into the same binary.)
+add_library(lincityng_zlib INTERFACE)
+target_link_libraries(lincityng_zlib INTERFACE SDL3_image::external_zlib)
 
 
 ### build configurations
@@ -81,6 +96,12 @@ elseif(NOT BUILD_TYPE_UPPER IN_LIST BUILD_TYPES_UPPER)
   )
 	set(CMAKE_BUILD_TYPE None)
 endif()
+if(NOT CMAKE_BUILD_TYPE STREQUAL "Release")
+  # The prebuilt SDL3 family packages only export a Release configuration.
+  message(WARNING "The prebuilt wasm dependencies only provide a Release "
+    "configuration.  Falling back to Release.")
+  set(CMAKE_BUILD_TYPE Release)
+endif()
 set(CMAKE_CXX_FLAGS_RELEASE        "-O3 -w -DNDEBUG")
 set(CMAKE_CXX_FLAGS_MINSIZEREL     "-Os -w -DNDEBUG")
 set(CMAKE_CXX_FLAGS_RELWITHDEBINFO "-O3 -g -DNDEBUG")
@@ -91,9 +112,9 @@ set(CMAKE_CXX_FLAGS_NONE           "")
 foreach(BType ${BUILD_TYPES})
 	string(TOUPPER ${BType} BTYPE)
 	set(CMAKE_CXX_FLAGS_${BTYPE} ${CMAKE_CXX_FLAGS_${BTYPE}}
-		CACHE STRING "Flags used by the CXX compiler for ${BTYPE} builds.")
+		CACHE STRING "Flags used by the CXX compiler for ${BType} builds.")
 	set(CMAKE_C_FLAGS_${BCONFIG} ${CMAKE_CXX_FLAGS_${BTYPE}}
-		CACHE STRING "Flags used by the C compiler for ${BTYPE} builds.")
+		CACHE STRING "Flags used by the C compiler for ${BCONFIG} builds.")
 endforeach()
 set(VERSION_RELEASE "")
 set(VERSION_MINSIZEREL "")
@@ -105,18 +126,12 @@ set(VERSION_NONE "")
 
 
 ### options
-set(ENABLE_NLS "YES" CACHE BOOL "Enable native language support")
-if(ENABLE_NLS AND NOT (Intl_FOUND AND Gettext_FOUND))
-  message(WARNING "Native language support requires gettext and libintl, but"
-    " one or both are missing. To suppress this warning, explicitly disable"
-    " native language support with `-DENABLE_NLS=NO`.")
-endif()
-
-set(RELOCATABLE_DEFAULT NO)
-if(WIN32)
-  set(RELOCATABLE_DEFAULT YES)
-endif()
-set(LINCITYNG_RELOCATABLE ${RELOCATABLE_DEFAULT} CACHE BOOL "Build a relocatable binary")
+# Native language support is not available in the web build: there is no
+# gettext runtime and no libintl.  The _() / N_() / ngettext() helpers in
+# src/util/gettextutil.hpp are stubs that return the original strings.
+# (P4 replaces them with a runtime catalogue.)
+set(ENABLE_NLS "NO" CACHE BOOL "Enable native language support")
+add_compile_definitions(ENABLE_NLS=0)
 
 
 ### compilation options
@@ -127,37 +142,56 @@ add_compile_options("-fmacro-prefix-map=${CMAKE_SOURCE_DIR}=.")
 if(UNIX)
 	add_compile_definitions("UNIX")
 endif()
-if(WIN32)
-	add_compile_definitions("WIN32")
-endif()
-if(APPLE)
-	add_compile_definitions("APPLE")
-endif()
 
-include(CheckCSourceCompiles)
-set(CMAKE_REQUIRED_LIBRARIES ${LibIntl_LIBRARIES})
-check_c_source_compiles("\
-	extern int _nl_msg_cat_cntr; \
-	int main() { \
-		++_nl_msg_cat_cntr; \
-		return 0; \
-	} \
-	"
-	HAVE_NL_MSG_CAT_CNTR
+
+### output
+# The web build produces web/lincity-ng.js and web/lincity-ng.wasm.
+set(LINCITYNG_WEB_OUTPUT_DIR "${CMAKE_SOURCE_DIR}/web" CACHE PATH
+  "Directory the web build artefacts are written to")
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${LINCITYNG_WEB_OUTPUT_DIR}")
+
+# installation directories (only used to fill in src/config.h; the web build
+# does not install anything)
+set(CMAKE_INSTALL_BINDIR "bin")
+set(CMAKE_INSTALL_DATADIR "share")
+set(CMAKE_INSTALL_APPDATADIR "${CMAKE_INSTALL_DATADIR}/${CMAKE_PROJECT_NAME}")
+set(CMAKE_INSTALL_FULL_BINDIR "${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_BINDIR}")
+set(CMAKE_INSTALL_FULL_DATADIR "${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_DATADIR}")
+set(CMAKE_INSTALL_FULL_APPDATADIR
+  "${CMAKE_INSTALL_FULL_DATADIR}/${CMAKE_PROJECT_NAME}")
+
+# The emscripten environments the build may target.  "web" is what the game
+# is shipped with; "node" is useful for smoke tests (the game itself cannot
+# run under node, because SDL3's video backend needs a browser).
+set(LINCITYNG_WEB_ENVIRONMENT "web" CACHE STRING
+  "emscripten ENVIRONMENT setting (web, worker, node)")
+
+
+### emscripten link options
+# MAX_WEBGL_VERSION=2 is mandatory: the fixed function pipeline that the
+# upstream OpenGL renderer uses is not available in WebGL2.  The build uses
+# the SDL3 renderer (PainterSDL) instead, which is configured for
+# opengles2/WebGL.
+#
+# IDBFS has to be exported explicitly, otherwise emscripten's link-time
+# dead code elimination drops it and the savegame directory is not persistent.
+#
+# -fexceptions: emscripten disables C++ exception catching by default
+# (-sDISABLE_EXCEPTION_CATCHING=1), which makes every `throw` abort the
+# program.  LinCity-NG throws std::runtime_error in a lot of places (config
+# parsing, savegame loading, XML parsing, ...), so catching has to be on.
+# It has to be given at compile *and* link time, because the setting decides
+# whether the unwinder runtime is linked in.
+add_compile_options("-fexceptions")
+add_link_options(
+  "-fexceptions"
+  "-sMAX_WEBGL_VERSION=2"
+  "-sALLOW_MEMORY_GROWTH=1"
+  "-sENVIRONMENT=${LINCITYNG_WEB_ENVIRONMENT}"
+  "-lidbfs.js"
+  "-sEXPORTED_RUNTIME_METHODS=FS,IDBFS,HEAPU8,UTF8ToString,stringToNewUTF8"
+  "-sEXPORTED_FUNCTIONS=_main,_malloc,_free"
 )
-
-
-### include what you use
-if(NOT CMAKE_CROSSCOMPILING AND INCLUDE_WHAT_YOU_USE AND
-  NOT CMAKE_CXX_FLAGS_${BUILD_TYPE_UPPER} MATCHES "(^| )-w( |$)"
-)
-  set(CMAKE_CXX_INCLUDE_WHAT_YOU_USE ${INCLUDE_WHAT_YOU_USE}
-    -w
-    -Xiwyu "--mapping_file=${CMAKE_SOURCE_DIR}/mk/iwyu.map"
-    -Xiwyu --verbose=3
-  )
-  set(CMAKE_C_INCLUDE_WHAT_YOU_USE ${CMAKE_CXX_INCLUDE_WHAT_YOU_USE})
-endif()
 
 
 ### compute LinCity-NG version
@@ -183,92 +217,14 @@ endif()
 message(STATUS "LinCity-NG version: ${FULL_PROJECT_VERSION}")
 
 
-### compute installation directories
-include(GNUInstallDirs)
-set(CMAKE_INSTALL_APPDATADIR ${CMAKE_INSTALL_DATADIR}/${CMAKE_PROJECT_NAME})
-set(CMAKE_INSTALL_FULL_APPDATADIR ${CMAKE_INSTALL_FULL_DATADIR}/${CMAKE_PROJECT_NAME})
-set(CMAKE_BINARY_BINDIR ${CMAKE_BINARY_DIR}/${CMAKE_INSTALL_BINDIR})
-set(CMAKE_BINARY_DATADIR ${CMAKE_BINARY_DIR}/${CMAKE_INSTALL_DATADIR})
-set(CMAKE_BINARY_APPDATADIR ${CMAKE_BINARY_DIR}/${CMAKE_INSTALL_APPDATADIR})
-
-
 ### configure subdirectories
 add_subdirectory(src)
-add_subdirectory(data ${CMAKE_INSTALL_APPDATADIR})
-add_subdirectory(doc ${CMAKE_INSTALL_DOCDIR})
-add_subdirectory(lib)
 
 
-### runtime dependency installation for Windows
-set_target_properties(lincity-ng PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_BINDIR})
-install(TARGETS lincity-ng
-	RUNTIME_DEPENDENCY_SET dll_dependencies
-	RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
-)
-if(WIN32)
-	# from https://gitlab.kitware.com/cmake/cmake/-/issues/20753#note_870046
-	if(MINGW AND CMAKE_CROSSCOMPILING)
-		# workaround for crosscompiling on linux/mingw for windows
-		install(CODE [[
-			set(CMAKE_GET_RUNTIME_DEPENDENCIES_PLATFORM "windows+pe")
-			set(CMAKE_GET_RUNTIME_DEPENDENCIES_TOOL "objdump")
-			set(CMAKE_GET_RUNTIME_DEPENDENCIES_COMMAND "${CMAKE_OBJDUMP}")
-			# file(WRITE "objdump_unix2dos.sh" "${CMAKE_OBJDUMP} $@ | unix2dos")
-			# file(CHMOD "objdump_unix2dos.sh" PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE)
-		]])
-	endif()
-
-	install(RUNTIME_DEPENDENCY_SET dll_dependencies
-		DIRECTORIES ${CMAKE_FIND_ROOT_PATH}/bin  # dll's from mingw
-		UNRESOLVED_DEPENDENCIES_VAR DUMMY  # hacky!
-		RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
-	)
-endif()
-# if (WIN32)
-# 	install(FILES $<TARGET_PDB_FILE:lincity-ng> DESTINATION . OPTIONAL)
-# endif()
-
-
-### packaging
-set(CPACK_VERBATIM_VARIABLES TRUE)
-
-# generators
-set(CPACK_GENERATOR TXZ)
-if(WIN32)
-	set(CPACK_GENERATOR ZIP)
-endif()
-set(CPACK_SOURCE_GENERATOR ${CPACK_GENERATOR})
-if(WIN32 AND LINCITYNG_RELOCATABLE)
-	list(APPEND CPACK_GENERATOR NSIS)
-endif()
-set(CPACK_PACKAGE_CHECKSUM SHA256)
-
-# package metadata
-set(CPACK_PACKAGE_ICON "${CMAKE_SOURCE_DIR}/data/${APPSTREAM_ID}.png")
-set(CPACK_RESOURCE_FILE_README "${CMAKE_SOURCE_DIR}/README.md")
-set(CPACK_RESOURCE_FILE_LICENSE "${CMAKE_SOURCE_DIR}/COPYING.txt")
-set(CPACK_PACKAGE_VERSION ${FULL_PROJECT_VERSION})
-
-# NSIS generator
-set(CPACK_NSIS_MUI_ICON "${CMAKE_SOURCE_DIR}/data/${APPSTREAM_ID}.ico")
-set(CPACK_NSIS_ENABLE_UNINSTALL_BEFORE_INSTALL YES)
-set(CPACK_NSIS_MODIFY_PATH YES)
-set(CPACK_NSIS_IGNORE_LICENSE_PAGE YES)
-set(CPACK_NSIS_DISPLAY_NAME "LinCity-NG")
-
-# misc packaging options
-if(CMAKE_CXX_FLAGS_${BUILD_TYPE_UPPER} MATCHES "(^| )-g( |$)")
-  set(CPACK_STRIP_FILES FALSE)
-else()
-  set(CPACK_STRIP_FILES TRUE)
-endif()
-set(CPACK_SOURCE_IGNORE_FILES
-  "${CMAKE_BINARY_DIR}/"
-  "${CMAKE_SOURCE_DIR}/\\.git/"
-  "${CMAKE_SOURCE_DIR}/build.*/"
-)
-set(CPACK_THREADS 0)
-
-configure_file(mk/cmake/LCCPackConfig.cmake.in LCCPackConfig.cmake @ONLY)
-set(CPACK_PROJECT_CONFIG_FILE "${CMAKE_CURRENT_BINARY_DIR}/LCCPackConfig.cmake")
-include(CPack)
+### summary
+message(STATUS "LinCity-NG web build")
+message(STATUS "  emscripten    : ${EMSCRIPTEN_VERSION}")
+message(STATUS "  wasm-deps     : ${WASM_DEPS_DIR}")
+message(STATUS "  SDL3          : ${SDL3_VERSION}")
+message(STATUS "  libxml2       : ${LIBXML2_VERSION_STRING}")
+message(STATUS "  output        : ${LINCITYNG_WEB_OUTPUT_DIR}")

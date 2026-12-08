@@ -109,20 +109,15 @@ target_link_libraries(lincity_gui
   PUBLIC
   $<IF:$<TARGET_EXISTS:SDL3::SDL3>,SDL3::SDL3,SDL3::SDL3-static>
   $<IF:$<TARGET_EXISTS:SDL3_ttf::SDL3_ttf>,SDL3_ttf::SDL3_ttf,SDL3_ttf::SDL3_ttf-static>
+  LibXml2::LibXml2
   xmlutil
-  LibXml++-5.0::LibXml++-5.0
   PRIVATE
   fmt::fmt
-  gettext
+  gettextutil
   ptrutil
 )
 if(NOT LINCITYNG_DISABLE_GL_MODE)
   target_link_libraries(lincity_gui PUBLIC OpenGL::GL)
 endif()
-
-target_include_directories(lincity_gui
-  PUBLIC
-  ${LIBXML2_INCLUDE_DIR}
-)
 
 include_directories(.)

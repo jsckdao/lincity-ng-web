@@ -27,13 +27,8 @@
 #include <SDL3_ttf/SDL_ttf.h>    // for TTF_Init, TTF_Quit
 #include <fmt/base.h>            // for println
 #include <fmt/format.h>          // for format
-#include <gettext.h>             // for bindtextdomain, textdomain
 #include <libxml/xmlversion.h>   // for LIBXML_VERSION, LIBXML_TEST_VERSION
-#include <cassert>               // for assert
-#include <clocale>               // for setlocale, LC_ALL, LC_MESSAGES, NULL
 #include <cstdio>                // for stderr
-#include <cstdlib>               // for getenv, setenv, unsetenv
-#include <cstring>               // for strcmp
 #include <filesystem>            // for path, operator/
 #include <memory>                // for unique_ptr
 #include <optional>              // for optional, nullopt, nullopt_t
@@ -63,65 +58,25 @@
 #include <exception>                             // for exception
 #endif
 
-#ifdef WIN32
-#undef bindtextdomain
-#define bindtextdomain wbindtextdomain
-#endif
-
 extern Config *configPtr;
 
 // bool restart = false;
 const char *appdatadir;
-std::optional<std::string> oldLanguage = std::nullopt;
 
-#ifdef HAVE_NL_MSG_CAT_CNTR
-// glibc gettext magic
-extern "C" int _nl_msg_cat_cntr;
-#endif
+/*
+ * WEB BUILD: there is no gettext runtime, so the language is not selected
+ * through the environment.  P4 introduces a runtime message catalogue and
+ * rewires these two functions to it.
+ */
 void
 setLang(const std::string& lang) {
-  if(lang != "autodetect") {
-#ifdef WIN32
-    _putenv_s("LANGUAGE", lang.c_str());
-#else
-    setenv("LANGUAGE", lang.c_str(), 1);
-#endif
-  }
-  else if(oldLanguage) {
-#ifdef WIN32
-    _putenv_s("LANGUAGE", oldLanguage->c_str());
-#else
-    setenv("LANGUAGE", oldLanguage->c_str(), 1);
-#endif
-  }
-  else {
-#ifdef WIN32
-    _putenv_s("LANGUAGE", "");
-#else
-    unsetenv("LANGUAGE");
-#endif
-  }
-
-#ifdef HAVE_NL_MSG_CAT_CNTR
-  // glibc gettext magic
-  ++_nl_msg_cat_cntr;
-#endif
+  (void)lang;
 }
 
 // This tries to get the same language that as gettext.
 std::string
 getLang() {
-#if ENABLE_NLS
-  const char *locale = setlocale(LC_MESSAGES, NULL);
-#else
-  const char *locale = "C.UTF-8";
-#endif
-  assert(locale);
-  if(locale && !strcmp(locale, "C")) return "C";
-  const char *language = getenv("LANGUAGE");
-  if(language && *language) return language;
-  if(locale) return locale;
-  return "";
+  return "C";
 }
 
 int
@@ -136,16 +91,9 @@ main(int argc, char** argv) {
   configPtr = new Config();
   getConfig()->init(argc, argv);
 
-  // set the preferred language
-#if ENABLE_NLS
-  if(const char *old = getenv("LANGUAGE")) oldLanguage = old;
-  setlocale(LC_ALL, "");
-  if(getConfig()->language.get() != "autodetect")
-    setLang(getConfig()->language.get());
-  bindtextdomain(PACKAGE_NAME,
-    (getConfig()->appDataDir.get() / "locale").c_str());
-  textdomain(PACKAGE_NAME);
-#endif
+  // NOTE: the desktop build selects the language here (setlocale() +
+  // bindtextdomain()).  The web build has no gettext runtime, so the
+  // language is handled by the runtime message catalogue (P4).
 
   // show versions or help message if requested
   if(getConfig()->showVersion.get()) {

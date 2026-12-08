@@ -4,14 +4,17 @@ add_library(xmlutil STATIC
 )
 target_link_libraries(xmlutil
   PUBLIC
-  LibXml++-5.0::LibXml++-5.0
+  LibXml2::LibXml2
   PRIVATE
 	fmt::fmt
 )
 target_include_directories(xmlutil INTERFACE ..)
 
+# gettextutil only provides the _() / N_() / ngettext() helpers.  There is no
+# gettext runtime in the web build, so the helpers are stubs that return the
+# original strings (see gettextutil.hpp).  P4 replaces them with a runtime
+# catalogue.
 add_library(gettextutil INTERFACE gettextutil.hpp)
-target_link_libraries(gettextutil INTERFACE gettext)
 target_include_directories(gettextutil INTERFACE ..)
 
 add_library(randutil STATIC randutil.cpp randutil.hpp)

@@ -1,7 +1,91 @@
 # 状态：LinCity-NG → 浏览器
 
 ## 当前阶段
-**P0 依赖验证（进行中）** — 尚未修改任何源码。
+**P1 骨架跑通（进行中）** — P0 已全部通过（GO），源码开始改造。
+
+## P0-d 浏览器 spike 结论：**GO**（8 项全 PASS）
+- 三轮实测（默认 / 服务器 +600ms 延迟 / autoplay 覆盖）每轮 9 PASS 0 FAIL。
+- 截图已人工确认：`wasm-deps/spike/shot-1-canvas.png` —— 中文「LinCity-NG 浏览器移植：中文渲染测试 ABC 123」无豆腐块；内存解码的 PNG 已绘制；IDBFS 状态行可见。
+- 体积/耗时：`spike.wasm` 3.61 MiB；首屏 3.0s（含 8.3MB CJK 字体下载），刷新后 1.4s。
+- **主循环不阻塞已证明**：服务器 +600ms 延迟下，资源未到齐时主循环持续推进 ~40 帧（≈60fps RAF）。
+- **IDBFS 跨刷新持久化已证明**：`page.reload()` 后读回上次写的文件内容。
+- **无需 COOP/COEP 已证明**：`crossOriginIsolated=false`、`SharedArrayBuffer=absent`，服务器未发任何特殊头。
+- 音频：内存解码 + mixer/track 建立 + `MIX_Generate` 产出非静音 PCM 均 PASS；**默认自动播放策略下 `AudioContext=suspended` 不出声**（Chrome 策略，非方案问题）→ P5 必须做「点击开始」手势门控。无头环境无音频设备，"是否真听到"无法客观验证（环境限制）。
+- 环境限制：无头 Chrome 只有 SwiftShader 软件 WebGL；真实 GPU 性能未测。
+
+### P0-d 带回的硬性约束（P1/P2/P3/P4 必须遵守）
+**A. EM_JS 资源桥（P2 直接照抄）**
+1. EM_JS 的 JS body 是纯 JavaScript，**不能写 C 转型**（`(int)x` 会让整个模块不执行）。
+2. 导出的 wasm 函数遇到 `const char*` 参数**不会**自动转 JS 字符串为指针（`ToInt32("abc")` → 0 → C++ 收到 NULL）。必须自己 marshal：`var p = Module.stringToNewUTF8(path); Module._on_asset(p, ptr, len);`（C++ 侧 `free(p)`）。
+3. 堆视图用**模块作用域的 `HEAPU8`**，不要用 `Module.HEAPU8`（`ALLOW_MEMORY_GROWTH` 下后者是旧快照）。
+4. 需要 `-sEXPORTED_FUNCTIONS=_malloc,_free,_on_asset,...` 与 `-sEXPORTED_RUNTIME_METHODS=HEAPU8,UTF8ToString,stringToNewUTF8`。
+5. **`IDBFS` 会被 tree-shaking 干掉**，只写 `-lidbfs.js` 不够 → 必须 `-sEXPORTED_RUNTIME_METHODS=FS,IDBFS`。
+6. C++ 回调必须能承受"在渲染中途被 JS promise 打断插入"。
+
+**B. SDL3 emscripten 后端（P1 建窗口必须一次做对）**
+7. **必须 `-sMAX_WEBGL_VERSION=2`**（emscripten 默认 1，而 SDL3 后端硬编码 majorVersion=2）。
+8. 窗口必须带 `SDL_WINDOW_OPENGL` 创建，且**在 `SDL_CreateWindow` 之前**设：
+   `SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES)` + `MAJOR_VERSION=2` + `MINOR_VERSION=0`。
+   否则 `GLES2_CreateRenderer` 走 `SDL_ReconfigureWindow` → emscripten 后端没有该函数 → 退化成 `SDL_RecreateWindow`（销毁重建 canvas，副作用极大）。
+9. **必须开 vsync**：`SDL_SetRenderVSync(renderer, 1)`（SDL3 默认 vsync=off → `emscripten_set_main_loop_timing(EM_TIMING_SETTIMEOUT, 0)` 忙循环、CPU 打满）。开了之后由 RAF 驱动，实测 ~60fps。
+10. **canvas 元素本身不能有 border/padding/margin**（SDL3 用 `getBoundingClientRect()` 判断外部是否接管尺寸；加了 border 会把 canvas 缩成几像素）。要描边就套 wrapper div。canvas 必须在 module script 之前存在于 DOM；选择器默认 `#canvas`（`SDL_HINT_EMSCRIPTEN_CANVAS_SELECTOR`）。
+11. 不要用 `SDL_WINDOW_FILL_DOCUMENT`（会把页面其它元素全 `display:none`）。
+
+**C. IDBFS / syncfs 时机（P3）**
+12. 顺序必须是 `FS.mkdir('/userdata')` → `FS.mount(IDBFS, {}, '/userdata')` → `FS.syncfs(true, cb)`。
+13. `syncfs` 是异步的，**唯一完成信号是 callback**；主循环继续跑，callback 里只置 flag，状态机在主循环里推进。
+14. 每次启动都要先 `syncfs(true)` populate，否则看不到上次会话的存档。
+15. 写完要 `syncfs(false)` 才落盘（emscripten 用 `setTimeout` 批量合并写）；建议"一批写完再 sync"。
+
+**D. 主循环与事件泵**
+16. `emscripten_set_main_loop(cb, 0, 0)`（fps=0 → RAF）。
+17. **每帧必须 `SDL_PollEvent`**；且第一次 `SDL_PollEvent` 会触发 `Emscripten_PumpEvents` 把 pending 的 swap interval 应用上去（所以 vsync 设置在第一次 PollEvent 后才生效）。
+18. 退出用 `emscripten_exit_with_live_runtime()`（`emscripten_exit()` 在 7.0.1 已不存在）。
+
+**E. API 差异（以实测为准）**
+19. 项目当前 TTF/IMG/MIX 用法**已兼容**新版（用的是 `TTF_RenderText_Blended`、`TTF_CloseFont`、`TTF_GetFontHeight/Ascent`、`TTF_GetStringSize`、`IMG_Load`、`MIX_PlayTrack(track, 0)`）；**没有**用已移除的 `TTF_RenderUTF8_Blended` / `IMG_Init` / `IMG_Quit` / `IMG_GetError`。
+20. libxml2 2.15 类型名是 `xmlTextReaderPtr`；`xmlReaderForMemory` 需要 `#include <libxml/xmlreader.h>`。
+21. `TTF_FontHasGlyph(font, cp)` 会跟随 fallback 链，是"中文有没有字形"最省事的程序化判据（建议 P4 做成回归检查）。
+
+### 其它 P0 事实
+- `data/gui/*.xml` 与 `data/gui/dialogs/*.xml` 在原生构建里要经 `xsltproc` 变换（`identity.xsl` / `dialogs.xsl` + `--stringparam NLS enabled|disabled`），作用是处理 `<if-NLS>` 包裹块（**目前只有 `options.xml` 用了**，包的是语言选择 UI）。本机有 `/usr/bin/xsltproc`。
+- `data/help/en/*.xml` 无 `if-NLS`、无 `translatable`，可原样复制。
+- 项目里 libxml++ 只 include 两个头：`libxml++/parsers/textreader.h`（55 处）、`libxml++/ustring.h`（31 处）→ 用**假 include 目录**做兼容层可实现零 include 改动。
+- 项目用到的 libxml++ API 面：`read`/`next`/`get_name`/`get_node_type`/`get_value`/`move_to_element`/`move_to_next_attribute`/`is_empty_element`/`get_depth`/`get_attribute`/`read_inner_xml`（`read_inner_xml` 被调 154 次）+ `NodeType::{Element,EndElement,Text}`。
+- `libzlibstatic.a` 确认含 `gzopen/gzread/gzwrite/gzclose/inflate/deflate`；emscripten sysroot 有 `zlib.h`/`zconf.h`。
+- `src/lincity-ng/Sound.cpp::loadWaves()` 读 `data/sounds/sounds.xml` 并**一次性加载全部 139 个 WAV**；音乐清单是 `data/music/default/default.xml`。
+
+## 进行中
+- **P1-a1**：web 构建骨架（emscripten toolchain、去掉 libxml++/gettext/xslt/data/doc/lib 子目录、fmt header-only、zlib）+ `xmlpp::TextReader` 兼容层（假 include 目录）+ i18n 桩 + 去 cfgpath → **编译链接通过**（不要求能跑）。
+
+## 已完成（补充 4）
+- **P1-a2 资源准备**：✅ `scripts/prepare-assets.sh`
+  - 用法：`scripts/prepare-assets.sh [enabled|disabled]`（默认 `disabled`，P4 改成 `enabled`）、`--no-manifest`、`--help`。顶部 `NLS_VALUE="disabled"` 一处可改。
+  - 产物 `web/assets/`：**761 文件 / 48MB**。目录：`fonts/`(1) `gui/`(22, 含 `dialogs/`5) `help/en/`(81) `images/`(507, 含 `tiles/`345=344 png+images.xml) `music/default/`(4) `opening/`(6) `sounds/`(139) + `assets.json`(115KB)。
+  - `web/assets/` 即运行期 `appDataDir` 根，内部相对路径与 `data/` 完全一致 → P2 直接 `assets/<path>` 映射。
+  - 幂等已验证（两次运行 761 文件 sha256 全一致）；脚本只删自己管的 7 个子目录，不会删 `assets/` 根下其它文件；但**会覆写 `assets.json`**（P2 若换格式需改脚本或用 `--no-manifest`）。
+  - GUI XML 变换：22 个文件（17 走 `identity.xsl`，5 走 `dialogs.xsl`），106 个 XML 全部通过 `xmllint` 校验；`NLS=disabled` 下 `options.xml` 的语言选择块已剥离（脚本内置断言，残留即 exit 1）。`<?xml-stylesheet?>` PI 保留（与上游安装产物逐字节一致，libxml2 TextReader 会跳过 PI）。
+  - `assets.json` 格式：`version`/`nls`/`totalBytes`/`totalFiles`/`groups`/`files[{path,bytes,group,mime}]`，确定性内容无时间戳。
+
+### P1-a2 带回的重要发现（P2 必须处理）
+1. 🔴 **上游数据 bug：`images/tiles/images.xml` 有 34 个悬空引用**。382 条 `<image>`（376 唯一）但 `tiles/` 只有 344 个 PNG；缺失的是旧命名 `Railbridge*`(12) / `Roadbridge*`(14) / `Trackbridge*`(8)，已被 `bridge_rail_*`/`bridge_road_*`/`bridge_track_*` 取代。
+   → **fetch 层不能因单个 404 就 reject 整个瓦片批次**，必须容忍缺失并走占位纹理（C++ 侧本来就会打 `error: failed to read image` 并容错）。建议在资源表里把这 34 个标为 optional / 不预取。
+2. **`assets/locale/` 本轮为空**（P4 才生成）。而 `MainMenu.cpp:282` 靠扫 `appDataDir/locale` 目录列语言 → P2 若先于 P4 上线，语言列表会是空的，需要兜底（硬编码 `en` 或读 `assets.json`）。
+3. `dialogs.xsl` 产物带默认命名空间 `xmlns="http://lincity-ng.berlios.de/gui"`（与上游一致）。libxml++ 的 `get_name()` 返回 local name，解析正常；但 P2 若自己做 XML 处理要留意。
+4. `data/fonts/sans.ttf` 覆盖全部运行期字体需求（`Style.cpp` 唯一字体族是 `sans`），但 CJK 字形为 0 → P4 必须加 OFL 中文字体（配合已验证的 `TTF_AddFallbackFont`）。
+5. `help/en/` 81 个主题的 `<a href>` 链接零悬空；`getHelpFile()` 有完整 en 回退链。
+6. 5 个未被引用的 PNG（`button-round-50*`、`button-round-checked-30`，共 7.7KB）已保留，可忽略。
+7. 排除项复核无误：`data/images/` 的 73 个 `.svg` + `.xcf`（上游也只装 png/xml）、`opening/` 非 `.scn.gz` 文件、`help_templates/`、`gui.its`/`*.xsl`。
+
+### 仓库卫生（本轮由主负责人处理）
+- `.gitignore` 追加 `/web/` 与 `/build-web/` —— `web/` 是构建产物（资源由 `data/` 经脚本生成，48MB 不应入库）。
+
+## 下一步
+1. **P1-b**：运行时骨架 —— `main()` 改 `emscripten_set_main_loop`；`MainMenu::run()`/`Game::run()` 拆成帧驱动 `frame()`；`SDL_WaitEventTimeout` → `SDL_PollEvent`；拆掉两个 SDL 线程（`GameView` 预读线程、`Sound` 加载线程）；窗口/Renderer 按 P0-d 的 B 组约束创建；临时用 `--preload-file web/assets@/assets` 兜底 → **浏览器里能看到主菜单并能点击**（截图验证）。
+
+## 改动记录
+- `a9ad4ab`：git 基线（仅 `.gitignore` 变更）。
+- P1-a1 / P1-a2 进行中（尚未提交）。
 
 ## 已完成
 - 调研：代码规模、资源清单、15 处文件 I/O 入口、4 个硬阻塞点（详见 `plan.md`）。
@@ -10,17 +94,80 @@
 - 环境探测：macOS arm64；cmake 3.31.6；node v23.6.0；python 3.9.6；网络可用。
 - 发现 emsdk 为 **emscripten 3.1.51**（2024-11），`--show-ports` 无 `sdl3` / `sdl3_ttf`；SDL3 官方文档要求最新稳定版 → **需升级**。emsdk 可装到 7.0.1。
 
+## 已完成（补充）
+- **P0-a emsdk 升级**：激活 **emscripten 7.0.1**（clang 24.0.0git，emsdk 自带 node v24.19.0 / python 3.13.3）。sanity check 通过；`embuilder build sdl3 sdl3_ttf zlib libpng freetype` 全部成功。
+  - ports 结论：`sdl3` ✅ `sdl3_ttf` ✅ `zlib` ✅ `libpng` ✅ `freetype` ✅ `harfbuzz` ✅ `ogg` ✅ `vorbis` ✅；**`sdl3_image` ❌ `sdl3_mixer` ❌ `libxml2` ❌**（libxml2 既非 port 也非 system lib）→ 三者自建。
+  - ⚠️ **emsdk 被改造过**（为保留 3.1.51）：`~/.emsdk/upstream` 改为 symlink，快照在 `~/.emsdk/upstream-3.1.51/` 与 `~/.emsdk/upstream-7.0.1/`；`~/.emsdk/emsdk.py` 打了本地补丁（备份 `~/.emsdk/multirelease-support.patch`）；另提供 `~/.emsdk/emsdk-use.sh <3.1.51|7.0.1>`。`emsdk update` 后需重新 `git apply` 补丁。以后再 `emsdk install` 其它版本前必须先 `rm ~/.emsdk/upstream && mkdir ~/.emsdk/upstream`，否则会顺着软链写坏当前快照。
+  - 注意：`emsdk_env.sh` 不会把 emsdk 自带 node 加进 PATH（`node` 仍是系统 v23.6.0）；需要时用 `$EMSDK_NODE`。
+- **P0-b git 基线**：分支 `main`，基线 commit `a9ad4ab`（`chore: baseline before WebAssembly port`），2415 个文件，工作区干净。回滚方式：`git reset --hard a9ad4ab`。
+  - `.gitignore` 追加了 `/wasm-deps/` 与 `/.codegraph/`。
+  - `data/models/`（114MB 美术源文件，156 个文件）已入库，`.git` 约 119MB。
+  - `.opencode/` 任务档案也一并入库。
+
+## 已完成（补充 3）
+- **P0-c1 SDL3 家族**：✅ 四个库全部构建+安装成功（零失败）
+  - SDL3 **3.4.22**（静态，无 pthread；video=`dummy/emscripten/offscreen`，render=`ogl_es2`，audio=`emscripten`）
+  - SDL3_ttf **3.2.2**（vendored freetype 2.13.2 + harfbuzz 8.5.0 已**合并进** `libSDL3_ttf.a`，链接无需 `-lfreetype -lharfbuzz`）
+  - SDL3_image **3.4.10**（PNG 走 vendored libpng → **链接必须加 `-lpng16 -lzlibstatic`**；JPG 走 stb_image）
+  - SDL3_mixer **3.2.6**（WAVE + Ogg Vorbis 内置 stb_vorbis；额外关掉了默认 ON 的 `SDLMIXER_WAVPACK`）
+  - 产物：`libSDL3.a` 1.94MB、`libSDL3_ttf.a` 2.53MB、`libSDL3_image.a` 0.16MB、`libSDL3_mixer.a` 0.17MB、`libpng16.a`、`libzlibstatic.a`、`libSDL3_test.a`（**必须保留**，`SDL3Config.cmake` 无条件 include 它的 targets）
+  - 头文件布局 `include/SDL3/`、`include/SDL3_ttf/`、`include/SDL3_image/`、`include/SDL3_mixer/` 正好匹配项目的 include 写法。
+  - 链接冒烟测试（node）全绿：内存 PNG 解码、内存字体打开、`TTF_AddFallbackFont`、内存 WAV 解码（`MIX_LoadAudio_IO` 与 `MIX_LoadAudioNoCopy`）都通过；`emnm` 确认符号进 wasm。
+  - 脚本：`wasm-deps/build-deps.sh`（可复现）、`wasm-deps/smoke/`（含 `cmake-check/` 的 find_package 消费验证）。
+
+### P0-c1 带回的关键坑（P1 必须遵守）
+1. 🔴 **emscripten sysroot 里装了 `sdl3` port（SDL 3.4.2）**，`find_package(SDL3)` 默认会**静默命中 port**，即使设 `CMAKE_FIND_ROOT_PATH_MODE_PACKAGE=BOTH` 也仍会被 sysroot 抢走（ttf/image/mixer 则正确命中自建前缀）。port 的 config 也定义 `SDL3::SDL3-static`，混链会导致 ABI 不一致且难察觉。
+   **必须同时设三个**：`SDL3_DIR=<abs>/wasm-deps/install/lib/cmake/SDL3` + `CMAKE_FIND_ROOT_PATH_MODE_PACKAGE=BOTH` + `CMAKE_PREFIX_PATH=<abs>/wasm-deps/install`。
+2. 链接不需要 `-sUSE_SDL=3`（我们是自建库）。命令行链接可直接用 `-I<prefix>/include -L<prefix>/lib -lSDL3 -lSDL3_ttf -lSDL3_image -lSDL3_mixer -lpng16 -lzlibstatic`。
+3. **API 迁移注意**：SDL_image 3.x 已移除 `IMG_Init`/`IMG_Quit`/`IMG_GetError`（错误用 `SDL_GetError()`）；字体是 `TTF_CloseFont`（非 DestroyFont）、`TTF_GetFontHeight/Ascent/Descent`；必须先 `TTF_Init()` / `MIX_Init()`；`MIX_CreateMixer` 需传合法 `SDL_AudioSpec`。
+4. **真实 API 签名**：
+   - `SDL_Surface *IMG_Load_IO(SDL_IOStream *src, bool closeio)`
+   - `TTF_Font *TTF_OpenFontIO(SDL_IOStream *src, bool closeio, float ptsize)`
+   - `MIX_Audio *MIX_LoadAudio_IO(MIX_Mixer *mixer, SDL_IOStream *io, bool predecode, bool closeio)`
+   - `MIX_Audio *MIX_LoadAudioNoCopy(MIX_Mixer *mixer, const void *data, size_t datalen, bool free_when_done)`
+   - `SDL_IOStream *SDL_IOFromConstMem(const void *mem, size_t size)`
+   - `bool TTF_AddFallbackFont(TTF_Font *font, TTF_Font *fallback)` ✅ 中文字体回退方案可行
+5. node 下 `SDL_Init(SDL_INIT_VIDEO)` 会崩（emscripten video backend 调 `window.matchMedia`）→ 只有浏览器能初始化 VIDEO。
+6. emscripten node 运行时默认 MEMFS，读真实文件需 `-sNODERAWFS=1`。
+
 ## 进行中
-- P0-a：升级并激活 emsdk（7.0.1），清点可用 ports。
-- P0-b：建立 git 基线（`git init` + 首次提交），便于回滚。
+- **P0-d 浏览器 spike**（go/no-go）：验证 8 项 —— SDL3 窗口+Renderer、内存图片解码、中文字体渲染（`TTF_AddFallbackFont`）、内存 XML 解析、内存音频解码、IDBFS 跨刷新持久化、异步资源桥 + 主循环不阻塞（含 fetch 失败处理）、无需 COOP/COEP。用无头 Chrome 实测 + 截图。
+
+## 已完成（补充 2）
+- **P0-c2 libxml2 + fmt**：✅
+  - libxml2 **v2.15.4** → `wasm-deps/install/lib/libxml2.a`（1.42 MiB）；CMake config 在 `install/lib/cmake/libxml2/`；导出 target **`LibXml2::LibXml2`**；头文件在 `install/include/libxml2/`（编译需 `-I install/include/libxml2`）。构建脚本 `wasm-deps/scripts/build-libxml2.sh`（幂等可复现）。
+  - fmt **12.2.0** → `wasm-deps/src/fmt/include`，用法 `-I <该路径> -DFMT_HEADER_ONLY`。
+  - 冒烟测试通过：`xmlReaderForMemory` / `xmlReaderForIO` / `xmlTextWriter*` / `xmlOutputBufferCreateIO` / `find_package(LibXml2 2.15 CONFIG)` 全部 OK。
+  - 产出：`wasm-deps/README.md`（含全部坑）、`wasm-deps/scripts/`、`wasm-deps/smoke-xml/`、`wasm-deps/logs/`。
+
+### P0-c2 带回的关键坑（P1 必须遵守）
+1. **fmt 必须用 12.x**：fmt 11.2.0 的 `fmt/format.h` 漏了 `#include <stdlib.h>`，emscripten libc++ 不传递引入 `malloc/free` → 报 `use of undeclared identifier 'malloc'`。fmt 12.0.0 起修好；项目未使用 fmt 12 移除的 deprecated API。
+2. **Emscripten toolchain 屏蔽 prefix 搜索**：`Emscripten.cmake` 设 `CMAKE_FIND_ROOT_PATH_MODE_PACKAGE=ONLY`，只给 `CMAKE_PREFIX_PATH` 时 `find_package` 找不到自建库。解法（已实测）：① 自写 toolchain 文件并设 `CMAKE_FIND_ROOT_PATH_MODE_PACKAGE=BOTH`（**推荐**）；② 显式 `-DLibXml2_DIR=...` 等；③ 改 CONFIG 模式。
+3. **项目现有 CMake 写法在 emscripten 下必然失败**，P1 必须改：
+   - `find_package(LibXml2 REQUIRED)`（MODULE 模式，走内置 `FindLibXml2.cmake`）→ `find_package(LibXml2 2.15 CONFIG REQUIRED)`；
+   - `find_package(LibXml++-5.0 REQUIRED)`（glibmm）→ 删除，由 xmlpp 兼容层替代；
+   - `find_package(fmt 9.0.0 REQUIRED)` → 直接用 `wasm-deps/src/fmt/include` + `FMT_HEADER_ONLY`；
+   - `find_package(ZLIB)` → 用 emscripten port（`-sUSE_ZLIB=1`）。
+4. `LIBXML2_WITH_ZLIB` 是 `cmake_dependent_option`，默认 **ON**，必须显式 OFF（已处理）。
+5. API 细节：写 XML 到 IO buffer 用 `xmlNewTextWriter(xmlOutputBuffer*)`（接管 buffer 所有权）；`xmlReaderForIO` / `xmlOutputBufferCreateIO` 传 nullptr 回调必崩。
+6. libxml2 config-version 把 32 位检查烘焙进字面量（生成时 `CMAKE_SIZEOF_VOID_P=4`）→ wasm 下正常，原生 64 位主机会报 "not suitable"（不需要原生构建，无影响）。
+7. `fmt::format(cond ? _("fullscreen") : "{}x{}", ...)` 这类运行时格式串在 C++17 下不触发 consteval 检查，编译与运行都 OK，无需改。
 
 ## 下一步
-1. P0-c：`emcmake` 构建依赖 —— SDL3 / SDL3_ttf（port）、SDL3_image / SDL3_mixer / libxml2（源码自建）、zlib（port）。
-2. P0-d：最小 spike demo，验证内存加载 API（`IMG_Load_IO` / `TTF_OpenFontIO` / `MIX_LoadAudio_IO` / `xmlReaderForMemory`）+ IDBFS + 中文字体渲染。
-3. P0 结论（go/no-go）后进入 P1。
+1. P0-d：最小 spike demo，验证内存加载 API（`IMG_Load_IO` / `TTF_OpenFontIO` / `MIX_LoadAudio_IO` / `xmlReaderForMemory`）+ IDBFS + 中文字体渲染（需下载 OFL 中文字体）。
+2. P0 结论（go/no-go）后进入 P1：CMake 工具链、`xmlpp::TextReader` 兼容层、主循环改帧驱动。
 
 ## 改动记录
-（暂无源码改动）
+- `a9ad4ab`：git 基线（仅 `.gitignore` 变更）。源码尚未改动。
+
+## 依赖构建参数（P0-c 用，已调研确认）
+- 版本 tag：`SDL` release-3.4.22、`SDL_image` release-3.4.10、`SDL_mixer` release-3.2.6、`libxml2` v2.15.4。
+- SDL3_image：`-DSDLIMAGE_VENDORED=ON`，只开 `SDLIMAGE_PNG` + `SDLIMAGE_JPG`（JPG 走 `SDLIMAGE_BACKEND_STB`），关 AVIF/WEBP/TIF/SVG/XCF 等及所有 `*_SAVE`，`SDLIMAGE_TESTS/SAMPLES=OFF`，`BUILD_SHARED_LIBS=OFF`。
+- SDL3_mixer：只开 `SDLMIXER_WAVE` + `SDLMIXER_VORBIS_STB`（stb_vorbis，免外部依赖），关 FLAC/MP3/MOD/MIDI/OPUS/GME/AIFF/VOC/AU 及 `SDLMIXER_VORBIS_VORBISFILE`，`SDLMIXER_TESTS/EXAMPLES=OFF`，`BUILD_SHARED_LIBS=OFF`。
+- libxml2：`-DBUILD_SHARED_LIBS=OFF -DLIBXML2_WITH_PROGRAMS=OFF -DLIBXML2_WITH_TESTS=OFF -DLIBXML2_WITH_ICONV=OFF -DLIBXML2_WITH_MODULES=OFF -DLIBXML2_WITH_THREADS=OFF -DLIBXML2_WITH_HTTP=OFF -DLIBXML2_WITH_HTML=OFF -DLIBXML2_WITH_ZLIB=OFF`（存档 gzip 由 zlib 直接处理）。
+- SDL3_ttf：依赖 freetype + harfbuzz（emscripten 有官方 port）。
+- `fmt`：用 `FMT_HEADER_ONLY`。
+- 备注：`src/gui/CMakeLists.txt` 中 `LINCITYNG_DISABLE_GL_MODE` 默认已是 ON；`lib/cfgpath` 为 header-only，仅 `Config.cpp` 用于算配置/存档目录。
 
 ## 备注
 - 依赖构建产物放 `wasm-deps/`（已计划加入 `.gitignore`）。

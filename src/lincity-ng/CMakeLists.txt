@@ -44,8 +44,8 @@ target_link_libraries(lincity-ng
   LinCity::gui
   $<IF:$<TARGET_EXISTS:SDL3::SDL3>,SDL3::SDL3,SDL3::SDL3-static>
   $<IF:$<TARGET_EXISTS:SDL3_mixer::SDL3_mixer>,SDL3_mixer::SDL3_mixer,SDL3_mixer::SDL3_mixer-static>
+  LibXml2::LibXml2
   PRIVATE
-  cfgpath
   gettextutil
   $<TARGET_NAME_IF_EXISTS:SDL3::SDL3main>
   $<IF:$<TARGET_EXISTS:SDL3_image::SDL3_image>,SDL3_image::SDL3_image,SDL3_image::SDL3_image-static>
@@ -55,6 +55,3 @@ target_link_libraries(lincity-ng
 )
 
 include_directories(.)
-
-include(TranslateTarget)
-translate_target(lincity-ng lincity-ng.pot)

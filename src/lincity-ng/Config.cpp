@@ -22,7 +22,6 @@
 
 #include "Config.hpp"
 
-#include <cfgpath.h>                      // for MAX_PATH, get_user_config_file
 #include <fmt/base.h>                     // for println
 #include <fmt/format.h>                   // for format
 #include <fmt/std.h> // IWYU pragma: keep
@@ -37,15 +36,28 @@
 #include <iostream>                       // for basic_ostream, endl, operat...
 #include <memory>                         // for shared_ptr
 #include <stdexcept>                      // for runtime_error
+#include <system_error>                   // for error_code
 
 #include "config.h"                       // for PACKAGE_NAME, INSTALL_FULL_...
 #include "lincity/world.hpp"              // for WORLD_SIDE_LEN
 #include "util/gettextutil.hpp"           // for _
 #include "util/xmlutil.hpp"               // for xmlStrF, xmlStr, xmlFormat
 
-#ifdef LINCITYNG_RELOCATABLE
-#include <SDL3/SDL.h>                          // for SDL_GetBasePath
-#endif
+/*
+ * WEB BUILD
+ * =========
+ * There is no cfgpath and no XDG configuration directory in the browser.
+ * The paths are fixed:
+ *
+ *   appDataDir   /assets           read-only game data (P1: --preload-file,
+ *                                  P2: fetched on demand)
+ *   userDataDir  /userdata         persistent data (IDBFS, see P3)
+ *   configFile   /userdata/lincityconfig.xml
+ */
+#define LINCITYNG_WEB_APP_DATA_DIR "/assets"
+#define LINCITYNG_WEB_USER_DATA_DIR "/userdata"
+#define LINCITYNG_WEB_CONFIG_FILE "/userdata/lincityconfig.xml"
+
 
 template<typename V>
 static std::optional<V> xmlParseConfig(const xmlpp::ustring& s);
@@ -87,42 +99,13 @@ Config::Config() {
   language.default_ = "autodetect";
 
   { // configFile.default_
-    char configFileStr[MAX_PATH];
-    get_user_config_file(configFileStr, MAX_PATH, PACKAGE_NAME);
-    if(*configFileStr)
-      configFile.default_ = std::filesystem::path(configFileStr);
-    else
-      fmt::println(stderr, "failed to compute default config file location");
+    configFile.default_ = std::filesystem::path(LINCITYNG_WEB_CONFIG_FILE);
   }
   { // userDataDir.default_
-    char userDataDirStr[MAX_PATH];
-    get_user_data_folder(userDataDirStr, MAX_PATH, PACKAGE_NAME);
-    if(*userDataDirStr)
-      userDataDir.default_ = std::filesystem::path(userDataDirStr);
-    else
-      fmt::println(stderr,
-        "warning: failed to compute default user data directory location");
+    userDataDir.default_ = std::filesystem::path(LINCITYNG_WEB_USER_DATA_DIR);
   }
   { // appDataDir.default_
-    appDataDir.default_ = std::filesystem::path(INSTALL_FULL_APPDATADIR);
-
-    #ifdef LINCITYNG_RELOCATABLE
-    const std::filesystem::path invBin =
-      std::filesystem::path().lexically_relative(INSTALL_BINDIR);
-    const std::filesystem::path basePath(SDL_GetBasePath());
-    const std::filesystem::path relocPrefix =
-      (basePath / invBin).lexically_normal();
-    if(!relocPrefix.empty()) {
-      appDataDir.default_ = relocPrefix / INSTALL_APPDATADIR;
-    }
-    else {
-      fmt::println(stderr,
-        "error: failed to compute the relocation prefix: {}\n"
-        "  Falling back to the install prefix.",
-        SDL_GetError()
-      );
-    }
-    #endif
+    appDataDir.default_ = std::filesystem::path(LINCITYNG_WEB_APP_DATA_DIR);
   }
 }
 
@@ -382,19 +365,28 @@ Config::init(int argc, char** argv) {
             << "user data dir: " << userDataDir.get() << std::endl;
 #endif
 
+  // The app data directory is provided by the host (preloaded or fetched),
+  // so a missing directory is not fatal.
   if(!std::filesystem::is_directory(appDataDir.get())) {
-    fmt::println(stderr, "error: app data location is not a directory: {}"
-      "\n  Use `--app-data` to set the correct app data location."
-      " Otherwise, LinCity-NG will likely crash.",
+    fmt::println(stderr, "warning: app data location is not a directory: {}"
+      "\n  Use `--app-data` to set the correct app data location.",
       appDataDir.get()
     );
   }
 
+  // The user data directory holds the configuration file and the savegames.
+  // It is mounted from IndexedDB, so it may not exist yet.
   if(!std::filesystem::is_directory(userDataDir.get())) {
-    fmt::println(stderr, "error: user data location is not a directory: {}"
-      "\n  Use `--user-data` to set the correct app data location.",
-      userDataDir.get()
-    );
+    fmt::println(stderr,
+      "info: creating user data directory: {}", userDataDir.get());
+    std::error_code errorCode;
+    std::filesystem::create_directories(userDataDir.get(), errorCode);
+    if(errorCode) {
+      fmt::println(stderr,
+        "warning: failed to create the user data directory: {}",
+        errorCode.message()
+      );
+    }
   }
 
 #ifdef DISABLE_GL_MODE

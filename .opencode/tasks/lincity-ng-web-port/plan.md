@@ -375,10 +375,17 @@ window.Module = {
 - `NLS_VALUE="disabled"`（第 40 行）→ **`"enabled"`**（这样 `data/gui/options.xml`
   的 `<if-NLS value="enabled">` 语言选择 UI 才保留；脚本第 186-200 行内置了双向断言）。
 - 字体段（第 100-102 行）现在只有 `rsync -a "$DATA_DIR/fonts/sans.ttf"`。要加：
-  1. `scripts/subset-font.py` 生成 `web/assets/fonts/NotoSansSC-Regular.otf`
-     （源字体放 `data/fonts/` 或构建期从 `wasm-deps/spike/assets/` 取，
-     **必须入库**否则不可复现）；
-  2. 复制 `data/fonts/OFL-NotoSansSC.txt`（✅ 已写入仓库）。
+  1. ✅ **子集字体已入库**：`data/fonts/NotoSansSC-Regular.otf`（1,026,320 字节，
+     `scripts/subset-font.py --gb2312-level1` 的产物；cmap 4540 个码位，
+     覆盖 catalog + `data/gui/**.xml` 的全部 555 个 CJK 字符）。
+     `prepare-assets.sh` **只需要 `rsync` 它**，不需要在构建期跑 `subset-font.py`
+     （8.3MB 的源字体故意不入库，重新生成时才需要）。
+  2. ✅ 复制 `data/fonts/OFL-NotoSansSC.txt`（已入库）。
+  3. **新增覆盖检查**（P4 要写）：用 fontTools 确认 `catalog + data/gui/**.xml`
+     里出现的每个字符都能被 `sans.ttf`（DejaVu Sans）或子集字体覆盖，
+     缺字就让 `prepare-assets.sh` 失败并列出缺字。已实测：两个字体合起来
+     **0 缺字**；子集字体只缺 `ł`/`š`（`creditslist.xml` 里的 Latin Extended，
+     DejaVu Sans 有）。
 - **新增 `locale/` 目录**：`scripts/po2json.py data/locale/zh_CN.po
   web/assets/locale/zh_CN.json`。要加进 `MANAGED_SUBDIRS`（第 92 行，
   否则每次运行会被清掉）和内嵌 Python 清单的 `GROUPS`（第 213 行）。
@@ -464,9 +471,40 @@ python3 wasm-deps/p4/check_dump.py wasm-deps/p4/zh_CN.json wasm-deps/p4/dump.txt
   `i18n::language()`，由 `main.cpp` 的 `bootstrap()` 用 `assets::get()` 把字节喂进去。
 - **加载顺序**：`Config::init()` → 决定语言（`config.language` 为 `autodetect` 时用
   `navigator.language`，`zh-CN` → `zh_CN`，去 codeset）→ 在
-  `assets::whenAll({"assets.idx", fontPath})` 的回调里 `assets::exists("locale/<lang>.json")`
-  → `assets::request` + `whenAll` → `i18n::loadCatalog` → **然后才**
-  `assets::loadTree("gui/mainmenu.xml", ...)`。顺序错了菜单就是英文的。
+  `assets::whenAll({"assets.idx", fontPath})` 的回调里：
+  ```cpp
+  const std::string localePath = "locale/" + lang + ".json";
+  auto startMenu = []() { assets::loadTree("gui/mainmenu.xml", []{ ...theMenu... }); };
+  if(lang != "en" && assets::exists(localePath)) {
+    assets::request(localePath);
+    assets::whenAll({localePath}, [localePath, startMenu]() {
+      if(const std::vector<uint8_t>* bytes = assets::get(localePath))
+        i18n::loadCatalog(reinterpret_cast<const char*>(bytes->data()), bytes->size());
+      assets::release(localePath);   // 已拷进字符串池，可以释放
+      startMenu();
+    });
+  }
+  else { startMenu(); }
+  ```
+  **然后才** `assets::loadTree("gui/mainmenu.xml", ...)`。顺序错了菜单就是英文的。
+  （`assets::whenAll` 的语义：所有 key 都 settled（成功或失败）后在下一个 `tick()`
+  里回调；`assets::list("locale/")` 返回清单里 `locale/` 开头的路径，排序。）
+- **中文字体回退**：`FontManager` 用 `SDL_IOFromConstMem` + `TTF_OpenFontIO` 从内存开
+  字体，`fonts` 缓存以 `FontInfo{name,fontsize,hdpi,vdpi,fontstyle}` 为键，
+  文本用 `TTF_RenderText_Blended` **每次现画**（`src/gui/Paragraph.cpp:295`，
+  没有缓存 `TTF_Text` 对象）→ 回退字体在渲染时生效。
+  `TTF_AddFallbackFont(font, fallback)`（SDL3_ttf 3.0+）**不接管 fallback 的所有权**，
+  且要求 fallback 与主字体**同字号同样式**。所以 P4 要：
+  1. 用第二个 family（如 `sans-cjk`）`setFontData` 注册 `fonts/NotoSansSC-Regular.otf`；
+  2. `getFont()` 里开主字体后，若 `sans-cjk` 已注册，就再开一个**同 size/DPI/style** 的
+     fallback 并 `TTF_AddFallbackFont`；fallback 的 `TTF_Font*` 要自己存起来并在
+     `~FontManager()` 里关；
+  3. 中文字体**按需**拉（只在选了 CJK 语言时），所以要有「字体晚到」的路径：
+     新增 `FontManager::addFallback(name)` 遍历已缓存的 `fonts` 逐个补挂。
+- **无 tofu 的客观断言**：新增一个导出的 C++ 函数（如
+  `font_missing_glyphs(const char* utf8)`），逐码点用 `TTF_FontHasGlyph` 查主字体与
+  各个 fallback，返回缺字数；`verify-web.js` 用它断言 catalog 的全部字符缺字数为 0。
+  （`TTF_FontHasGlyph` 只查单个字体对象，不含 fallback，所以必须主 + fallback 都查。）
 - **语言切换要重建菜单 GUI**：`Paragraph::commit_changes()` 在解析时过 `_()`
   （`src/gui/Paragraph.cpp:84-105`）。`MainMenu` 持有
   `std::unique_ptr<Desktop> menu` + 裸指针 `menuSwitch/mainMenu/newGameMenu/

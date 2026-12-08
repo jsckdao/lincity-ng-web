@@ -78,6 +78,23 @@ public:
     /** True when the user asked to quit the game. */
     bool wantsQuit() const { return state == State::QUIT; }
 
+    /**
+     * True when a game is running (and can therefore be saved).
+     */
+    bool hasGame() const;
+
+    /**
+     * Save the running game to the user data directory.
+     *
+     * The current game is written to 9_currentGameNG.scn.gz, so that it
+     * can be continued after a reload of the page.  This is called when the
+     * page is hidden or closed (see the unload handlers of
+     * scripts/web/index.html).
+     *
+     * Does nothing when no game is running.
+     */
+    void autosave();
+
     void gotoMainMenu();
 
 private:

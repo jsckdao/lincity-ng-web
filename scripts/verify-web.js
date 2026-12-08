@@ -19,6 +19,9 @@
 //   9. there is no preload any more: web/lincity-ng.data does not exist and
 //      the js file does not contain a data package; the scenarios are
 //      fetched from the web server when the user starts one of them
+//  10. the savegames and the configuration are persistent: they live in
+//      /userdata, which is mounted from IndexedDB, and they survive a
+//      reload of the page (run 4)
 //
 //   node scripts/verify-web.js [--out DIR] [--port N] [--wait SECONDS]
 //                               [--skip-slow] [--skip-fail]
@@ -208,6 +211,12 @@ function gameMenuButtonCenter() {
   const x = 4;
   return { x: x + 16, y: y + 16 };
 }
+// The "Ok" button of the options menu.  It is in the last row of the menu
+// (row 9 of 9, the rows have a relative height of 2 / 1 / 1 / ... / 1) and
+// spans the second and the third column (1 / 0.5 of the width, the first
+// column is 1.3), right aligned.  The button image is 267x62.  The position
+// was read off a screenshot of the options menu.
+const OPTIONS_OK_BUTTON = { x: 890, y: 727 };
 // The four round buttons of the minimap panel (see the comment above).
 const HELP_BUTTON = { x: 676, y: 724 };
 const STAT_BUTTON = { x: 751, y: 724 };
@@ -332,6 +341,76 @@ async function overlaySamples(page) {
 }
 
 // ---------------------------------------------------------------------------
+// The persistent user data directory.
+//
+// The game publishes the list of the files in /userdata (the configuration
+// file and the savegames) as globalThis.__lincityUserData: an array of
+// {name, bytes, mtime} objects.  The list is only pushed when it changed.
+// ---------------------------------------------------------------------------
+async function userDataList(page) {
+  return await page.evaluate(() => {
+    const l = globalThis.__lincityUserData;
+    return Array.isArray(l) ? l : [];
+  });
+}
+
+async function userDataFile(page, name) {
+  const list = await userDataList(page);
+  return list.find((e) => e && e.name === name) || null;
+}
+
+// Wait until the file list contains the given file.
+async function waitForUserDataFile(page, name, timeoutMs) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const f = await userDataFile(page, name);
+    if (f) { return f; }
+    await sleep(250);
+  }
+  return null;
+}
+
+// Wait until the modification time of the file changed.
+async function waitForUserDataChange(page, name, oldMtime, timeoutMs) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const f = await userDataFile(page, name);
+    if (f && f.mtime !== oldMtime) { return f; }
+    await sleep(250);
+  }
+  return null;
+}
+
+// The files of the user data directory, read from the file system.
+async function userDataFiles(page) {
+  return await page.evaluate(() => {
+    try {
+      return Module.FS.readdir('/userdata').filter((n) => n !== '.' && n !== '..');
+    } catch (e) {
+      return ['<error: ' + e + '>'];
+    }
+  });
+}
+
+// Wait until the canvas stops changing: the menu (or the game) has been
+// drawn.
+async function waitForStableCanvas(page, timeoutMs) {
+  let last = null, stable = 0;
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const cur = await canvasShot(page);
+    if (cur) {
+      const h = hash(cur);
+      if (h === last) { stable++; } else { stable = 0; }
+      last = h;
+      if (stable >= 3) { return true; }
+    }
+    await sleep(500);
+  }
+  return false;
+}
+
+// ---------------------------------------------------------------------------
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
   const puppeteer = loadPuppeteer();
@@ -363,6 +442,10 @@ async function overlaySamples(page) {
   const warnings = [];
   const results = { pass: [], fail: [] };
   const allRequests = [];
+  // The console of the persistence test (run 4).  It runs in its own browser
+  // instance, so that it starts with an empty IndexedDB.
+  let persistConsoleLines = [];
+  let persistErrors = [];
 
   // --- the artefacts: there is no preload any more ------------------------
   // A data file of an earlier build would still be served to the browser, so
@@ -389,28 +472,36 @@ async function overlaySamples(page) {
   let bootMusic = [];
   let httpErrors = [];
 
-  const newPage = async (name) => {
-    const page = await browser.newPage();
+  const newPage = async (name, sink, browserInstance) => {
+    // The console lines and the requests of the persistence test (run 4)
+    // are collected separately, so that they do not disturb the checks of
+    // the other runs.
+    const target = sink || {
+      consoleLines: consoleLines, errors: errors, warnings: warnings,
+      requests: allRequests, httpErrors: httpErrors,
+    };
+    const b = browserInstance || browser;
+    const page = await b.newPage();
     await installFrameCounter(page);
     await installOverlayWatcher(page);
     page.on('console', (msg) => {
       const t = msg.type();
       const text = msg.text();
-      consoleLines.push(`[${t}] ${text}`);
-      if (t === 'error') { errors.push(text); }
-      if (t === 'warning') { warnings.push(text); }
+      target.consoleLines.push(`[${t}] ${text}`);
+      if (t === 'error') { target.errors.push(text); }
+      if (t === 'warning') { target.warnings.push(text); }
     });
     page.on('pageerror', (e) => {
       const text = e.message;
-      consoleLines.push(`[pageerror] ${text}`);
-      errors.push(`pageerror: ${text}`);
+      target.consoleLines.push(`[pageerror] ${text}`);
+      target.errors.push(`pageerror: ${text}`);
     });
     page.on('requestfailed', (r) => {
       const text = `${r.url()} ${r.failure() && r.failure().errorText}`;
-      consoleLines.push(`[requestfailed] ${text}`);
+      target.consoleLines.push(`[requestfailed] ${text}`);
     });
     page.on('request', (r) => {
-      allRequests.push(r.url());
+      target.requests.push(r.url());
       // The number of the music tracks (not of the manifest) of every page
       // load: the theme only has three tracks.
       if (r.url().includes('/assets/music/') && r.url().endsWith('.ogg')) {
@@ -420,9 +511,9 @@ async function overlaySamples(page) {
     page.on('response', (r) => {
       if (r.status() >= 400) {
         const text = `${r.status()} ${r.url()}`;
-        consoleLines.push(`[http ${text}]`);
-        httpErrors.push(text);
-        errors.push(`http ${text}`);
+        target.consoleLines.push(`[http ${text}]`);
+        target.httpErrors.push(text);
+        target.errors.push(`http ${text}`);
       }
     });
     return page;
@@ -1035,6 +1126,259 @@ async function overlaySamples(page) {
     }
   }
 
+  // =========================================================================
+  // Run 4: the persistent user data directory (P3-1)
+  //
+  // The configuration file and the savegames live in /userdata, which is
+  // mounted from IndexedDB.  The test runs in its own browser instance: the
+  // profile (and with it the IndexedDB) of a new browser is empty, so the
+  // test starts with a clean user data directory.  The console lines and the
+  // requests of this run are collected separately, so that they do not
+  // disturb the checks of the other runs.
+  // =========================================================================
+  console.log('\n=== run 4: the persistence of the savegames and the configuration ===');
+  {
+    const sink = { consoleLines: [], errors: [], warnings: [], requests: [], httpErrors: [] };
+    const persistBrowser = await puppeteer.launch({
+      executablePath: chrome,
+      headless: true,
+      args,
+      defaultViewport: { width: 1200, height: 900, deviceScaleFactor: 1 },
+    });
+    const server4 = await startServer(0);
+    try {
+      const page = await newPage('run 4 (persistence)', sink, persistBrowser);
+      await page.goto(URL, { waitUntil: 'domcontentloaded', timeout: 120000 });
+      await waitForStableCanvas(page, WAIT * 1000);
+
+      // --- the first start: the user data directory is empty ----------------
+      const bootFiles = await userDataFiles(page);
+      console.log('--- /userdata on the first start ---');
+      console.log(JSON.stringify(bootFiles));
+      if (bootFiles.length === 0) {
+        results.pass.push('the user data directory is empty on the first start');
+      } else {
+        results.fail.push('the user data directory was not empty on the first start: ' + bootFiles.join(', '));
+      }
+      const bootConsole = sink.consoleLines.join('\n');
+      if (/config file does not exist/.test(bootConsole) ||
+          /creating user data directory/.test(bootConsole)) {
+        results.pass.push('the first start reported that there is no configuration yet');
+      } else {
+        results.fail.push('the first start did not report the missing configuration');
+      }
+      const mountState = await page.evaluate(() => ({
+        mount: !!window.__lincityUserDataMount,
+        persistFlush: typeof Module._persist_flush,
+        addRunDependency: typeof Module.addRunDependency,
+      }));
+      if (mountState.mount && mountState.persistFlush === 'function' &&
+          mountState.addRunDependency === 'function') {
+        results.pass.push('the user data directory is mounted from IndexedDB and the flush hook is exported');
+      } else {
+        results.fail.push('the IndexedDB mount or the flush hook is missing: ' + JSON.stringify(mountState));
+      }
+
+      // --- enter the game ----------------------------------------------------
+      const newGamePos = mainMenuButtonCenter(3);
+      const terrainPos = newGameTerrainButtonCenter(2);
+      const startPos = newGameStartButtonCenter();
+      const gameMenuPos = gameMenuButtonCenter();
+      console.log('clicking "New Game" at', newGamePos);
+      await clickAt(page, newGamePos.x, newGamePos.y);
+      console.log('clicking the "RiverDelta" terrain button at', terrainPos);
+      await clickAt(page, terrainPos.x, terrainPos.y);
+      console.log('clicking "Start" at', startPos);
+      await clickAt(page, startPos.x, startPos.y);
+      // the game needs a moment to generate the city and to load the textures
+      const gameDeadline = Date.now() + 120000;
+      while (Date.now() < gameDeadline) {
+        if (!(await overlayVisible(page))) { break; }
+        await sleep(500);
+      }
+      await sleep(2000);
+
+      // --- the unload handler saves the running game -------------------------
+      const savegame = '9_currentGameNG.scn.gz';
+      const configFile = 'lincityconfig.xml';
+      const beforeFlush = await userDataFile(page, savegame);
+      console.log('dispatching the pagehide event');
+      await page.evaluate(() => {
+        window.dispatchEvent(new Event('pagehide'));
+      });
+      const saved = await waitForUserDataFile(page, savegame, 30000);
+      if (saved) {
+        results.pass.push(`the pagehide handler saved the running game (${savegame}, ${saved.bytes} bytes)`);
+      } else {
+        results.fail.push(`the pagehide handler did not save the running game (${savegame})`);
+      }
+      if (saved && beforeFlush) {
+        results.fail.push('the savegame existed before the pagehide handler was called');
+      }
+      const savedConfig = await waitForUserDataFile(page, configFile, 30000);
+      if (savedConfig) {
+        results.pass.push(`the pagehide handler saved the configuration (${configFile}, ${savedConfig.bytes} bytes)`);
+      } else {
+        results.fail.push(`the pagehide handler did not save the configuration (${configFile})`);
+      }
+
+      // --- "Game Menu" writes the savegame again -----------------------------
+      const mtimeBefore = saved ? saved.mtime : null;
+      console.log('clicking the "Game Menu" button at', gameMenuPos);
+      await clickAt(page, gameMenuPos.x, gameMenuPos.y);
+      await sleep(4000);
+      const rewritten = await waitForUserDataChange(page, savegame, mtimeBefore, 30000);
+      if (rewritten) {
+        results.pass.push(`the "Game Menu" wrote the savegame again (${savegame}, new modification time)`);
+      } else {
+        results.fail.push(`the "Game Menu" did not write the savegame again (${savegame})`);
+      }
+
+      // --- the options menu writes the configuration -------------------------
+      const configBefore = savedConfig ? savedConfig.mtime : null;
+      const optionsPos = mainMenuButtonCenter(6);
+      console.log('clicking "Options" at', optionsPos);
+      await clickAt(page, optionsPos.x, optionsPos.y);
+      await sleep(2000);
+      console.log('clicking "Ok" at', OPTIONS_OK_BUTTON);
+      await clickAt(page, OPTIONS_OK_BUTTON.x, OPTIONS_OK_BUTTON.y);
+      await sleep(2000);
+      const configRewritten = await waitForUserDataChange(page, configFile, configBefore, 30000);
+      if (configRewritten) {
+        results.pass.push(`the options menu wrote the configuration (${configFile}, new modification time)`);
+      } else {
+        results.fail.push(`the options menu did not write the configuration (${configFile})`);
+      }
+
+      // --- the visibilitychange handler saves as well -------------------------
+      const configMtime = configRewritten ? configRewritten.mtime : null;
+      console.log('dispatching the visibilitychange event');
+      await page.evaluate(() => {
+        Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+      const configFlushed = await waitForUserDataChange(page, configFile, configMtime, 30000);
+      if (configFlushed) {
+        results.pass.push('the visibilitychange handler saved the configuration again');
+      } else {
+        results.fail.push('the visibilitychange handler did not save the configuration');
+      }
+
+      // --- wait for the synchronisation with IndexedDB -----------------------
+      // The automatic persistence of IDBFS is asynchronous; give it some time
+      // before the page is reloaded.
+      await sleep(3000);
+      const listBefore = await userDataList(page);
+      console.log('--- the file list before the reload ---');
+      console.log(JSON.stringify(listBefore, null, 2));
+      fs.writeFileSync(path.join(OUT, 'userdata-list.txt'),
+        '--- the file list before the reload ---\n' +
+        JSON.stringify(listBefore, null, 2) + '\n');
+
+      // --- reload the page ---------------------------------------------------
+      const consoleMark = sink.consoleLines.length;
+      const requestMark = sink.requests.length;
+      const errorMark = sink.errors.length;
+      const httpMark = sink.httpErrors.length;
+      await page.reload({ waitUntil: 'domcontentloaded', timeout: 120000 });
+      await waitForStableCanvas(page, WAIT * 1000);
+      const reloadConsole = sink.consoleLines.slice(consoleMark).join('\n');
+      const reloadRequests = sink.requests.slice(requestMark)
+        .map((u) => u.replace(`http://127.0.0.1:${PORT}/`, ''));
+      console.log('--- the console after the reload ---');
+      for (const l of sink.consoleLines.slice(consoleMark)) { console.log('  ' + l); }
+
+      if (!/config file does not exist/.test(reloadConsole)) {
+        results.pass.push('the configuration was read back after the reload (no "config file does not exist")');
+      } else {
+        results.fail.push('the configuration was NOT read back after the reload');
+      }
+      const listAfter = await userDataList(page);
+      console.log('--- the file list after the reload ---');
+      console.log(JSON.stringify(listAfter, null, 2));
+      fs.writeFileSync(path.join(OUT, 'userdata-list.txt'),
+        fs.readFileSync(path.join(OUT, 'userdata-list.txt'), 'utf8') +
+        '\n--- the file list after the reload ---\n' +
+        JSON.stringify(listAfter, null, 2) + '\n');
+      const namesAfter = listAfter.map((e) => e.name);
+      for (const needed of [savegame, configFile]) {
+        if (namesAfter.includes(needed)) {
+          results.pass.push(`the file list after the reload contains ${needed}`);
+        } else {
+          results.fail.push(`the file list after the reload does NOT contain ${needed}: ${namesAfter.join(', ')}`);
+        }
+      }
+      const savegameAfter = listAfter.find((e) => e.name === savegame);
+      if (savegameAfter && savegameAfter.bytes > 0) {
+        results.pass.push(`the savegame survived the reload (${savegameAfter.bytes} bytes)`);
+      } else {
+        results.fail.push('the savegame did not survive the reload');
+      }
+      if (reloadRequests.includes('assets/gui/mainmenu.xml')) {
+        results.pass.push('the assets are still fetched from the web server after the reload');
+      } else {
+        results.fail.push('the assets were NOT fetched after the reload');
+      }
+      const reloadHttpErrors = sink.httpErrors.slice(httpMark)
+        .filter((e) => !e.includes('favicon.ico'));
+      if (reloadHttpErrors.length) {
+        results.fail.push('the reload produced HTTP errors: ' + reloadHttpErrors.join(', '));
+      } else {
+        results.pass.push('the reload produced no HTTP error (except the favicon of the browser)');
+      }
+      // The console message of a 404 does not contain the URL, so the HTTP
+      // errors above are the ones that matter; here only the messages that
+      // are neither known nor covered by them are reported.
+      const reloadErrors = sink.errors.slice(errorMark).filter((e) =>
+        !e.includes('favicon.ico') &&
+        !e.includes('Failed to load resource') &&
+        !e.includes('config file does not exist') &&
+        !e.includes('there is no app data directory') &&
+        !e.includes('The assets are fetched from the web server') &&
+        !e.includes('starting LinCity-NG') &&
+        !e.includes('the main menu is ready'));
+      if (reloadErrors.length) {
+        results.fail.push('the reload produced unexpected errors: ' + reloadErrors.join(', '));
+      } else {
+        results.pass.push('the reload produced no unexpected error');
+      }
+
+      // --- clean up: the files must not stay behind --------------------------
+      await page.evaluate(() => {
+        try {
+          for (const n of Module.FS.readdir('/userdata')) {
+            if (n === '.' || n === '..') { continue; }
+            try { Module.FS.unlink('/userdata/' + n); } catch (e) { /* ignore */ }
+          }
+        } catch (e) { /* ignore */ }
+        const mount = window.__lincityUserDataMount;
+        if (mount && Module.IDBFS && Module.IDBFS.syncfs && mount.mount) {
+          Module.IDBFS.syncfs(mount.mount, false, function (err) {
+            if (err) { console.warn('[idbfs] the cleanup failed: ' + err); }
+          });
+        }
+      });
+      await sleep(3000);
+      const cleaned = await userDataFiles(page);
+      if (cleaned.length === 0) {
+        results.pass.push('the user data directory was cleaned up after the test');
+      } else {
+        results.fail.push('the user data directory was not cleaned up: ' + cleaned.join(', '));
+      }
+
+      await page.close();
+    } finally {
+      server4.kill();
+      await persistBrowser.close();
+    }
+    console.log('--- the console of run 4 ---');
+    for (const l of sink.consoleLines) { console.log('  ' + l); }
+    console.log('--- the requests of run 4 ---');
+    for (const u of sink.requests) { console.log('  ' + u.replace(`http://127.0.0.1:${PORT}/`, '')); }
+    persistConsoleLines = sink.consoleLines;
+    persistErrors = sink.errors;
+  }
+
   // --- the music of the whole session ------------------------------------
   // The theme has three tracks.  Only the tracks that are played are
   // fetched, and a track is only fetched once per page load (the decoded
@@ -1118,6 +1462,12 @@ async function overlaySamples(page) {
   out.push('');
   out.push(`================ console warnings (${warnings.length}) ================`);
   for (const w of warnings) { out.push('  ' + w); }
+  out.push('');
+  out.push(`================ console of the persistence test (run 4) ================`);
+  out.push(...persistConsoleLines);
+  out.push('');
+  out.push(`================ errors of the persistence test (${persistErrors.length}) ================`);
+  for (const e of persistErrors) { out.push('  ' + e); }
   out.push('');
   out.push('================ full console log ================');
   out.push(...consoleLines);

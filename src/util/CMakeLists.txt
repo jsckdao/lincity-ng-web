@@ -36,4 +36,13 @@ target_include_directories(assets INTERFACE ..)
 add_library(ptrutil INTERFACE ptrutil.hpp)
 target_include_directories(ptrutil INTERFACE ..)
 
+# The list of the files in the user data directory (the configuration file
+# and the savegames) is published to the browser, so that the savegames can
+# be listed, exported and imported.  See src/util/UserData.hpp.
+add_library(userdata STATIC
+  UserData.cpp
+  UserData.hpp
+)
+target_include_directories(userdata INTERFACE ..)
+
 include_directories(.)

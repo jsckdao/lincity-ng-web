@@ -168,7 +168,117 @@ window.__lincityAssetsBusy = function (label) {
   overlay.style.display = 'flex';
   overlay.classList.remove('hidden');
 };
+
+// ---------------------------------------------------------------------------
+// The persistent user data directory.
+//
+// The user data directory (/userdata) holds the configuration file and the
+// savegames.  It is mounted from IndexedDB (IDBFS) before the game starts,
+// so that the configuration of the last session is found and the savegames
+// survive a reload of the page.
+//
+// The mount is created with "autoPersist": every file that is written is
+// pushed into IndexedDB automatically (the writes of one frame are batched
+// into one synchronisation).
+//
+// The preRun hook runs before main(), and the run dependency keeps main()
+// from starting before the savegames and the configuration have been read
+// back from IndexedDB.
+// ---------------------------------------------------------------------------
+window.Module = {
+  preRun: [function () {
+    var fs = Module.FS;
+    var mount = null;
+    try {
+      try { fs.mkdir('/userdata'); } catch (e) { /* it exists already */ }
+      mount = fs.mount(Module.IDBFS,
+                       { root: '/userdata', autoPersist: true },
+                       '/userdata');
+      window.__lincityUserDataMount = mount;
+    } catch (e) {
+      console.warn('[idbfs] could not mount the user data directory: ' + e);
+    }
+    // The run dependency has to be removed in every case: when it is not,
+    // main() would never run and the page would stay black.
+    var canWait = typeof Module.addRunDependency === 'function' &&
+                  typeof Module.removeRunDependency === 'function';
+    if (canWait) { Module.addRunDependency('idbfs'); }
+    var finished = false;
+    var finish = function (err) {
+      if (finished) { return; }
+      finished = true;
+      if (err) { console.warn('[idbfs] populate failed: ' + err); }
+      if (canWait) { Module.removeRunDependency('idbfs'); }
+    };
+    if (!mount) { finish(null); return; }
+    try {
+      // populate: read the savegames and the configuration of the last
+      // session back into the file system.
+      fs.syncfs(true, function (err) { finish(err); });
+    } catch (e) {
+      console.warn('[idbfs] populate threw: ' + e);
+      finish(null);
+    }
+  }]
+};
 </script>
 <script src="lincity-ng.js"></script>
+<script>
+// ---------------------------------------------------------------------------
+// Save the game when the page is hidden or closed.
+//
+// The automatic persistence of IDBFS is done with a timer, and a timer does
+// not fire any more when the page is unloaded.  The handlers below
+// therefore write the current game and the configuration and then
+// synchronise the file system with IndexedDB directly.
+//
+// This script has to be after lincity-ng.js: Module._persist_flush only
+// exists once the wasm module has been instantiated.
+// ---------------------------------------------------------------------------
+window.__lincityFlush = function () {
+  if (window.__lincityFlushing) { return; }
+  window.__lincityFlushing = true;
+  try {
+    if (typeof Module._persist_flush === 'function') {
+      Module._persist_flush();
+    }
+  } catch (e) {
+    console.warn('[persist] the flush failed: ' + e);
+  }
+  var mount = window.__lincityUserDataMount;
+  try {
+    // A queued (but not yet started) automatic persistence: cancel it, the
+    // synchronisation below does the same work.
+    var state = mount && mount.mount ? mount.mount.idbPersistState : 0;
+    if (typeof state === 'number' && state !== 0) {
+      clearTimeout(state);
+      mount.mount.idbPersistState = 0;
+    }
+  } catch (e) { /* nothing to do */ }
+  try {
+    var done = function (err) {
+      if (err) { console.warn('[idbfs] the synchronisation failed: ' + err); }
+    };
+    if (Module.IDBFS && Module.IDBFS.syncfs && mount && mount.mount) {
+      // The mount is synchronised directly: FS.syncfs() synchronises every
+      // mount and complains (with a console error) when another
+      // synchronisation is still running.
+      Module.IDBFS.syncfs(mount.mount, false, done);
+    } else if (Module.FS && Module.FS.syncfs) {
+      Module.FS.syncfs(false, done);
+    }
+  } catch (e) {
+    console.warn('[idbfs] the synchronisation threw: ' + e);
+  }
+  // The next flush is allowed in the next tick.
+  setTimeout(function () { window.__lincityFlushing = false; }, 0);
+};
+
+document.addEventListener('visibilitychange', function () {
+  if (document.hidden) { window.__lincityFlush(); }
+});
+window.addEventListener('pagehide', window.__lincityFlush);
+window.addEventListener('beforeunload', window.__lincityFlush);
+</script>
 </body>
 </html>

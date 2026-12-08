@@ -642,6 +642,29 @@ MainMenu::changeLanguage(bool next) {
 }
 #endif
 
+bool
+MainMenu::hasGame() const {
+  return game && state == State::GAME;
+}
+
+void
+MainMenu::autosave() {
+  if(!hasGame())
+    return;
+  try {
+    saveCityNG(game->getWorld(),
+      getConfig()->userDataDir.get() / "9_currentGameNG.scn.gz");
+  }
+  catch(const std::exception& err) {
+    // The save must not escape into the JavaScript caller: the unload
+    // handlers of the page shell cannot handle an exception.
+    fmt::println(stderr, "warning: could not save the game: {}", err.what());
+  }
+  catch(...) {
+    fmt::println(stderr, "warning: could not save the game");
+  }
+}
+
 void
 MainMenu::quitButtonClicked(Button *) {
   getSound()->playSound( "Click" );

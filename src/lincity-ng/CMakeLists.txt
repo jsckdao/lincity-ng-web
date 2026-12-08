@@ -53,6 +53,7 @@ target_link_libraries(lincity-ng
   fmt::fmt
   xmlutil
   ptrutil
+  userdata
 )
 
 include_directories(.)

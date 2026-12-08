@@ -189,10 +189,15 @@ add_link_options(
   "-sALLOW_MEMORY_GROWTH=1"
   "-sENVIRONMENT=${LINCITYNG_WEB_ENVIRONMENT}"
   "-lidbfs.js"
-  "-sEXPORTED_RUNTIME_METHODS=FS,IDBFS,HEAPU8,UTF8ToString,stringToNewUTF8"
+  # addRunDependency / removeRunDependency are needed by the preRun hook of
+  # scripts/web/index.html: the game must not start before the savegames and
+  # the configuration have been read back from IndexedDB.
+  "-sEXPORTED_RUNTIME_METHODS=FS,IDBFS,HEAPU8,UTF8ToString,stringToNewUTF8,addRunDependency,removeRunDependency"
   # _asset_on_ready and _asset_on_error are called by the JavaScript side of
-  # the asset bridge (see src/util/AssetManager.cpp).
-  "-sEXPORTED_FUNCTIONS=_main,_malloc,_free,_asset_on_ready,_asset_on_error"
+  # the asset bridge (see src/util/AssetManager.cpp).  _persist_flush is
+  # called when the page is hidden or closed: it saves the current game and
+  # the configuration (see src/lincity-ng/main.cpp).
+  "-sEXPORTED_FUNCTIONS=_main,_malloc,_free,_asset_on_ready,_asset_on_error,_persist_flush"
 )
 
 

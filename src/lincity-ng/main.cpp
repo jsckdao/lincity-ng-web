@@ -38,6 +38,7 @@
 
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>         // for emscripten_set_main_loop, ...
+#include <emscripten/emscripten.h>  // for EMSCRIPTEN_KEEPALIVE
 #endif
 
 #include "Config.hpp"            // for Config, getConfig
@@ -48,6 +49,7 @@
 #include "config.h"              // for HAVE_NL_MSG_CAT_CNTR, PACKAGE_NAME, ...
 #include "gui/FontManager.hpp"   // for fontManager
 #include "util/AssetManager.hpp"  // for assets::init, assets::loadTree, ...
+#include "util/UserData.hpp"      // for userdata::scan
 #include "util/gettextutil.hpp"  // for _
 
 #if LIBXML_VERSION < 21400
@@ -82,6 +84,11 @@ static MainMenu* theMenu = nullptr;
  */
 static void
 app_frame() {
+  // Publish the list of the files in the user data directory (the
+  // savegames and the configuration).  The list is only pushed when it
+  // changed, so this is cheap.
+  userdata::scan();
+
   // Run the completion callbacks of the asset layer.  They may create GUI
   // components, so they have to run in the main loop and not in the middle
   // of a fetch callback.
@@ -125,6 +132,37 @@ app_frame() {
 #ifdef __EMSCRIPTEN__
     emscripten_cancel_main_loop();
 #endif
+  }
+}
+
+/*
+ * Save the game and the configuration.
+ *
+ * This is called by the page shell when the page is hidden or closed (see
+ * the unload handlers of scripts/web/index.html): the automatic
+ * persistence of IDBFS uses a timer, and a timer does not fire any more
+ * when the page goes away.  The game is saved here and the file system is
+ * synchronised with IndexedDB by the caller.
+ *
+ * The function has to be safe to call at any time: the main menu does not
+ * exist yet before the game has started, and the configuration is created
+ * in main().
+ */
+extern "C" EMSCRIPTEN_KEEPALIVE void
+persist_flush() {
+  if(theMenu)
+    theMenu->autosave();
+  if(configPtr) {
+    try {
+      configPtr->save();
+    }
+    catch(const std::exception& err) {
+      fmt::println(stderr,
+        "warning: could not save the configuration: {}", err.what());
+    }
+    catch(...) {
+      fmt::println(stderr, "warning: could not save the configuration");
+    }
   }
 }
 

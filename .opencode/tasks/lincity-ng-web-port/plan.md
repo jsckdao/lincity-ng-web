@@ -109,8 +109,142 @@ C++ AssetManager ──request(path)──▶ asset_bridge.js ──fetch()─�
 
 产物：`web/index.html`、`web/lincity.js`、`web/lincity.wasm`、`web/assets/**`。
 
-## 五、风险与应对
+### 四·补：P2-b2 子计划（音效 / 音乐 / 剧本按需 + 彻底移除 preload）
 
+P2-b1 已把瓦片移出 preload，`web/lincity-ng.data` 从 45.7MB 降到 23.6MB，剩下
+`sounds`(14MB) / `music`(8.4MB) / `opening`(712KB) 三个目录。P2-b2 分三个可独立
+构建 + 验证的子任务依次执行，**每个子任务都把自己负责的目录从 `PRELOAD_DIRS`
+里删掉**，用"删掉后游戏必须仍然正常"作为硬性强制函数（否则 preload 还在时，
+代码偷偷回退到文件系统也测不出来）。
+
+| 子任务 | 内容 | 关键设计 |
+|---|---|---|
+| **P2-b2-1 音效按需** | `Sound::loadWaves()` 不再一次性 `MIX_LoadAudio` 138 个 WAV | ① `Sound` 构造函数**不再碰任何资源**（现在 `new Sound()` 在 `main()` 里、**早于 `assets::init()`**，必须拆出 `Sound::loadAssets()` 由 `bootstrap()` 在 `assets::init()` 之后调用）；② 启动时只 fetch 4KB 的 `sounds/sounds.xml` 清单，解析成"名字 → asset key 列表"和"ResourceGroup → key 列表"，**不加载音频**；③ `playSound`/`playASound` 时若未解码则 `assets::request()` + 跳过本次播放（**不做延迟播放**，否则模拟里会一次性爆出一串声音）；④ 清单解析后立刻预取**全局作用域**的声音（`Click`/`Build`/`Raze`/`Rocket*`，共 7 个小文件）以免菜单第一次点击无声；⑤ 解码用 `MIX_LoadAudio_IO(mixer, SDL_IOFromConstMem(...), /*predecode=*/true, /*closeio=*/true)`，**解码后立刻 `assets::release(key)`**；⑥ **必须修 UB**：`Transport::playSound()` 的 `rand()%num_sounds`（`num_sounds = chunks.size()/2`）在 size 为 0 或 1 时是除零；`playASound(nullptr)` 必须安全（现在 `loadWaves` 会把 nullptr 塞进 `chunks`） |
+| **P2-b2-2 音乐按需** | `loadMusicTheme()` + `playMusic()` 改内存/异步 | ① `music/<theme>/<theme>.xml`（602B）走 `assets` + `xmlpp::TextReader(const char*, size_t)` 内存构造函数，`song::filename` 改存 **asset key**；② `playMusic()` 变异步：`assets::request(key)` → `whenSettled` → `MIX_LoadAudio_IO(mixer, io, /*predecode=*/false, /*closeio=*/true)` → `MIX_SetTrackAudio` + `MIX_PlayTrack`；③ **必须用 `musicGeneration` 计数器**丢弃过期的到达回调（用户连点"下一首"时旧 OGG 还在路上）；④ 音乐预加载顺序见下方"已确认的 SDL_mixer 行为" |
+| **P2-b2-3 剧本按需 + 移除 preload** | `opening/*.scn.gz` 按需 + 删掉 `--preload-file` | ① `MainMenu::newGameStartButtonClicked()` 选中 `File0..File5` 时不再同步 `loadCityNG(path)`，改为 fetch → 写 **MEMFS 临时文件**（`/tmp`，不要写 `userDataDir`，P3 那里是 IDBFS，会把 700KB 同步进 IndexedDB）→ 复用现有 `World::load()`（它用 `gzopen`，改造面最小）；② 用 `assets::notifyUiBusy()` 显示覆盖层，失败要回退到菜单而不是卡死；③ 彻底删除 `LINCITYNG_WEB_PRELOAD_ASSETS` / `LINCITYNG_WEB_PRELOAD_DIRS` / `--preload-file` 与 `build-web.sh` 的 `--preload/--no-preload/--preload-dirs`，`web/lincity-ng.data` 消失；④ 更新 `scripts/verify-web.js` 的预期 |
+
+#### 已确认的 SDL_mixer 行为（读 `wasm-deps/src/SDL3_mixer/src/SDL_mixer.c:1023-1183` 得出）
+
+`MIX_LoadAudioWithProperties()` 在 `ondemand=false`（默认）时，无论 `predecode` 真假
+都会用 `SDL_LoadFile_IO(io, &precachelen, false)` **把整个压缩文件拷进 `audio->precache`**，
+然后在 `closeio` 为真时 `SDL_CloseIO(origio)`。因此：
+
+- `closeio=true` 对流式（`predecode=false`）是**安全的**，SDL_mixer 自己就是这么用的
+  （`MIX_LoadAudio()` 文件版无条件传 `closeio=true`）。
+- **`MIX_LoadAudio_IO` 返回后就可以 `assets::release(key)`** —— 字节已被拷进
+  `audio->precache`，不存在"流式播放期间还要读原 buffer"的生命周期耦合。
+- 音乐沿用 `predecode=false`（内存里只放一份压缩数据 2~3.7MB），音效沿用
+  `predecode=true`（WAV 本来就是 PCM，解码后即可释放原字节）。
+- `mixer` 参数可以传 NULL（"SDL_mixer will set reasonable defaults"），但我们有自己的
+  `Sound::mixer`，直接传它更一致。
+
+#### 已确认的 `AssetManager` 行为（P2-b2 直接依赖）
+
+- `release(key)` 会 `ready=false` 且**不清 `failed`**；`inflight` 在 settle 时已被清成
+  `false`（`asset_on_ready`/`asset_on_error` 都做 `e.inflight = false`）。所以
+  **release 之后再次 `request(key)` 会重新 fetch** —— 音效/音乐必须自己在 C++ 侧记
+  "这个 key 已经解码成 `MIX_Audio` 了"，否则会反复重新下载。
+- `request()` 对 `ready || failed || inflight` 的 key 直接早退（幂等）。
+- `whenSettled(key, cb)` 在 key 已 settle 时**立刻**排队回调（下一个 `tick()` 执行），
+  否则挂到 `g_settleWaiters[key]`。
+- `assets::tick()` 在 `app_frame()` 开头调用，回调里可以安全地创建/销毁对象。
+- `assets::exists(key)` 查 `assets.idx` 清单 —— **发请求前用它过滤，避免必 404**。
+
+### 四·补二：P3（IndexedDB 存档）设计要点 —— 已核实
+
+**核心机制：`Module.preRun` + `addRunDependency`/`removeRunDependency`**
+
+已确认产物 `web/lincity-ng.js` 里：
+- `var Module=typeof Module!=="undefined"?Module:{};` → 在 `index.html` 的内联 `<script>`
+  里先定义 `window.Module = { preRun: [...] }` 再加载 `lincity-ng.js` 是可行的。
+- `Module["addRunDependency"]` / `Module["removeRunDependency"]` **已经被 emscripten
+  自动导出**（`Module["addRunDependency"]=addRunDependency`），不需要加
+  `EXPORTED_RUNTIME_METHODS`。
+- `run()` 的顺序是 `preRun(); if(runDependencies) await resolveRunDependencies();
+  ... initRuntime(); ... callMain(args);` —— **run dependency 会被 await，
+  `main()` 一定在 IDBFS populate 之后才跑**。这正好解决"必须在 `Config::init()`
+  之前挂好 IDBFS"的硬约束。
+- `Module.FS` / `Module.IDBFS` 已在 `EXPORTED_RUNTIME_METHODS` 里（27 处 `IDBFS`、
+  6 处 `syncfs`）。
+
+所以 P3 不需要改 `main()` 的顺序，只需要在 `scripts/web/index.html` 里加：
+
+```js
+window.Module = {
+  preRun: [function () {
+    var fs = Module.FS;
+    try { fs.mkdir('/userdata'); } catch (e) { /* 已存在 */ }
+    fs.mount(Module.IDBFS, { root: '/userdata' }, '/userdata');
+    Module.addRunDependency();
+    fs.syncfs(true, function (err) {          // populate：读回上次的存档与配置
+      if (err) { console.warn('[idbfs] populate failed: ' + err); }
+      Module.removeRunDependency();
+    });
+  }]
+};
+```
+
+其余要点：
+- **写回**：`Config::save()`（`xmlNewTextWriterFilename` 直写文件）、
+  `saveCityNG()`、`Game::backToMainMenu()`（写 `9_currentGameNG.scn.gz`）之后都要
+  `FS.syncfs(false, cb)`。建议加一个 C++ 侧的 `persist()`（EM_JS 调
+  `FS.syncfs(false, ...)`），在主循环里"有脏标记就 sync"，并用
+  `visibilitychange` / `beforeunload` 兜底。
+- **不要**把剧本临时文件写进 `/userdata`（P2-b2-3 已规定写 `/tmp`），否则 700KB 会
+  被同步进 IndexedDB。
+- `Config::init()` 已有 `if(!is_directory(userDataDir)) create_directories(...)`
+  （`src/lincity-ng/Config.cpp:379-383`），IDBFS 挂载后目录必然存在，不会冲突。
+- 导出/导入：导出 = 读 `/userdata/*.scn.gz` → Blob → `<a download>`；导入 = `<input
+  type=file>` → 写进 `/userdata` → `syncfs(false)`。格式保持 `.scn.gz`，桌面版可读。
+
+### 四·补三：P4（多语言）设计要点 —— 已核实
+
+**i18n 现状**
+- `src/util/gettextutil.hpp` 是 web 桩：`_()` 有 `const char*` 和 `const std::string&`
+  两个 `static` 重载（**每个 TU 一份**），`N_(MSG)` 是宏，`ngettext(singular,
+  plural, n)` 只按 `n==1` 二分。
+- 调用量：**227 处 `_()`**、**258 处 `N_()`**、**2 处真实 `ngettext`**（都在
+  `src/lincity-ng/GameView.cpp:1480` 与 `:1487`）。
+- GUI XML 里 `translatable="yes"` 的文本在**解析时**过一次 `_()`：
+  `src/gui/Paragraph.cpp:85-105` 的 `commit_changes()` 会 `text = _(text)`，
+  并且会保留/还原首尾空格。
+  → **运行时切换语言必须重新解析 GUI**。上游在
+  `src/lincity-ng/MainMenu.cpp:770-782` 留了 TODO（`// TODO: re-parse GUI to update
+  translatable text`），目前的行为是弹一个 "Restart Required" 对话框。P4 要把
+  它换成真的重建。
+- `MainMenu.cpp:289-307`（`#if ENABLE_NLS`）靠扫 `appDataDir/locale` 目录列语言，
+  再硬编码加 `autodetect` 与 `en`；`MainMenu::changeLanguage()`（`:615-638`）调
+  `setLang()`。`HelpWindow.cpp:130` 用 `getLang()` 选帮助文档语言。
+- `main.cpp` 里 `setLang()` / `getLang()` 目前是空桩（`getLang()` 返回 `"C"`）。
+- `data/gui/options.xml:144-169` 的语言选择 UI 包在 `<if-NLS value="enabled">` 里，
+  `scripts/prepare-assets.sh` 默认 `NLS=disabled` 会把它剥掉（脚本内置断言）。
+
+**翻译数据**
+- `data/locale/*.po` 共 19 个语言，**都是 2007~2013 年的老文件**（`zh_CN.po` 头部
+  `POT-Creation-Date: 2007-12-19`）。`zh_CN.po`：462 个 `msgid`、446 个非空
+  `msgstr`、5 个 fuzzy —— 是所有语言里 msgid 最多的。
+- **没有 `.pot` 模板**（桌面构建用 `mk/cmake/modules/TranslateTarget.cmake`
+  在构建期生成，现在已是孤儿文件）。P4 必须自己生成：
+  - C++：`xgettext --keyword='_:1' --keyword='N_:1' --keyword='ngettext:1,2' -o
+    lincity-ng.pot <src/**/*.cpp,*.hpp>`
+  - GUI XML：`xgettext --its=data/gui/gui.its -o gui.pot <data/gui/**/*.xml>`
+    （`data/gui/gui.its` 的规则是 `//*[@translatable='yes'] → translate="yes"`，
+    其余 `translate="no"`）
+  - 合并后 `msgmerge data/locale/zh_CN.po lincity-ng.pot -o zh_CN.merged.po`
+- 工具齐备：`/opt/homebrew/bin/{msgfmt,msgmerge,xgettext}`。
+
+**字体**
+- `data/fonts/sans.ttf`（619KB）是唯一字体族 `sans`，**CJK 字形为 0**。
+- 已有可用素材：`wasm-deps/spike/assets/NotoSansSC-Regular.otf`（8.3MB，31036
+  glyphs / 30890 cmap 条目，name 表确认
+  `© 2014-2021 Adobe`、`SIL Open Font License 1.1`、许可 URL
+  `http://scripts.sil.org/OFL`）→ **可以合法打包，但必须随附 OFL 许可文本**。
+- 子集化工具齐备：Python `fontTools 4.60.2`（可编程子集化）、
+  `/opt/homebrew/bin/hb-subset`。
+- `TTF_AddFallbackFont(font, fallback)` 已在 P0-d spike 验证可行（OTF/CFF 也能用）。
+- `TTF_FontHasGlyph(font, cp)` 会跟随 fallback 链 → 做成"中文无 tofu"的回归检查。
+
+## 五、风险与应对
 | 风险 | 应对 |
 |---|---|
 | SDL3_image / SDL3_mixer 无 emscripten port | P0 验证；不通则改浏览器 `createImageBitmap` 解码 + WebAudio 播放 |

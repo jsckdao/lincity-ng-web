@@ -26,6 +26,7 @@
 #include <memory>               // for unique_ptr
 #include <stdexcept>            // for runtime_error
 #include <utility>              // for move
+#include <vector>               // for vector
 #include <cmath>
 
 #include "Button.hpp"           // for Button
@@ -40,6 +41,7 @@
 #include "SwitchComponent.hpp"  // for SwitchComponent
 #include "Window.hpp"           // for Window
 #include "WindowManager.hpp"    // for WindowManager
+#include "util/AssetManager.hpp" // for assets::loadTree, assets::toKey
 #include "util/ptrutil.hpp"     // for dynamic_unique_cast
 
 WindowManager *DialogBuilder::defaultWm = nullptr;
@@ -90,8 +92,9 @@ DialogBuilder::imageFile(const std::filesystem::path& image) {
   if(!_image) {
     _image.reset(new Image());
   }
-  _image->setFile(image);
-  _image->resize(50, INFINITY);
+  // The image is fetched from the web server together with the document of
+  // the dialog; it is set in build().
+  _imagePath = assets::toKey(image);
 
   return *this;
 }
@@ -133,6 +136,32 @@ DialogBuilder::onNo(std::function<void()> callback) {
 
 void
 DialogBuilder::build() {
+  // The dialog is built asynchronously: the document and the image are
+  // fetched from the web server first.  The builder is usually a temporary,
+  // so its state is moved into a shared object.
+  std::shared_ptr<BuildState> state = std::make_shared<BuildState>();
+  state->titleText = _titleText;
+  state->message = std::move(_message);
+  state->image = std::move(_image);
+  state->imagePath = _imagePath;
+  state->buttonSet = _buttonSet;
+  state->windowManager = _windowManager;
+  state->okCallbacks = std::move(okCallbacks);
+  state->yesCallbacks = std::move(yesCallbacks);
+  state->noCallbacks = std::move(noCallbacks);
+
+  std::vector<std::string> extraAssets;
+  if(!state->imagePath.empty()) {
+    extraAssets.push_back(state->imagePath);
+  }
+
+  assets::loadTree("gui/dialog.xml", extraAssets, [state]() {
+      state->build();
+  });
+}
+
+void
+DialogBuilder::BuildState::build() {
   std::unique_ptr<Window> dialog = dynamic_unique_cast<Window>(
     loadGUIFile("gui/dialog.xml"));
   Paragraph *title = dynamic_cast<Paragraph *>(dialog->findComponent("title"));
@@ -141,23 +170,27 @@ DialogBuilder::build() {
   SwitchComponent *buttonSwitch = dynamic_cast<SwitchComponent *>(
     dialog->findComponent("buttons"));
 
-  title->setText(_titleText);
+  title->setText(titleText);
 
-  messageChild->setComponent(std::move(_message));
+  messageChild->setComponent(std::move(message));
 
-  if(_image) {
-    imageChild->setComponent(std::move(_image));
+  if(image) {
+    if(!imagePath.empty()) {
+      image->setFile(std::filesystem::path(imagePath));
+      image->resize(50, INFINITY);
+    }
+    imageChild->setComponent(std::move(image));
   }
 
-  if(!_windowManager)
-    _windowManager = defaultWm;
-  if(!_windowManager)
+  if(!windowManager)
+    windowManager = defaultWm;
+  if(!windowManager)
     throw std::runtime_error("no window manager to display dialog");
 
   std::function<void(Button *)> closeAction =
-    std::bind(&WindowManager::removeWindow, _windowManager, dialog.get());
+    std::bind(&WindowManager::removeWindow, windowManager, dialog.get());
 
-  switch(_buttonSet) {
+  switch(buttonSet) {
   case DialogBuilder::ButtonSet::OK: {
     buttonSwitch->switchComponent("ok-buttonset");
 
@@ -190,7 +223,7 @@ DialogBuilder::build() {
   }
 
   dialog->resize(dialog->getWidth(), dialog->getHeight()); // force relayout
-  _windowManager->addWindow(std::move(dialog));
+  windowManager->addWindow(std::move(dialog));
 }
 
 void

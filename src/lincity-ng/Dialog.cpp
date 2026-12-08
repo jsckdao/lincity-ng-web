@@ -60,6 +60,7 @@
 #include "lincity/stats.hpp"                // for Stats, Stat
 #include "lincity/util.hpp"                 // for current_year, current_month
 #include "lincity/world.hpp"                // for World, Map, MapTile
+#include "util/AssetManager.hpp"            // for assets::loadTree
 #include "util/gettextutil.hpp"             // for _
 #include "util/ptrutil.hpp"                 // for dynamic_unique_cast
 
@@ -83,10 +84,10 @@ Dialog::Dialog(Game& game, int type)
     initDialog();
     switch( type ){
         case ASK_COAL_SURVEY:
-            coalSurvey();
+            loadDialog("gui/dialogs/coal_survey_yn.xml", type);
             break;
         case GAME_STATS:
-            gameStats();
+            loadDialog("gui/dialogs/gamestats.xml", type);
             break;
         default:
             std::stringstream msg;
@@ -101,19 +102,50 @@ Dialog::Dialog(Game& game, int type, MapPoint point)
     initDialog();
     switch( type ) {
         case EDIT_MARKET:
-            editMarket();
+            loadDialog("gui/dialogs/tradedialog.xml", type);
             break;
         case EDIT_PORT:
-            editPort();
+            loadDialog("gui/dialogs/portdialog.xml", type);
             break;
         case ASK_LAUNCH_ROCKET:
-            askRocket();
+            loadDialog("gui/dialogs/launch_rocket_yn.xml", type);
             break;
         default:
             std::stringstream msg;
             msg <<"Can't open Dialog type " << type << " with coordinates.";
             throw std::runtime_error(msg.str());
     }
+}
+
+/*
+ * The web build fetches the dialog document (and the images it uses) from
+ * the web server.  The dialog is built when everything has arrived.
+ */
+void Dialog::loadDialog(const std::string& file, int type) {
+  std::shared_ptr<bool> self = alive;
+  assets::loadTree(file, [this, self, type]() {
+      if(!*self)
+        return;   // the dialog was destroyed in the meantime
+      switch( type ) {
+          case ASK_COAL_SURVEY:
+              coalSurvey();
+              break;
+          case GAME_STATS:
+              gameStats();
+              break;
+          case EDIT_MARKET:
+              editMarket();
+              break;
+          case EDIT_PORT:
+              editPort();
+              break;
+          case ASK_LAUNCH_ROCKET:
+              askRocket();
+              break;
+          default:
+              break;
+      }
+  });
 }
 
 void Dialog::initDialog() {
@@ -126,6 +158,7 @@ void Dialog::initDialog() {
 }
 
 Dialog::~Dialog(){
+    *alive = false;
 }
 
 void Dialog::registerDialog(std::unique_ptr<Window>&& window) {

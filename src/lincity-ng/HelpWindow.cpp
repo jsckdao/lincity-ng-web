@@ -39,6 +39,7 @@ Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 #include "gui/Window.hpp"           // for Window
 #include "gui/WindowManager.hpp"    // for WindowManager
 #include "main.hpp"                 // for getLang
+#include "util/AssetManager.hpp"    // for assets::loadTree, assets::exists
 #include "util/ptrutil.hpp"         // for dynamic_unique_cast
 
 using namespace std::placeholders;
@@ -61,6 +62,30 @@ HelpWindow::update()
 void
 HelpWindow::showTopic(const std::string& topic)
 {
+    std::string path;
+    try {
+        path = getHelpFile(topic);
+    }
+    catch(std::exception& e) {
+        std::cerr << "Couldn't open HelpWindow: "
+            << e.what() << "\n";
+        nextTopic = "";
+        return;
+    }
+
+    // The web build fetches the documents and the images they use from the
+    // web server.  The window is filled in when everything has arrived.
+    assets::loadTree("gui/helpwindow.xml", [this, path, topic]() {
+        assets::loadTree(path, [this, path, topic]() {
+            loadContents(path, topic);
+        });
+    });
+    nextTopic = "";
+}
+
+void
+HelpWindow::loadContents(const std::string& path, const std::string& topic)
+{
     try {
         // make sure HelpWindow is open
         Window* helpWindow = dynamic_cast<Window *>(
@@ -76,10 +101,8 @@ HelpWindow::showTopic(const std::string& topic)
               std::bind(&HelpWindow::historyBackClicked, this, _1));
         }
         // load new contents
-        std::filesystem::path filename = getHelpFile(topic);
-        filename = std::filesystem::absolute(filename);
         std::unique_ptr<Document> contents = dynamic_unique_cast<Document>(
-          loadGUIFile(filename));
+          loadGUIFile(path));
         if(!contents)
           throw std::runtime_error("Help Contents is not a Document");
         contents->linkClicked.connect(
@@ -89,32 +112,29 @@ HelpWindow::showTopic(const std::string& topic)
         Component* helpScrollView
             = helpWindow->findComponent("HelpScrollView");
         if(helpScrollView == 0)
-            throw std::runtime_error("HelpScrollView not found in HelpWindow");
+          throw std::runtime_error("HelpScrollView not found in HelpWindow");
         ScrollView* scrollView = dynamic_cast<ScrollView*> (helpScrollView);
         if(scrollView == 0)
-            throw std::runtime_error("HelpScrollView is not a ScrollView");
+          throw std::runtime_error("HelpScrollView is not a ScrollView");
         scrollView->replaceContents(std::move(contents));
         topicHistory.push(topic);
     } catch(std::exception& e) {
         std::cerr << "Couldn't open HelpWindow: "
             << e.what() << "\n";
     }
-    nextTopic = "";
 }
 
-std::filesystem::path
+std::string
 HelpWindow::getHelpFile(const std::string& topic) {
-  const std::filesystem::path helpdir = getConfig()->appDataDir.get() / "help";
-  const std::filesystem::path filename = topic + ".xml";
+  const std::string filename = topic + ".xml";
   const std::string language = getLang();
-  std::filesystem::path filepath;
 
   if(language == "C" || language == "POSIX"
     || language.substr(0,2) == "C."
     || language.substr(0,6) == "POSIX."
   ) {
-    filepath = helpdir / "en" / filename;
-    if(std::filesystem::exists(filepath))
+    std::string filepath = "help/en/" + filename;
+    if(assets::exists(filepath))
       return filepath;
 
     throw std::runtime_error(fmt::format(
@@ -124,29 +144,29 @@ HelpWindow::getHelpFile(const std::string& topic) {
   }
 
   // try in user language
-  filepath = helpdir / language / filename;
-  if(std::filesystem::exists(filepath))
+  std::string filepath = "help/" + language + "/" + filename;
+  if(assets::exists(filepath))
     return filepath;
 
   // try stripping the codeset
   std::string::size_type codesetPos = language.find(".");
   if(codesetPos != std::string::npos) {
-    filepath = helpdir / language.substr(0, codesetPos) / filename;
-    if(std::filesystem::exists(filename))
-      return filename;
+    filepath = "help/" + language.substr(0, codesetPos) + "/" + filename;
+    if(assets::exists(filepath))
+      return filepath;
   }
 
   // try stripping the region, eg. "de" instead of "de_CH"
   std::string::size_type regionPos = language.find("_");
   if(regionPos < codesetPos) {
-    filepath = helpdir / language.substr(0, regionPos) / filename;
-    if(std::filesystem::exists(filepath))
+    filepath = "help/" + language.substr(0, regionPos) + "/" + filename;
+    if(assets::exists(filepath))
       return filepath;
   }
 
   // try english
-  filepath = helpdir / "en" / filename;
-  if(std::filesystem::exists(filepath))
+  filepath = "help/en/" + filename;
+  if(assets::exists(filepath))
     return filepath;
 
   // give up

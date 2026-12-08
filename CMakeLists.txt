@@ -166,12 +166,12 @@ set(CMAKE_INSTALL_FULL_APPDATADIR
 set(LINCITYNG_WEB_ENVIRONMENT "web" CACHE STRING
   "emscripten ENVIRONMENT setting (web, worker, node)")
 
-# TEMPORARY (P1-b): the game data is preloaded into the wasm data file so
-# that the game can be run without an asset server.  P2 replaces this with
-# an on-demand fetch of the individual assets and this option has to be
-# switched off then.
+# TEMPORARY (P2-a): the parts of the game data that have not been moved to
+# the on-demand fetch path yet are preloaded into the wasm data file, so
+# that the game can be run without them being fetched.  P2-b moves them to
+# the fetch path as well and switches this off.
 set(LINCITYNG_WEB_PRELOAD_ASSETS "ON" CACHE STRING
-  "Preload web/assets into the wasm data file (temporary, removed in P2)")
+  "Preload the directories listed in LINCITYNG_WEB_PRELOAD_DIRS into the wasm data file (temporary, removed in P2-b)")
 
 
 ### emscripten link options
@@ -197,12 +197,19 @@ add_link_options(
   "-sENVIRONMENT=${LINCITYNG_WEB_ENVIRONMENT}"
   "-lidbfs.js"
   "-sEXPORTED_RUNTIME_METHODS=FS,IDBFS,HEAPU8,UTF8ToString,stringToNewUTF8"
-  "-sEXPORTED_FUNCTIONS=_main,_malloc,_free"
+  # _asset_on_ready and _asset_on_error are called by the JavaScript side of
+  # the asset bridge (see src/util/AssetManager.cpp).
+  "-sEXPORTED_FUNCTIONS=_main,_malloc,_free,_asset_on_ready,_asset_on_error"
 )
 
-# TEMPORARY (P1-b): mount web/assets at /assets inside the wasm file system.
-# The game reads its data files from /assets (see src/lincity-ng/Config.cpp).
-# P2 replaces this with an on-demand fetch; then this has to be removed.
+# TEMPORARY (P2-a): the parts of the game data that have not been moved to
+# the on-demand fetch path yet are still preloaded into the wasm data file.
+# This is the tile images, the sounds, the music and the scenarios; they are
+# read from the file system by the (unchanged) desktop code.  P2-b moves them
+# to the fetch path as well and removes the preload completely.
+set(LINCITYNG_WEB_PRELOAD_DIRS "images/tiles;sounds;music;opening"
+  CACHE STRING
+  "The directories of web/assets that are preloaded into the wasm data file (temporary, removed in P2-b)")
 if(LINCITYNG_WEB_PRELOAD_ASSETS)
   set(LINCITYNG_WEB_ASSETS_DIR "${CMAKE_SOURCE_DIR}/web/assets")
   if(NOT IS_DIRECTORY "${LINCITYNG_WEB_ASSETS_DIR}")
@@ -211,8 +218,15 @@ if(LINCITYNG_WEB_PRELOAD_ASSETS)
       "  Generate them with:  bash scripts/prepare-assets.sh\n"
       "  Or disable the preload:  -DLINCITYNG_WEB_PRELOAD_ASSETS=OFF")
   endif()
-  add_link_options("--preload-file=${LINCITYNG_WEB_ASSETS_DIR}@/assets")
-  message(STATUS "  preloaded assets: ${LINCITYNG_WEB_ASSETS_DIR} -> /assets")
+  foreach(dir ${LINCITYNG_WEB_PRELOAD_DIRS})
+    if(NOT IS_DIRECTORY "${LINCITYNG_WEB_ASSETS_DIR}/${dir}")
+      message(FATAL_ERROR
+        "The preloaded asset directory is missing: ${LINCITYNG_WEB_ASSETS_DIR}/${dir}\n"
+        "  Generate the assets with:  bash scripts/prepare-assets.sh")
+    endif()
+    add_link_options("--preload-file=${LINCITYNG_WEB_ASSETS_DIR}/${dir}@/assets/${dir}")
+    message(STATUS "  preloaded assets: ${LINCITYNG_WEB_ASSETS_DIR}/${dir} -> /assets/${dir}")
+  endforeach()
 endif()
 
 

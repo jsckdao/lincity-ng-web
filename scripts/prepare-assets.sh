@@ -20,11 +20,11 @@
 #   scripts/prepare-assets.sh                # NLS=disabled（默认）
 #   scripts/prepare-assets.sh enabled        # NLS=enabled
 #   NLS=enabled scripts/prepare-assets.sh    # 同上（环境变量方式）
-#   scripts/prepare-assets.sh --no-manifest  # 不生成 assets.json
+#   scripts/prepare-assets.sh --no-manifest  # 不生成 assets.json / assets.idx
 #
 # 幂等: 每次运行先删除自己管理的子目录（fonts gui images sounds music opening
-# help）再重建，重复执行结果一致（assets.json 内容也是确定性的，不含时间戳）。
-# assets/ 根目录下其它文件（例如 P2 自己生成的索引）不会被删除。
+# help）再重建，重复执行结果一致（assets.json / assets.idx 内容也是确定性的，
+# 不含时间戳）。assets/ 根目录下其它文件（例如 P2 自己生成的索引）不会被删除。
 #
 # 只读 data/，不修改任何源文件。
 
@@ -200,6 +200,10 @@ else
 fi
 
 # ----------------------------------------------------------- 资源清单 --------
+#
+# assets.json  : JSON 清单，给 JS / 调试用
+# assets.idx   : 行式清单，给 C++ 用（避免在 wasm 里塞一个 JSON 解析器）
+#                 每行:  path<TAB>bytes ，按 path 排序
 
 if [ "$WRITE_MANIFEST" -eq 1 ] && [ "$HAVE_PYTHON" -eq 1 ]; then
   python3 - "$OUT_DIR" "$NLS_VALUE" <<'PYEOF'
@@ -218,7 +222,7 @@ for root, dirs, names in os.walk(out_dir):
     for name in sorted(names):
         full = os.path.join(root, name)
         rel = os.path.relpath(full, out_dir)
-        if rel == "assets.json":
+        if rel in ("assets.json", "assets.idx"):
             continue
         ext = os.path.splitext(name)[1].lower()
         files.append({
@@ -245,6 +249,12 @@ manifest = {
 with open(os.path.join(out_dir, "assets.json"), "w", encoding="utf-8") as fh:
     json.dump(manifest, fh, indent=1, sort_keys=True, ensure_ascii=False)
     fh.write("\n")
+
+# The line based index that the C++ side reads (see src/util/AssetManager.cpp).
+# It is the same list, but without any JSON: "path<TAB>bytes".
+with open(os.path.join(out_dir, "assets.idx"), "w", encoding="utf-8") as fh:
+    for f in files:
+        fh.write("%s\t%d\n" % (f["path"], f["bytes"]))
 PYEOF
 fi
 
@@ -265,5 +275,5 @@ echo
 echo "GUI XML: $gui_count 个 data/gui/*.xml + $dialog_count 个 data/gui/dialogs/*.xml 已变换"
 echo "XML 校验: $xml_checked 个文件全部通过（$( [ -n "$XMLLINT" ] && echo xmllint || echo python3 ElementTree )）"
 echo "options.xml if-NLS: $nls_note"
-[ "$WRITE_MANIFEST" -eq 1 ] && [ "$HAVE_PYTHON" -eq 1 ] && echo "清单: web/assets/assets.json"
+[ "$WRITE_MANIFEST" -eq 1 ] && [ "$HAVE_PYTHON" -eq 1 ] && echo "清单: web/assets/assets.json + web/assets/assets.idx"
 echo

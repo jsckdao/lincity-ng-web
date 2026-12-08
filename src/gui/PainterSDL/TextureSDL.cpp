@@ -54,11 +54,23 @@ TextureSDL::setScaleMode(ScaleMode mode) {
     return;
   }
 
+  scaleMode = sdlMode;
   if(!SDL_SetTextureScaleMode(tx, sdlMode)) {
     std::cerr << "warning: failed to set scale mode" << std::endl;
     assert(false);
     return;
   }
+}
+
+void
+TextureSDL::setTexture(SDL_Texture* newTx) {
+  if(!newTx)
+    return;
+  if(tx)
+    SDL_DestroyTexture(tx);
+  tx = newTx;
+  // The scale mode of the old texture is kept.
+  SDL_SetTextureScaleMode(tx, scaleMode);
 }
 
 /** @file gui/PainterSDL/TextureSDL.cpp */

@@ -1,7 +1,42 @@
 # 状态：LinCity-NG → 浏览器
 
 ## 当前阶段
-**P1 骨架跑通（进行中）** — P1-a 已提交（`2eb511c`），P1-b 运行时骨架进行中。
+**P2 按需 fetch 资源层（进行中）** — P1 已完成并提交（`2eb511c` P1-a、`d534bb7` P1-b）。
+
+## 已完成（补充 6）
+- **P1-b 运行时骨架**：✅ 已提交 `d534bb7`。**游戏已能在浏览器里完整跑起来**（无头 Chrome 实测：主菜单、模拟点击切换子菜单、进入新游戏后瓦片/小地图/Mps/声音全部正常，**60.3 fps**，0 pageerror）。截图已人工确认（`wasm-deps/p1b/shot-menu.png`、`shot-game.png`）。
+  - 主循环：`main()` → `emscripten_set_main_loop(app_frame, 0, 1)`（**simulate_infinite_loop=1**，`main()` 永不返回）；`MainMenu::frame()` 是唯一顶层分发点（`MENU` / `GAME` / `QUIT`），`Game::init()`/`Game::frame()` 分离；`SDL_WaitEventTimeout` → 每帧 `SDL_PollEvent`，原调度节奏（菜单 10FPS gui、游戏 30FPS gui、`simDelay` execute、`ANIMATE_DELAY` animate、pause 逻辑）完整保留。
+  - 线程：`grep SDL_CreateThread|SDL_WaitThread|std::thread|pthread` → **零命中**。`GameView::preReadImages()` 与 `Sound::loadWaves()` 暂时改为同步调用（P2 会异步化）。
+  - 顺手修上游空指针 bug：`images.xml` 的 34 个悬空引用恰好都没有 x/y 属性，原代码 `graphicsInfo->image->w/2` 会解引用空指针；现在缺图用默认锚点 (64,32)、不计入 `remaining_images`、只打日志。
+  - 窗口：GLES2 属性 + `SDL_WINDOW_OPENGL` 在 `SDL_CreateWindow` **之前**设置；`SDL_CreateRenderer(window, "opengles2")`；**`SDL_SetRenderVSync(1)`**；新增 `getSafeDisplayScale()` 防 0（emscripten 下 scale 为 0 会让鼠标坐标变 inf/nan）；不请求 fullscreen（选项变 no-op）；`changeResolution()` 防越界。
+  - 工具：`scripts/serve.js`（静态服务器，无 COOP/COEP）、`scripts/verify-web.js`（puppeteer，含模拟点击 + 截图）、`scripts/web/index.html`（外壳模板，构建时 cp 到 `web/`）、`scripts/build-web.sh --preload/--no-preload`。
+
+### P1-b 带回的关键坑（P2/P3 必须遵守）
+1. 🔴 **`main()` 返回 = `exit()` = 命名空间级静态对象全析构**（`ResourceGroup::resMap` 会被清空 → 游戏还在跑就 "unknown resourceID"）。必须 `simulate_infinite_loop=1`，长生命周期对象用故意泄漏的堆指针（`Sound`、`MainMenu` 已是）。
+2. 🔴 **canvas 的 CSS 尺寸不能写死**：SDL 改 canvas 的 `width/height` 属性后 CSS 尺寸不变 → 画面被缩放。做法是**只给初始属性尺寸、不固定 CSS 尺寸**，让 SDL 完全掌控。
+3. **canvas 本身不能有 border/padding/margin**（描边放 wrapper div）；`scripts/web/index.html` 已注释说明。
+4. **`web/` 是 gitignore 的产物目录** → HTML 源文件放 `scripts/web/index.html`，构建时 cp。
+5. `app_frame()` 已有 try/catch（异常 → 打日志 + 停主循环，而不是整个 wasm abort 黑屏）。P2 要把"资源还没到"做成**状态**而不是异常。
+6. **`texture_manager->load()` 绝不能返回 nullptr**（`GameView::parse()` 里 `blankGraphicsInfo.texture->getWidth()` 直接解引用）。
+7. `Game::init()` / `Game` 构造目前仍有同步 IO（`loadGui()` → `GameView::parse()` → `preReadImages()` 读 344 张 PNG，卡 1~3 秒）；`Sound` 构造同步加载 139 个 WAV。P2 要异步化。
+8. P1-b 实测：`Config::save()` 写出 `/userdata/lincityconfig.xml`、`Game::backToMainMenu()` 写出 `/userdata/9_currentGameNG.scn.gz` **都成功，但落在 MEMFS 里刷新即丢** → P3 挂 IDBFS 即可。
+9. console 里仅剩的无害噪声：favicon 404、`ScriptProcessorNode is deprecated`（SDL3_mixer emscripten 后端内部）、SwiftShader `GPU stall due to ReadPixels`（仅无头截图时）。
+
+## 进行中
+- **P2-a 资源层核心**：`AssetManager`（`request/isReady/get/exists/release/pendingCount/whenAll/loadTree`）+ EM_JS fetch 桥（并发 6、照抄 spike）+ `assets.idx` 行式清单（新增到 `prepare-assets.sh`）+ 字体改 `TTF_OpenFontIO` + 三个 XML 入口（`loadGUIFile`/`ImportFactory`/`Document::parse`）与 `TextureManager::load` 改内存加载 + `loadTree` 递归预取（扫描 `src=` / `background=`，`.xml` 递归）+ 四个调用点改异步（bootstrap 菜单 / 进游戏 app.xml / 帮助窗口 / 对话框）+ 占位纹理与原地替换兜底 + HTML 加载覆盖层。
+  - **临时兜底**：瓦片/音效/音乐/剧本继续 preload（改成只 preload 这四类），P2-b 移除。
+  - 验收：Network 面板只出现 `assets.idx` + 字体 + mainmenu 树；菜单/点击/帮助/对话框/进游戏全部可用；慢网下主循环不阻塞；fetch 失败不崩。
+
+## 下一步
+1. **P2-b**：瓦片流式加载（`preReadImages` 改异步增量 + 进度 + 每帧纹理上传预算，**用 `assets::exists()` 跳过 34 个悬空引用**）、音效按需（`loadWaves` 不再一次性加载 139 个 WAV；注意 `Transport::playSound()` 里 `rand()%num_sounds` 在 `num_sounds==0` 时会 UB，必须防）、音乐按需、剧本按需（fetch → 写 MEMFS 临时文件 → 复用现有 `World::load`）、**彻底移除 `--preload-file`**。
+2. **P3 存档与配置**（需求 2）：IDBFS 挂载（**必须在 `Config::init()` 之前**）、`syncfs` 时机、导出/导入 `.scn.gz`、`visibilitychange`/`beforeunload` 自动存档。
+3. **P4 多语言**（需求 3）：`po → JSON`、内存 catalog 替换 i18n 桩、`ngettext` 复数、`navigator.language` 自动检测、运行时切换重建 GUI、`prepare-assets.sh` 的 NLS 改 `enabled` + `ENABLE_NLS=1`、**OFL 中文字体子集化**（`TTF_AddFallbackFont` 已验证）、`zh_CN.po` 用 `msgmerge` 更新补译、帮助文档回退英文。
+4. **P5 打磨验收**：性能（纹理上传预算）、HiDPI/响应式/全屏、音频「点击开始」手势门控（默认 `AudioContext=suspended`）、内存、静态服务器与缓存头、README、Chrome/Safari/Firefox。
+
+## 改动记录
+- `a9ad4ab`：git 基线（仅 `.gitignore` 变更）。
+- `2eb511c`：**P1-a** —— emscripten 构建骨架 + `xmlpp` 兼容层 + i18n/cfgpath 桩 + `scripts/prepare-assets.sh`。
+- `d534bb7`：**P1-b** —— 帧驱动主循环 + 拆线程 + WebGL 窗口 + 验证/服务脚本。**游戏首次在浏览器里可玩**。
 
 ## 已完成（补充 5）
 - **P1-a1 构建骨架**：✅ 已提交 `2eb511c`

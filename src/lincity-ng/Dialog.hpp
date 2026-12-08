@@ -79,6 +79,17 @@ class Dialog
         bool iAmBlocking;
         void registerDialog(std::unique_ptr<Window>&&);
         void unRegisterDialog();
+
+        /**
+         * The web build fetches the dialog documents from the web server,
+         * so the dialog is built asynchronously.  This flag is set to false
+         * when the dialog is destroyed, so that a pending callback does not
+         * touch a dead object.
+         */
+        std::shared_ptr<bool> alive = std::make_shared<bool>(true);
+
+        /** Fetch the document of the dialog and build it. */
+        void loadDialog(const std::string& file, int type);
 };
 
 #endif

@@ -52,14 +52,44 @@ public:
   DialogBuilder& onYes(std::function<void()> callback);
   DialogBuilder& onNo(std::function<void()> callback);
 
+  /**
+   * Build the dialog and show it.
+   *
+   * The web build fetches the document of the dialog (and the image, if
+   * there is one) from the web server, so the dialog appears a moment
+   * later.  The builder itself is usually a temporary, so its state is
+   * moved into a shared object that survives the call.
+   */
   void build();
 
   static void setDefaultWindowManager(WindowManager *defaultWm);
 
 private:
+  /**
+   * The state of a dialog that is being built.
+   *
+   * build() is asynchronous, so the state cannot stay in the builder.
+   */
+  struct BuildState {
+    std::string titleText;
+    std::unique_ptr<Document> message;
+    std::unique_ptr<Image> image;
+    std::string imagePath;
+    ButtonSet buttonSet = ButtonSet::OK;
+    WindowManager *windowManager = nullptr;
+    std::list<std::function<void()>> okCallbacks;
+    std::list<std::function<void()>> yesCallbacks;
+    std::list<std::function<void()>> noCallbacks;
+
+    /** Create the window and show it. */
+    void build();
+  };
+
   std::string _titleText;
   std::unique_ptr<Document> _message;
   std::unique_ptr<Image> _image;
+  /** The asset path of the image of the dialog (empty if there is none). */
+  std::string _imagePath;
   ButtonSet _buttonSet;
   // std::filesystem::path template;
   WindowManager *_windowManager;

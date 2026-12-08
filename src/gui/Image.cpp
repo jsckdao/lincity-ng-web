@@ -31,6 +31,7 @@
 #include <string>
 
 #include "ComponentFactory.hpp"           // for IMPLEMENT_COMPONENT_FACTORY
+#include "Desktop.hpp"                    // for Desktop
 #include "Painter.hpp"                    // for Painter
 #include "Rect2D.hpp"                     // for Rect2D
 #include "Texture.hpp"                    // for Texture
@@ -38,10 +39,27 @@
 #include "util/xmlutil.hpp"               // for xmlParse, missingXmlAttribute
 
 Image::Image()
-  : lockRatio(true)
-{ }
+  : texture(nullptr), lockRatio(true)
+{
+    // The web build fetches the images while the game is running.  If the
+    // image was not available yet, a placeholder was used; the texture is
+    // replaced in place later on and the layout has to be redone.
+    if(texture_manager) {
+        contentListenerId = texture_manager->addContentListener(
+          [this](Texture* changed) {
+              if(changed != texture) return;
+              // The size of an image depends on the aspect ratio of the
+              // texture, so the layout has to be recalculated.
+              if(Desktop* d = getDesktop()) d->reLayoutDeep();
+              setDirty();
+          });
+    }
+}
 
-Image::~Image() { }
+Image::~Image() {
+    if(contentListenerId && texture_manager)
+        texture_manager->removeContentListener(contentListenerId);
+}
 
 void
 Image::parse(xmlpp::TextReader& reader) {

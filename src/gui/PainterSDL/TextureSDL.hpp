@@ -40,12 +40,22 @@ public:
 
   virtual void setScaleMode(ScaleMode mode) override;
 
+  /**
+   * Replace the underlying SDL_Texture.
+   *
+   * The old texture is destroyed.  The scale mode is kept.  This is used
+   * when an image that was not available yet (a placeholder was used) is
+   * fetched later on.
+   */
+  void setTexture(SDL_Texture* newTx);
+
 private:
   friend class PainterSDL;
   friend class TextureManagerSDL;
   TextureSDL(SDL_Texture *tx);
 
   SDL_Texture *tx = nullptr;
+  SDL_ScaleMode scaleMode = SDL_SCALEMODE_NEAREST;
 };
 
 #endif

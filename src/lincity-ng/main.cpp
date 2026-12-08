@@ -34,6 +34,7 @@
 #include <optional>              // for optional, nullopt, nullopt_t
 #include <stdexcept>             // for runtime_error
 #include <string>                // for basic_string, string, operator!=
+#include <vector>                // for vector
 
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>         // for emscripten_set_main_loop, ...
@@ -45,6 +46,8 @@
 #include "Sound.hpp"             // for Sound
 #include "Video.hpp"             // for deinitVideo, initVideo, window
 #include "config.h"              // for HAVE_NL_MSG_CAT_CNTR, PACKAGE_NAME, ...
+#include "gui/FontManager.hpp"   // for fontManager
+#include "util/AssetManager.hpp"  // for assets::init, assets::loadTree, ...
 #include "util/gettextutil.hpp"  // for _
 
 #if LIBXML_VERSION < 21400
@@ -79,7 +82,28 @@ static MainMenu* theMenu = nullptr;
  */
 static void
 app_frame() {
-  if(!theMenu) return;
+  // Run the completion callbacks of the asset layer.  They may create GUI
+  // components, so they have to run in the main loop and not in the middle
+  // of a fetch callback.
+  assets::tick();
+
+  if(!theMenu) {
+    // BOOT: the manifest, the font and the main menu are still being
+    // fetched from the web server.  The main loop must not block, so the
+    // event queue is pumped and the browser stays responsive.
+    SDL_Event event;
+    while(SDL_PollEvent(&event)) {
+      if(event.type == SDL_EVENT_QUIT) {
+        getConfig()->save();
+#ifdef __EMSCRIPTEN__
+        emscripten_cancel_main_loop();
+#endif
+        return;
+      }
+    }
+    return;
+  }
+
   try {
     theMenu->frame();
   }
@@ -102,6 +126,50 @@ app_frame() {
     emscripten_cancel_main_loop();
 #endif
   }
+}
+
+/*
+ * The bootstrap sequence of the web build.
+ *
+ * The runtime resources are not in the wasm file system: they are fetched
+ * from the web server while the game is running.  The order is:
+ *
+ *   1. the manifest (assets.idx) and the font
+ *   2. the main menu and everything it references
+ *   3. the main menu becomes interactive
+ *
+ * The steps are asynchronous; the main loop keeps running in between.
+ */
+static void
+bootstrap() {
+  assets::init("assets/");
+  assets::setFsRoot(getConfig()->appDataDir.get().generic_string());
+
+  // The game has exactly one font family ("sans", see src/gui/Style.cpp);
+  // the file of a font family is fonts/<family>.ttf.
+  const std::string fontFamily = "sans";
+  const std::string fontPath = "fonts/" + fontFamily + ".ttf";
+
+  assets::whenAll({"assets.idx", fontPath}, [fontFamily, fontPath]() {
+    // The font has to be in memory before any component that uses a font
+    // is created.
+    const std::vector<uint8_t>* font = assets::get(fontPath);
+    if(font) {
+      fontManager->setFontData(fontFamily, font->data(), font->size());
+    }
+    else {
+      fmt::println(stderr,
+        "error: the font {} could not be loaded", fontPath);
+    }
+
+    assets::loadTree("gui/mainmenu.xml", []() {
+      theMenu = new MainMenu(window);
+      theMenu->loadGui();
+      theMenu->init();
+      fmt::println(stderr, "info: the main menu is ready");
+      assets::notifyUiReady();
+    });
+  });
 }
 
 /*
@@ -172,8 +240,10 @@ main(int argc, char** argv) {
 
   // The main menu is leaked on purpose, for the same reason as the Sound
   // object above.
-  theMenu = new MainMenu(window);
-  theMenu->init();
+  //
+  // The main menu itself is not created here: its XML and all the images
+  // it uses are fetched from the web server first (see bootstrap()).
+  bootstrap();
 
 #ifdef __EMSCRIPTEN__
   // The web build is frame driven: emscripten_set_main_loop() schedules

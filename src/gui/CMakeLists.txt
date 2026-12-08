@@ -110,6 +110,7 @@ target_link_libraries(lincity_gui
   $<IF:$<TARGET_EXISTS:SDL3::SDL3>,SDL3::SDL3,SDL3::SDL3-static>
   $<IF:$<TARGET_EXISTS:SDL3_ttf::SDL3_ttf>,SDL3_ttf::SDL3_ttf,SDL3_ttf::SDL3_ttf-static>
   LibXml2::LibXml2
+  assets
   xmlutil
   PRIVATE
   fmt::fmt

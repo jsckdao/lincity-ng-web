@@ -42,6 +42,16 @@ public:
 
     Texture* create(SDL_Surface* surface);
 
+    /**
+     * Replace the pixel data of an existing texture.
+     *
+     * The web build fetches the images while the game is running: if an
+     * image was not available when the texture was created, a placeholder
+     * was used and the texture is filled with the real image as soon as it
+     * arrives.
+     */
+    bool replaceTextureContent(Texture* texture, SDL_Surface* surface);
+
 private:
   SDL_Renderer *renderer;
 };

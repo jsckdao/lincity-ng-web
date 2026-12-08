@@ -5,15 +5,23 @@
 #   bash scripts/build-web.sh              # configure + build
 #   bash scripts/build-web.sh --clean      # wipe the build directory first
 #   bash scripts/build-web.sh --jobs 4     # limit the number of parallel jobs
-#   bash scripts/build-web.sh --no-preload # do not embed web/assets in the wasm
+#   bash scripts/build-web.sh --preload    # preload the fallback directories
+#   bash scripts/build-web.sh --no-preload # do not embed any assets in the wasm
 #
 # The result is written to web/lincity-ng.js and web/lincity-ng.wasm.
 #
-# NOTE about --preload:  by default the game data (web/assets, ~48 MB) is
-# embedded into the wasm data file (web/lincity-ng.data) and mounted at
-# /assets inside the wasm file system.  This is a TEMPORARY measure for the
-# P1 skeleton.  P2 loads the assets on demand with fetch() and the preload
-# has to be switched off then (--no-preload / -DLINCITYNG_WEB_PRELOAD_ASSETS=OFF).
+# NOTE about the preload:  the fonts, the GUI XML, the help documents and the
+# images of the GUI are fetched from the web server while the game is running
+# (that is the whole point of the asset layer, see src/util/AssetManager.hpp).
+# The parts that have not been moved to the fetch path yet -- the tile images,
+# the sounds, the music and the scenarios -- are still read from the wasm
+# file system, so they are preloaded into the wasm data file
+# (web/lincity-ng.data) and mounted at /assets.
+#
+# This "partial preload" is a TEMPORARY state of the P2 series: P2-b moves
+# the remaining resources to the fetch path as well and then the preload has
+# to be switched off completely (--no-preload /
+# -DLINCITYNG_WEB_PRELOAD_ASSETS=OFF).
 #
 # Requirements:
 #   * emsdk (https://emscripten.org) on PATH, or ~/.emsdk/emsdk_env.sh
@@ -30,6 +38,9 @@ WEB="$ROOT/web"
 JOBS="$(sysctl -n hw.ncpu 2>/dev/null || echo 4)"
 CLEAN=0
 PRELOAD=ON
+# The directories that are still read from the wasm file system (temporary,
+# removed in P2-b).  The other resources are fetched from the web server.
+PRELOAD_DIRS="images/tiles;sounds;music;opening"
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -38,8 +49,10 @@ while [ $# -gt 0 ]; do
     --jobs=*) JOBS="${1#--jobs=}"; shift ;;
     --preload) PRELOAD=ON; shift ;;
     --no-preload) PRELOAD=OFF; shift ;;
+    --preload-dirs) PRELOAD_DIRS="$2"; shift 2 ;;
+    --preload-dirs=*) PRELOAD_DIRS="${1#--preload-dirs=}"; shift ;;
     -h|--help)
-      sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'
+      sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'
       exit 0 ;;
     *)
       echo "error: unknown argument: $1" >&2
@@ -98,6 +111,7 @@ emcmake cmake \
   -DCMAKE_BUILD_TYPE=Release \
   -DWASM_DEPS_DIR="$DEPS" \
   -DLINCITYNG_WEB_PRELOAD_ASSETS="$PRELOAD" \
+  -DLINCITYNG_WEB_PRELOAD_DIRS="$PRELOAD_DIRS" \
   "$@"
 
 # ---------------------------------------------------------------------------

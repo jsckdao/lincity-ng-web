@@ -39,12 +39,22 @@ class Desktop;
 class Game;
 class Paragraph;
 class SwitchComponent;
+class World;
 
 class MainMenu
 {
 public:
     MainMenu(SDL_Window* window);
     ~MainMenu();
+
+    /**
+     * Load the GUI of the main menu.
+     *
+     * The web build fetches the XML documents and the images from the web
+     * server, so this may only be called when the main menu has been
+     * fetched (see assets::loadTree()).
+     */
+    void loadGui();
 
     /**
      * One time setup of the main menu (window manager, scale, layout).
@@ -72,6 +82,18 @@ public:
 
 private:
     void switchMenu(Component* component);
+
+    /**
+     * Start a game.
+     *
+     * The GUI of the game (gui/app.xml and everything it references) is
+     * fetched from the web server first; the game is created when all of it
+     * has arrived.
+     */
+    void startGame(std::unique_ptr<World> world);
+
+    /** Create the game object and enter the game state. */
+    void enterGame();
 
     /** One frame of the main menu (events, gui update, drawing). */
     void menuFrame();
@@ -117,6 +139,9 @@ private:
     void launchGame();
     bool gameInitialized = false;
 
+    /** The world of the game that is being started (LOADING state). */
+    std::unique_ptr<World> pendingWorld;
+
     SDL_Window* window;
     std::unique_ptr<Desktop> menu;
     SwitchComponent *menuSwitch;
@@ -133,9 +158,9 @@ private:
     std::unordered_map<CheckButton *, std::filesystem::path> loadFiles;
 
     enum class State {
-      MENU, GAME, QUIT, RESTART
+      BOOT, LOADING, MENU, GAME, QUIT, RESTART
     };
-    State state = State::MENU;
+    State state = State::BOOT;
 
     // Scheduling of the periodic tasks of the main menu.  These used to be
     // local variables of the (blocking) run() loop; the frame driven main

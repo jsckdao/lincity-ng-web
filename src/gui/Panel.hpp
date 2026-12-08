@@ -49,6 +49,9 @@ public:
 
 private:
     Texture* background;
+
+    /** Id of the texture manager listener, see TextureManager. */
+    int contentListenerId = 0;
 };
 
 #endif

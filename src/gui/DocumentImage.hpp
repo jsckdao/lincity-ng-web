@@ -53,6 +53,9 @@ private:
     Texture* texture;
     Style style;
     std::string filename;
+
+    /** Id of the texture manager listener, see TextureManager. */
+    int contentListenerId = 0;
 };
 
 #endif

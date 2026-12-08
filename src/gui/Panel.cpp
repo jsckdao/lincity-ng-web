@@ -48,6 +48,16 @@ Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 Panel::Panel()
   : background(0)
 {
+    // The web build fetches the images while the game is running.  If the
+    // background image was not available yet, a placeholder was used; the
+    // texture is replaced in place later on.
+    if(texture_manager) {
+        contentListenerId = texture_manager->addContentListener(
+          [this](Texture* changed) {
+              if(changed != background) return;
+              setDirty();
+          });
+    }
 }
 
 /**
@@ -55,6 +65,8 @@ Panel::Panel()
  */
 Panel::~Panel()
 {
+    if(contentListenerId && texture_manager)
+        texture_manager->removeContentListener(contentListenerId);
 }
 
 void

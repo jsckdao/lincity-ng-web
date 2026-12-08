@@ -67,6 +67,7 @@
 #include "lincity/stats.hpp"        // for Stat, Stats
 #include "lincity/world.hpp"        // for World
 #include "main.hpp"                 // for setLang
+#include "util/AssetManager.hpp"    // for assets::loadTree
 #include "util/gettextutil.hpp"     // for _
 #include "util/ptrutil.hpp"         // for dynamic_unique_cast
 
@@ -78,17 +79,28 @@ extern std::string autoLanguage;
 MainMenu::MainMenu(SDL_Window* _window)
     : window(_window)
 {
-    loadMainMenu();
-    loadNewGameMenu();
-    loadLoadGameMenu();
-    loadSaveGameMenu();
-    loadCreditsMenu();
-    loadOptionsMenu();
-    switchMenu(mainMenu);
 }
 
 MainMenu::~MainMenu()
 {
+}
+
+/*
+ * The GUI of the main menu.
+ *
+ * The web build fetches the XML documents and the images from the web
+ * server, so this may only be called when the main menu has been fetched
+ * (see assets::loadTree()).
+ */
+void
+MainMenu::loadGui() {
+  loadMainMenu();
+  loadNewGameMenu();
+  loadLoadGameMenu();
+  loadSaveGameMenu();
+  loadCreditsMenu();
+  loadOptionsMenu();
+  switchMenu(mainMenu);
 }
 
 void
@@ -645,32 +657,51 @@ MainMenu::optionsButtonClicked(Button* ) {
 void
 MainMenu::continueButtonClicked(Button* ) {
   getSound()->playSound( "Click" );
-  state = State::GAME;
 
-  if(!game) {
-    std::unique_ptr<World> world;
-    std::filesystem::path file =
-      getConfig()->userDataDir.get() / "9_currentGameNG.scn.gz";
-    if(std::filesystem::exists(file)) {
-      world = loadCityNG(file);
-    }
-    else {
-      city_settings city;
-      city.with_village  = true;
-      city.without_trees = false;
-
-      //by default create a new City
-      world = new_city(&city, getConfig()->worldSize.get());
-    }
-
-    if(world) {
-      game.reset(new Game(window));
-      game->setWorld(std::move(world));
-    }
-    else {
-      state = State::MENU;
-    }
+  std::unique_ptr<World> world;
+  std::filesystem::path file =
+    getConfig()->userDataDir.get() / "9_currentGameNG.scn.gz";
+  if(std::filesystem::exists(file)) {
+    world = loadCityNG(file);
   }
+  else {
+    city_settings city;
+    city.with_village  = true;
+    city.without_trees = false;
+
+    //by default create a new City
+    world = new_city(&city, getConfig()->worldSize.get());
+  }
+
+  if(world) {
+    startGame(std::move(world));
+  }
+}
+
+/*
+ * Start a game.
+ *
+ * The GUI of the game and all the images it uses are fetched from the web
+ * server first.  The game object itself is created when everything has
+ * arrived, so that the (synchronous) XML parsing always finds its
+ * documents in memory.
+ */
+void
+MainMenu::startGame(std::unique_ptr<World> world) {
+  if(state == State::LOADING)
+    return;   // a game is already being started
+  pendingWorld = std::move(world);
+  state = State::LOADING;
+  assets::loadTree("gui/app.xml", [this]() { enterGame(); });
+}
+
+void
+MainMenu::enterGame() {
+  if(!game)
+    game.reset(new Game(window));
+  game->setWorld(std::move(pendingWorld));
+  gameInitialized = false;
+  state = State::GAME;
 }
 
 void
@@ -770,10 +801,7 @@ MainMenu::newGameStartButtonClicked(Button *) {
   }
 
   if(world) {
-    if(!game)
-      game.reset(new Game(window));
-    game->setWorld(std::move(world));
-    state = State::GAME;
+    startGame(std::move(world));
   }
 }
 
@@ -802,9 +830,7 @@ MainMenu::loadGameLoadButtonClicked(Button *) {
   if(fileIt == loadFiles.end()) return; // empty slot selected
   getSound()->playSound("Click");
   if(std::unique_ptr<World> world = loadCityNG(fileIt->second)) {
-    if(!game) game.reset(new Game(window));
-    game->setWorld(std::move(world));
-    state = State::GAME;
+    startGame(std::move(world));
   }
 }
 
@@ -882,6 +908,13 @@ MainMenu::init() {
 void
 MainMenu::frame() {
     switch(state) {
+    case State::BOOT:
+    case State::LOADING:
+      // The GUI of the game is being fetched from the web server.  The
+      // menu stays on the screen and the events are still pumped, so the
+      // browser stays responsive.
+      menuFrame();
+      break;
     case State::MENU:
       menuFrame();
       break;

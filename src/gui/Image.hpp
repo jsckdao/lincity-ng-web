@@ -53,6 +53,9 @@ private:
     Texture *texture;
     std::filesystem::path filename;
     bool lockRatio;
+
+    /** Id of the texture manager listener, see TextureManager. */
+    int contentListenerId = 0;
 };
 
 #endif

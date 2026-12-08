@@ -23,9 +23,12 @@
 #ifndef __FONTMANAGER_HPP__
 #define __FONTMANAGER_HPP__
 
+#include <SDL3/SDL.h>         // for SDL_IOStream
 #include <SDL3_ttf/SDL_ttf.h>  // for TTF_Font
+#include <cstdint>            // for uint8_t
 #include <map>        // for map
 #include <string>     // for basic_string, operator<, operator==, operator>
+#include <vector>     // for vector
 
 class Style;
 class Vector2;
@@ -40,6 +43,19 @@ public:
   ~FontManager();
 
   TTF_Font* getFont(Style style, Vector2 scale);
+
+  /**
+   * Register the bytes of a font family (e.g. "sans").
+   *
+   * The web build does not read the fonts from the file system: they are
+   * fetched from the web server and handed over to the font manager, which
+   * keeps them for the lifetime of the process (the SDL_ttf font objects
+   * read from this memory).
+   */
+  void setFontData(const std::string& name, const uint8_t* data, size_t len);
+
+  /** True if the bytes of the given font family are known. */
+  bool hasFont(const std::string& name) const;
 
 private:
   struct FontInfo {
@@ -82,6 +98,9 @@ private:
 
   typedef std::map<FontInfo, TTF_Font*> Fonts;
   Fonts fonts;
+
+  /** The bytes of the font families that have been fetched. */
+  std::map<std::string, std::vector<uint8_t> > fontData;
 
   static constexpr int baseDpi = 72;
 };

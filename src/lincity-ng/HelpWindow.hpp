@@ -38,7 +38,17 @@ public:
 private:
     void linkClicked(Paragraph* paragraph, const std::string& href);
     void historyBackClicked(Button*);
-    std::filesystem::path getHelpFile(const std::string& topic);
+
+    /**
+     * The asset path of the help document of a topic.
+     *
+     * The path is relative to the assets root (e.g. "help/en/help.xml").
+     * Throws if there is no document for the topic.
+     */
+    std::string getHelpFile(const std::string& topic);
+
+    /** Put the document into the help window (called when it was fetched). */
+    void loadContents(const std::string& path, const std::string& topic);
 
     WindowManager* windowManager;
     std::string nextTopic;

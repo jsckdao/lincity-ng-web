@@ -45,6 +45,7 @@ target_link_libraries(lincity-ng
   $<IF:$<TARGET_EXISTS:SDL3::SDL3>,SDL3::SDL3,SDL3::SDL3-static>
   $<IF:$<TARGET_EXISTS:SDL3_mixer::SDL3_mixer>,SDL3_mixer::SDL3_mixer,SDL3_mixer::SDL3_mixer-static>
   LibXml2::LibXml2
+  assets
   PRIVATE
   gettextutil
   $<TARGET_NAME_IF_EXISTS:SDL3::SDL3main>

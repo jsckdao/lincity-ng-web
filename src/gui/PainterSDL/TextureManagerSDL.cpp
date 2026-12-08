@@ -45,5 +45,17 @@ TextureManagerSDL::create(SDL_Surface *image) {
   return new TextureSDL(texture);
 }
 
+bool
+TextureManagerSDL::replaceTextureContent(Texture *texture, SDL_Surface *image) {
+  TextureSDL *t = dynamic_cast<TextureSDL*>(texture);
+  if(!t)
+    return false;
+  SDL_Texture *newTexture = SDL_CreateTextureFromSurface(renderer, image);
+  if(!newTexture)
+    return false;
+  t->setTexture(newTexture);
+  return true;
+}
+
 
 /** @file gui/PainterSDL/TextureManagerSDL.cpp */

@@ -25,6 +25,8 @@
      to a few pixels.  Put the frame on the wrapper element instead. */
   #canvas-frame {
     display: inline-block;
+    /* the loading overlay is positioned against this element */
+    position: relative;
     border: 1px solid #3b4252;
     line-height: 0;
     margin: 0 14px;
@@ -36,6 +38,55 @@
        CSS size would only scale the result.  The initial size comes from
        the width/height attributes below (1024x768).  Making the canvas
        responsive to the browser window is P5's job. */
+  }
+  /* The loading overlay is a sibling of the canvas and covers it.  It must
+     not be a child of the canvas and it must not have a border or padding,
+     because that would change the size of the drawing surface. */
+  #loading-overlay {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(14, 17, 22, 0.94);
+    z-index: 10;
+    opacity: 1;
+    transition: opacity 0.3s ease-out;
+  }
+  #loading-overlay.hidden {
+    opacity: 0;
+    pointer-events: none;
+  }
+  #loading-box {
+    width: 380px;
+    text-align: center;
+    line-height: 1.5;
+  }
+  #loading-title {
+    font-size: 18px;
+    font-weight: 600;
+    color: #88c0d0;
+    margin-bottom: 12px;
+  }
+  #loading-bar {
+    height: 8px;
+    background: #2b303b;
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  #loading-bar-fill {
+    height: 100%;
+    width: 0%;
+    background: #a3be8c;
+    transition: width 0.2s ease-out;
+  }
+  #loading-text {
+    margin-top: 10px;
+    font-size: 12px;
+    color: #7b8694;
   }
   #meta {
     margin: 8px 14px 14px 14px;
@@ -52,8 +103,45 @@
      module script runs. -->
 <div id="canvas-frame">
   <canvas id="canvas" width="1024" height="768"></canvas>
+  <!-- The loading overlay covers the canvas while the game data is fetched.
+       It is hidden by the game when the main menu is ready (see
+       window.__lincityAssetsReady below). -->
+  <div id="loading-overlay">
+    <div id="loading-box">
+      <div id="loading-title">LinCity-NG</div>
+      <div id="loading-bar"><div id="loading-bar-fill"></div></div>
+      <div id="loading-text">Loading the game data&hellip;</div>
+    </div>
+  </div>
 </div>
 <p id="meta">the game is running; open the devtools console for diagnostics.</p>
+<script>
+// ---------------------------------------------------------------------------
+// The progress of the asset fetcher.
+//
+// The JavaScript side of the asset bridge (see src/util/AssetManager.cpp)
+// keeps the request queue and calls __lincityAssetsUpdate() with its state.
+// The game calls __lincityAssetsReady() when the main menu is interactive.
+// ---------------------------------------------------------------------------
+window.__lincityAssetsUpdate = function (stats) {
+  var fill = document.getElementById('loading-bar-fill');
+  var text = document.getElementById('loading-text');
+  if (!fill || !text) { return; }
+  var done = stats.loaded + stats.failed;
+  var total = done + stats.pending;
+  var percent = total > 0 ? Math.round(done * 100 / total) : 0;
+  fill.style.width = percent + '%';
+  text.textContent = 'Loading the game data... ' + done + ' / ' + total +
+    (stats.failed ? ' (' + stats.failed + ' failed)' : '');
+};
+
+window.__lincityAssetsReady = function () {
+  var overlay = document.getElementById('loading-overlay');
+  if (!overlay) { return; }
+  overlay.classList.add('hidden');
+  setTimeout(function () { overlay.style.display = 'none'; }, 400);
+};
+</script>
 <script src="lincity-ng.js"></script>
 </body>
 </html>

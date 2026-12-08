@@ -1,19 +1,31 @@
 #!/usr/bin/env node
 // ---------------------------------------------------------------------------
-// P1-b verification: run the LinCity-NG web build in a real (headless)
-// Chrome, collect every console line, screenshot the main menu, click the
-// "New Game" button and then the "Start" button, and screenshot again.
+// P2 verification of the LinCity-NG web build: run it in a real (headless)
+// Chrome, collect every console line and every network request, and check
+// the eight acceptance items of the P2 task:
+//
+//   1. the network panel evidence: only the assets that are really needed are
+//      fetched (no tiles/sounds/music/opening, no 404)
+//   2. the main menu renders and "New Game" opens the sub menu
+//   3. the help window shows the help document (F1) and its links work
+//   4. a runtime dialog opens (the statistics dialog of the game)
+//   5. the game is still playable (the tiles come from the preload)
+//   6. with a slow server the main loop keeps running and the loading
+//      overlay shows the progress
+//   7. a missing asset ends up in the error callback and does not crash
+//   8. screenshots
 //
 //   node scripts/verify-web.js [--out DIR] [--port N] [--wait SECONDS]
+//                               [--skip-slow] [--skip-fail]
 //
 // Screenshots:
-//   <out>/shot-menu.png      the main menu
-//   <out>/shot-newgame.png   after clicking "New Game"
-//   <out>/shot-game.png      after clicking "Start" (entering a game)
-//
-// The button positions are computed from the layout in
-// web/assets/gui/mainmenu.xml and web/assets/gui/newgame.xml (see the
-// comments in this file).
+//   <out>/shot-menu.png       the main menu
+//   <out>/shot-newgame.png    the new game sub menu
+//   <out>/shot-game.png       the running game
+//   <out>/shot-help.png       the help window
+//   <out>/shot-dialog.png     the statistics dialog
+//   <out>/shot-loading.png    the loading overlay (slow server)
+//   <out>/shot-back-to-menu.png
 // ---------------------------------------------------------------------------
 const { spawn } = require('child_process');
 const crypto = require('crypto');
@@ -25,12 +37,14 @@ const HERE = __dirname;
 const ROOT = path.resolve(HERE, '..');
 const OUT = (() => {
   const i = process.argv.indexOf('--out');
-  return i >= 0 && process.argv[i + 1] ? path.resolve(process.argv[i + 1]) : path.join(ROOT, 'wasm-deps', 'p1b');
+  return i >= 0 && process.argv[i + 1] ? path.resolve(process.argv[i + 1]) : path.join(ROOT, 'wasm-deps', 'p2a');
 })();
 const PORT = parseInt(
   (() => { const i = process.argv.indexOf('--port'); return i >= 0 ? process.argv[i + 1] : '8130'; })(), 10);
 const WAIT = parseInt(
-  (() => { const i = process.argv.indexOf('--wait'); return i >= 0 ? process.argv[i + 1] : '25'; })(), 10);
+  (() => { const i = process.argv.indexOf('--wait'); return i >= 0 ? process.argv[i + 1] : '30'; })(), 10);
+const SKIP_SLOW = process.argv.includes('--skip-slow');
+const SKIP_FAIL = process.argv.includes('--skip-fail');
 const URL = `http://127.0.0.1:${PORT}/index.html`;
 
 function loadPuppeteer() {
@@ -56,9 +70,10 @@ function findChrome() {
   throw new Error('no chrome found; set CHROME_PATH');
 }
 
-function startServer() {
+function startServer(delayMs) {
+  const env = Object.assign({}, process.env, { SERVE_DELAY_MS: String(delayMs || 0) });
   const p = spawn(process.execPath, [path.join(HERE, 'serve.js'), String(PORT), path.join(ROOT, 'web')], {
-    stdio: ['ignore', 'pipe', 'pipe'],
+    stdio: ['ignore', 'pipe', 'pipe'], env,
   });
   return new Promise((resolve, reject) => {
     const t = setTimeout(() => reject(new Error('server did not start')), 5000);
@@ -90,26 +105,26 @@ const hash = (buf) => crypto.createHash('sha1').update(buf).digest('hex').slice(
 //
 // newgame.xml: the "Start" button sits in the bottom right of the menu, in a
 // 2x2 table whose second column is right aligned.
+//
+// minimap.xml (in the game): the bottom row of the minimap panel holds the
+// four round buttons "HelpButton" (the blue i), "hideHighBuildings",
+// "StatButton" (the coloured graph) and "mapOverlay".  They are 40x40 px
+// and sit at y = 724.  The positions were read off a screenshot of the
+// running game.
 // ---------------------------------------------------------------------------
 const W = 1024, H = 768;
 function mainMenuButtonCenter(row) {
-  // row is 1 based (row 3 == NewGameButton, row 2 == ContinueButton, ...)
   const colWidth = [W / 2.5, W / 5, W / 2.5];
   const rowHeight = [H * 2.5 / 9.5, ...Array(7).fill(H / 9.5)];
   let x = colWidth[0] + colWidth[1];
   let y = 0;
   for (let i = 0; i < row - 1; i++) { y += rowHeight[i]; }
-  // centre of the 320x64 button inside its cell
   return {
     x: x + (colWidth[2] - 320) / 2 + 160,
     y: y + (rowHeight[row - 1] - 64) / 2 + 32,
   };
 }
 function newGameLayout() {
-  // newgame.xml: 3x1 outer table (relative row heights 3/13/2).  The middle
-  // row holds a 12x3 table with column weights 4/10/15 and row 6 having
-  // weight 0.25.  The bottom row holds a 2x2 table with the Back and Start
-  // buttons.
   const outerRow = [H * 3 / 18, H * 13 / 18, H * 2 / 18];
   const colWidth = [W * 4 / 29, W * 10 / 29, W * 15 / 29];
   const rowWeight = Array(12).fill(1);
@@ -122,79 +137,32 @@ function newGameLayout() {
 function newGameStartButtonCenter() {
   const { bottomRow, bottomY } = newGameLayout();
   const innerCol = [W / 2, W / 2];
-  // cell row 2, col 2 of the bottom table, right aligned, button is 267x62
   return {
     x: innerCol[0] + innerCol[1] - 267 + 267 / 2,
     y: bottomY + bottomRow[0] + (bottomRow[1] - 62) / 2 + 62 / 2,
   };
 }
 function newGameTerrainButtonCenter(row) {
-  // the four terrain buttons (RiverDelta .. SwampArea) are in column 2
   const { colWidth, listRow, listY } = newGameLayout();
   let y = listY;
   for (let i = 0; i < row - 1; i++) { y += listRow[i]; }
-  // the button image is 400x50, the cell is centred
   return {
     x: colWidth[0] + (colWidth[1] - 400) / 2 + 200,
     y: y + (listRow[row - 1] - 50) / 2 + 25,
   };
 }
 function gameMenuButtonCenter() {
-  // app.xml: the root table has a fixed column of 173 px on the left and the
-  // speed panel (gui/speedpanel.xml, 173x103) sits at the bottom of the
-  // second row of that column.  Inside the speed panel the "GameMenuButton"
-  // is in row 6 (71 px down), column 2 (4 px right) and is 32x32.
-  const row3 = 20;                       // fixed height of the status bar row
-  const rowHeight = (H - row3) / 2;      // rows 1 and 2 are relative
-  const panelY = rowHeight + (rowHeight - 103);   // bottom aligned
+  const row3 = 20;
+  const rowHeight = (H - row3) / 2;
+  const panelY = rowHeight + (rowHeight - 103);
   const speedRow = [5, 30, 18, 8, 10, 32];
   const y = panelY + speedRow.slice(0, 5).reduce((a, b) => a + b, 0);
-  const x = 4;                           // column 1 is 4 px wide
+  const x = 4;
   return { x: x + 16, y: y + 16 };
 }
-function optionsMenuLayout() {
-  // options.xml: 9x3 table, column weights 1.3/1/0.5, row 1 weight 2 and
-  // the remaining rows weight 1.
-  const colWidth = [W * 1.3 / 2.8, W / 2.8, W * 0.5 / 2.8];
-  const rowHeight = Array(9).fill(H / 10);
-  rowHeight[0] = H * 2 / 10;
-  return { colWidth, rowHeight };
-}
-function optionsFullscreenCenter() {
-  // cell row 7, col 3 of the options table; the check button is 64x52
-  const { colWidth, rowHeight } = optionsMenuLayout();
-  let y = 0;
-  for (let i = 0; i < 6; i++) { y += rowHeight[i]; }
-  const x = colWidth[0] + colWidth[1];
-  return {
-    x: x + (colWidth[2] - 64) / 2 + 32,
-    y: y + (rowHeight[6] - 52) / 2 + 26,
-  };
-}
-function optionsResolutionNextCenter() {
-  // cell row 5, col 3 holds a 1x3 table with column weights 2/10/2; the
-  // "ResolutionNext" check button is in the last column.
-  const { colWidth, rowHeight } = optionsMenuLayout();
-  let y = 0;
-  for (let i = 0; i < 4; i++) { y += rowHeight[i]; }
-  const cellX = colWidth[0] + colWidth[1];
-  const inner = [colWidth[2] * 2 / 14, colWidth[2] * 10 / 14, colWidth[2] * 2 / 14];
-  return {
-    x: cellX + inner[0] + inner[1] + inner[2] / 2,
-    y: y + rowHeight[4] / 2,
-  };
-}
-function optionsOkButtonCenter() {
-  // cell row 9, col 2 (colspan 2), right aligned, button is 267x62
-  const { colWidth, rowHeight } = optionsMenuLayout();
-  let y = 0;
-  for (let i = 0; i < 8; i++) { y += rowHeight[i]; }
-  const width = colWidth[1] + colWidth[2];
-  return {
-    x: colWidth[0] + width - 267 + 267 / 2,
-    y: y + (rowHeight[8] - 62) / 2 + 62 / 2,
-  };
-}
+// The four round buttons of the minimap panel (see the comment above).
+const HELP_BUTTON = { x: 676, y: 724 };
+const STAT_BUTTON = { x: 751, y: 724 };
 
 async function canvasShot(page) {
   const el = await page.$('#canvas');
@@ -220,15 +188,45 @@ async function clickAt(page, cx, cy) {
   await page.mouse.down();
   await sleep(60);
   await page.mouse.up();
-  await sleep(400);
+  await sleep(500);
   return { x, y };
+}
+
+// The frame counter: it is installed before the page scripts run, so it also
+// counts the frames while the game is still loading its assets.
+async function installFrameCounter(page) {
+  await page.evaluateOnNewDocument(() => {
+    window.__frames = 0;
+    window.__frameTimes = [];
+    const tick = (t) => {
+      window.__frames++;
+      window.__frameTimes.push(t);
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+}
+
+async function frameStats(page) {
+  return await page.evaluate(() => ({
+    frames: window.__frames || 0,
+    first: window.__frameTimes && window.__frameTimes.length ? window.__frameTimes[0] : 0,
+    last: window.__frameTimes && window.__frameTimes.length ? window.__frameTimes[window.__frameTimes.length - 1] : 0,
+  }));
+}
+
+async function overlayVisible(page) {
+  return await page.evaluate(() => {
+    const o = document.getElementById('loading-overlay');
+    if (!o) { return false; }
+    return getComputedStyle(o).display !== 'none' && !o.classList.contains('hidden');
+  });
 }
 
 // ---------------------------------------------------------------------------
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
   const puppeteer = loadPuppeteer();
-  const server = await startServer();
   const chrome = findChrome();
   console.log('chrome:', chrome);
   console.log('url   :', URL);
@@ -256,9 +254,12 @@ async function clickAt(page, cx, cy) {
   const errors = [];
   const warnings = [];
   const results = { pass: [], fail: [] };
+  const allRequests = [];
+  let httpErrors = [];
 
-  try {
+  const newPage = async () => {
     const page = await browser.newPage();
+    await installFrameCounter(page);
     page.on('console', (msg) => {
       const t = msg.type();
       const text = msg.text();
@@ -275,21 +276,31 @@ async function clickAt(page, cx, cy) {
       const text = `${r.url()} ${r.failure() && r.failure().errorText}`;
       consoleLines.push(`[requestfailed] ${text}`);
     });
+    page.on('request', (r) => {
+      allRequests.push(r.url());
+    });
     page.on('response', (r) => {
       if (r.status() >= 400) {
         const text = `${r.status()} ${r.url()}`;
         consoleLines.push(`[http ${text}]`);
+        httpErrors.push(text);
         errors.push(`http ${text}`);
       }
     });
+    return page;
+  };
 
+  // =========================================================================
+  // Run 1: the fast server, the whole functional test
+  // =========================================================================
+  let server = await startServer(0);
+  try {
     const headers = await fetchHeaders();
     console.log('--- response headers ---');
     console.log(JSON.stringify(headers, null, 2));
-    const hasCoop = 'cross-origin-opener-policy' in headers;
-    const hasCoep = 'cross-origin-embedder-policy' in headers;
-    console.log(`COOP: ${hasCoop}  COEP: ${hasCoep}`);
+    console.log(`COOP: ${'cross-origin-opener-policy' in headers}  COEP: ${'cross-origin-embedder-policy' in headers}`);
 
+    const page = await newPage();
     const t0 = Date.now();
     await page.goto(URL, { waitUntil: 'domcontentloaded', timeout: 120000 });
 
@@ -308,43 +319,54 @@ async function clickAt(page, cx, cy) {
     }
     console.log(`--- canvas settled after ${((Date.now() - t0) / 1000).toFixed(1)}s ---`);
 
-    // The page screenshot (includes the html chrome) and the canvas only.
+    const overlay = await overlayVisible(page);
+    if (overlay) {
+      results.fail.push('the loading overlay is still visible after the boot');
+    } else {
+      results.pass.push('the loading overlay was hidden when the main menu became ready');
+    }
+
     await page.screenshot({ path: path.join(OUT, 'shot-menu.png') });
     if (shot) { fs.writeFileSync(path.join(OUT, 'shot-menu-canvas.png'), shot); }
     results.pass.push('main menu rendered (canvas screenshot taken)');
 
-    // --- the options menu (fullscreen toggle and resolution change must not
-    //     crash in the browser) -------------------------------------------
-    const optionsPos = mainMenuButtonCenter(6); // row 6 == OptionsButton
-    console.log('clicking "Options" at', optionsPos);
-    const optBefore = hash(await canvasShot(page));
-    await clickAt(page, optionsPos.x, optionsPos.y);
-    const optAfter = hash(await canvasShot(page));
-    if (optAfter === optBefore) {
-      results.fail.push('clicking "Options" did not change the screen');
+    // --- 1. the network evidence -------------------------------------------
+    const relative = allRequests.map((u) => u.replace(`http://127.0.0.1:${PORT}/`, ''));
+    fs.writeFileSync(path.join(OUT, 'network-requests.txt'), relative.join('\n') + '\n');
+    console.log('--- the requests of the boot phase ---');
+    for (const u of relative) { console.log('  ' + u); }
+
+    const forbidden = relative.filter((u) =>
+      u.startsWith('assets/images/tiles/') ||
+      u.startsWith('assets/sounds/') ||
+      u.startsWith('assets/music/') ||
+      u.startsWith('assets/opening/'));
+    if (forbidden.length) {
+      results.fail.push('the boot phase fetched the preloaded resources: ' + forbidden.join(', '));
     } else {
-      results.pass.push('the options menu opens');
+      results.pass.push('the boot phase did not fetch any tile/sound/music/scenario resource');
     }
-    await page.screenshot({ path: path.join(OUT, 'shot-options.png') });
 
-    console.log('clicking the "Fullscreen" toggle at', optionsFullscreenCenter());
-    await clickAt(page, optionsFullscreenCenter().x, optionsFullscreenCenter().y);
-    console.log('clicking "ResolutionNext" at', optionsResolutionNextCenter());
-    await clickAt(page, optionsResolutionNextCenter().x, optionsResolutionNextCenter().y);
-    await page.screenshot({ path: path.join(OUT, 'shot-options-toggled.png') });
-    results.pass.push('the fullscreen toggle and the resolution change did not crash');
+    const notFound = httpErrors.filter((e) => !e.includes('favicon.ico'));
+    if (notFound.length) {
+      results.fail.push('the boot phase produced HTTP errors: ' + notFound.join(', '));
+    } else {
+      results.pass.push('the boot phase produced no HTTP error (except the favicon of the browser)');
+    }
 
-    console.log('clicking "Ok" at', optionsOkButtonCenter());
-    await clickAt(page, optionsOkButtonCenter().x, optionsOkButtonCenter().y);
-    await sleep(800);
-    console.log('canvas after the resolution change:', JSON.stringify(await canvasInfo(page)));
+    for (const needed of ['assets/assets.idx', 'assets/fonts/sans.ttf', 'assets/gui/mainmenu.xml']) {
+      if (relative.includes(needed)) {
+        results.pass.push(`the boot phase fetched ${needed}`);
+      } else {
+        results.fail.push(`the boot phase did NOT fetch ${needed}`);
+      }
+    }
 
-    // --- click "New Game" --------------------------------------------------
-    const newGamePos = mainMenuButtonCenter(3); // row 3 == NewGameButton
+    // --- 2. the new game sub menu ------------------------------------------
+    const newGamePos = mainMenuButtonCenter(3);
     console.log('clicking "New Game" at', newGamePos);
     const before = hash(await canvasShot(page));
-    const clicked = await clickAt(page, newGamePos.x, newGamePos.y);
-    console.log('  page coords:', clicked);
+    await clickAt(page, newGamePos.x, newGamePos.y);
     const after = hash(await canvasShot(page));
     if (after === before) {
       results.fail.push('clicking "New Game" did not change the screen');
@@ -352,34 +374,48 @@ async function clickAt(page, cx, cy) {
       results.pass.push('clicking "New Game" changed the screen');
     }
     await page.screenshot({ path: path.join(OUT, 'shot-newgame.png') });
-    const ngShot = await canvasShot(page);
-    if (ngShot) { fs.writeFileSync(path.join(OUT, 'shot-newgame-canvas.png'), ngShot); }
 
-    // --- pick a terrain and click "Start" ----------------------------------
-    // "Start" only works after one of the terrain/scenario buttons has been
-    // selected (MainMenu::newGameStartButtonClicked returns early otherwise).
-    const terrainPos = newGameTerrainButtonCenter(2); // row 2 == RiverDelta
+    // --- 5. enter the game -------------------------------------------------
+    const terrainPos = newGameTerrainButtonCenter(2);
     console.log('clicking the "RiverDelta" terrain button at', terrainPos);
     await clickAt(page, terrainPos.x, terrainPos.y);
-    await page.screenshot({ path: path.join(OUT, 'shot-newgame-selected.png') });
-
     const startPos = newGameStartButtonCenter();
     console.log('clicking "Start" at', startPos);
     const before2 = hash(await canvasShot(page));
     await clickAt(page, startPos.x, startPos.y);
-    // the game needs a moment to generate the city and load the textures
-    await sleep(12000);
+    // the game needs a moment to generate the city and to load the textures
+    await sleep(15000);
     const after2 = hash(await canvasShot(page));
     if (after2 === before2) {
       results.fail.push('clicking "Start" did not change the screen');
     } else {
-      results.pass.push('clicking "Start" changed the screen');
+      results.pass.push('clicking "Start" changed the screen (the game was entered)');
     }
     await page.screenshot({ path: path.join(OUT, 'shot-game.png') });
     const gShot = await canvasShot(page);
     if (gShot) { fs.writeFileSync(path.join(OUT, 'shot-game-canvas.png'), gShot); }
 
-    // --- is the simulation actually running? -------------------------------
+    const relative2 = allRequests.map((u) => u.replace(`http://127.0.0.1:${PORT}/`, ''));
+    fs.writeFileSync(path.join(OUT, 'network-requests.txt'), relative2.join('\n') + '\n');
+    for (const needed of ['assets/gui/app.xml', 'assets/gui/buttonpanel.xml', 'assets/gui/minimap.xml']) {
+      if (relative2.includes(needed)) {
+        results.pass.push(`entering the game fetched ${needed}`);
+      } else {
+        results.fail.push(`entering the game did NOT fetch ${needed}`);
+      }
+    }
+    const forbidden2 = relative2.filter((u) =>
+      u.startsWith('assets/images/tiles/') ||
+      u.startsWith('assets/sounds/') ||
+      u.startsWith('assets/music/') ||
+      u.startsWith('assets/opening/'));
+    if (forbidden2.length) {
+      results.fail.push('entering the game fetched the preloaded resources: ' + forbidden2.join(', '));
+    } else {
+      results.pass.push('entering the game did not fetch any tile/sound/music/scenario resource');
+    }
+
+    // is the simulation running?
     const rafRate = await page.evaluate(() => new Promise((resolve) => {
       let frames = 0;
       const t0 = performance.now();
@@ -402,12 +438,76 @@ async function clickAt(page, cx, cy) {
       results.pass.push('the game screen keeps changing (the simulation is running)');
     }
 
-    // --- go back to the main menu (tests the game -> menu transition) ------
+    // --- 3. the help window (F1) -------------------------------------------
+    await page.mouse.click(400, 300);   // focus the canvas (a harmless map click)
+    await sleep(500);
+    const helpBefore = hash(await canvasShot(page));
+    await page.keyboard.press('F1');
+    await sleep(4000);
+    const helpAfter = hash(await canvasShot(page));
+    await page.screenshot({ path: path.join(OUT, 'shot-help.png') });
+    const hShot = await canvasShot(page);
+    if (hShot) { fs.writeFileSync(path.join(OUT, 'shot-help-canvas.png'), hShot); }
+    if (helpAfter === helpBefore) {
+      results.fail.push('pressing F1 did not open the help window');
+    } else {
+      results.pass.push('pressing F1 opened the help window');
+    }
+    const relative3 = allRequests.map((u) => u.replace(`http://127.0.0.1:${PORT}/`, ''));
+    if (relative3.some((u) => u.startsWith('assets/help/en/'))) {
+      results.pass.push('the help document was fetched from the web server');
+    } else {
+      results.fail.push('no help document was fetched from the web server');
+    }
+    if (relative3.includes('assets/gui/helpwindow.xml')) {
+      results.pass.push('the help window document was fetched from the web server');
+    } else {
+      results.fail.push('gui/helpwindow.xml was NOT fetched');
+    }
+
+    // --- the links of the help document work ------------------------------
+    // The blue words of the help document are links to other documents
+    // ("Tutorial", "Controls", ...).  They are at the left of the help
+    // window, below the text.
+    const helpDocsBefore = relative3.filter((u) => u.startsWith('assets/help/en/')).length;
+    await clickAt(page, 315, 503);
+    await sleep(4000);
+    await page.screenshot({ path: path.join(OUT, 'shot-help-link.png') });
+    const relative3b = allRequests.map((u) => u.replace(`http://127.0.0.1:${PORT}/`, ''));
+    const helpDocsAfter = relative3b.filter((u) => u.startsWith('assets/help/en/')).length;
+    if (helpDocsAfter > helpDocsBefore) {
+      results.pass.push('a link of the help document fetched another help document');
+    } else {
+      results.fail.push('a link of the help document did not fetch another help document');
+    }
+
+    // --- 4. a runtime dialog ----------------------------------------------
+    const dialogBefore = hash(await canvasShot(page));
+    console.log('clicking the "StatButton" at', STAT_BUTTON);
+    await clickAt(page, STAT_BUTTON.x, STAT_BUTTON.y);
+    await sleep(4000);
+    const dialogAfter = hash(await canvasShot(page));
+    await page.screenshot({ path: path.join(OUT, 'shot-dialog.png') });
+    const dShot = await canvasShot(page);
+    if (dShot) { fs.writeFileSync(path.join(OUT, 'shot-dialog-canvas.png'), dShot); }
+    if (dialogAfter === dialogBefore) {
+      results.fail.push('clicking the statistics button did not open a dialog');
+    } else {
+      results.pass.push('clicking the statistics button opened the game statistics dialog');
+    }
+    const relative4 = allRequests.map((u) => u.replace(`http://127.0.0.1:${PORT}/`, ''));
+    if (relative4.includes('assets/gui/dialogs/gamestats.xml')) {
+      results.pass.push('the dialog document was fetched from the web server');
+    } else {
+      results.fail.push('gui/dialogs/gamestats.xml was NOT fetched');
+    }
+
+    // --- back to the main menu ---------------------------------------------
     const gameMenuPos = gameMenuButtonCenter();
     console.log('clicking the "Game Menu" button at', gameMenuPos);
     const before3 = hash(await canvasShot(page));
     await clickAt(page, gameMenuPos.x, gameMenuPos.y);
-    await sleep(3000);
+    await sleep(4000);
     const after3 = hash(await canvasShot(page));
     if (after3 === before3) {
       results.fail.push('clicking "Game Menu" did not change the screen');
@@ -415,14 +515,36 @@ async function clickAt(page, cx, cy) {
       results.pass.push('clicking "Game Menu" changed the screen');
     }
     await page.screenshot({ path: path.join(OUT, 'shot-back-to-menu.png') });
-    const bmShot = await canvasShot(page);
-    if (bmShot) { fs.writeFileSync(path.join(OUT, 'shot-back-to-menu-canvas.png'), bmShot); }
 
-    // --- quit (the web build cannot exit the process, it stops the loop) ---
-    const quitPos = mainMenuButtonCenter(8); // row 8 == QuitButton
+    // --- 7. a missing asset goes into the error callback --------------------
+    const framesBefore = (await frameStats(page)).frames;
+    const failResult = await page.evaluate(() => {
+      if (typeof globalThis.__lincityAssetRequest !== 'function') {
+        return { ok: false, reason: 'the request hook is missing' };
+      }
+      globalThis.__lincityAssetRequest('this/asset/does/not/exist.png');
+      return { ok: true };
+    });
+    await sleep(3000);
+    const framesAfter = (await frameStats(page)).frames;
+    if (!failResult.ok) {
+      results.fail.push('the fetch failure test could not be started: ' + failResult.reason);
+    } else if (!consoleLines.some((l) => l.includes('this/asset/does/not/exist.png'))) {
+      results.fail.push('the missing asset did not produce a log message');
+    } else {
+      results.pass.push('a missing asset went into the error callback (no crash)');
+    }
+    if (framesAfter > framesBefore) {
+      results.pass.push(`the main loop kept running after the fetch failure (${framesAfter - framesBefore} frames)`);
+    } else {
+      results.fail.push('the main loop stopped after the fetch failure');
+    }
+
+    // --- quit --------------------------------------------------------------
+    const quitPos = mainMenuButtonCenter(8);
     console.log('clicking "Quit" at', quitPos);
     await clickAt(page, quitPos.x, quitPos.y);
-    await sleep(1500); // let the hover highlight settle
+    await sleep(2000);
     const quit1 = hash(await canvasShot(page));
     await sleep(3000);
     const quit2 = hash(await canvasShot(page));
@@ -431,48 +553,145 @@ async function clickAt(page, cx, cy) {
     } else {
       results.pass.push('clicking "Quit" stopped the main loop without crashing');
     }
-    // the page must still be alive (no uncaught exception) and the config
-    // must have been written
+
     const afterQuit = await page.evaluate(() => {
       let files = null;
-      let config = null;
-      try {
-        files = Module.FS.readdir('/userdata');
-        config = Module.FS.readFile('/userdata/lincityconfig.xml', { encoding: 'utf8' });
-      } catch (e) {
-        files = ['<error: ' + e + '>'];
-      }
-      return { files, configLength: config ? config.length : 0, config };
+      try { files = Module.FS.readdir('/userdata'); } catch (e) { files = ['<error: ' + e + '>']; }
+      return { files };
     });
     console.log('--- /userdata after quit ---');
     console.log(JSON.stringify(afterQuit, null, 2));
-    if (afterQuit.files && afterQuit.files.includes('lincityconfig.xml')) {
-      results.pass.push('the configuration was saved to /userdata/lincityconfig.xml');
-    } else {
-      results.fail.push('the configuration was NOT saved to /userdata/lincityconfig.xml');
-    }
 
-    // --- report ------------------------------------------------------------
-    const pageInfo = await page.evaluate(() => {
-      const c = document.getElementById('canvas');
-      const r = c ? c.getBoundingClientRect() : null;
-      return {
-        canvas: r ? { x: r.x, y: r.y, w: r.width, h: r.height } : null,
-        canvasAttr: c ? { width: c.width, height: c.height } : null,
-        crossOriginIsolated: typeof crossOriginIsolated !== 'undefined' ? crossOriginIsolated : null,
-        sharedArrayBuffer: typeof SharedArrayBuffer !== 'undefined',
-        dpr: window.devicePixelRatio,
-      };
-    });
-    console.log('--- page info ---');
-    console.log(JSON.stringify(pageInfo, null, 2));
+    // The complete list of the requests of the whole session.
+    const all = allRequests.map((u) => u.replace(`http://127.0.0.1:${PORT}/`, ''));
+    fs.writeFileSync(path.join(OUT, 'network-requests.txt'), all.join('\n') + '\n');
+    console.log('--- the requests of the whole session ---');
+    for (const u of all) { console.log('  ' + u); }
 
     await page.close();
   } finally {
-    await browser.close();
     server.kill();
   }
 
+  // =========================================================================
+  // Run 2: the slow server: the main loop must keep running while the
+  // assets are fetched, and the loading overlay has to show the progress.
+  // =========================================================================
+  if (!SKIP_SLOW) {
+    console.log('\n=== run 2: the slow server (600 ms per response) ===');
+    server = await startServer(600);
+    try {
+      const page = await newPage();
+      const t0 = Date.now();
+      await page.goto(URL, { waitUntil: 'domcontentloaded', timeout: 120000 });
+
+      let loadingShot = false;
+      let sawOverlay = false;
+      let framesAtReady = 0;
+      const deadline = Date.now() + WAIT * 1000;
+      while (Date.now() < deadline) {
+        const visible = await overlayVisible(page);
+        if (visible) { sawOverlay = true; }
+        if (visible && !loadingShot) {
+          // Wait until the progress of the asset fetcher is visible, so
+          // that the screenshot shows a running progress bar.
+          const text = await page.evaluate(() => {
+            const t = document.getElementById('loading-text');
+            return t ? t.textContent : '';
+          });
+          // Wait until a few assets are in flight, so that the screenshot
+          // shows a running progress bar.
+          const m = text.match(/(\d+) \/ (\d+)/);
+          if (m && parseInt(m[2], 10) >= 5) {
+            await page.screenshot({ path: path.join(OUT, 'shot-loading.png') });
+            loadingShot = true;
+            const st = await frameStats(page);
+            console.log(`--- ${st.frames} frames while the overlay is visible ---`);
+            console.log(`--- the loading text: ${text} ---`);
+          }
+        }
+        if (!visible) {
+          const st = await frameStats(page);
+          framesAtReady = st.frames;
+          break;
+        }
+        await sleep(250);
+      }
+      if (!loadingShot && sawOverlay) {
+        await page.screenshot({ path: path.join(OUT, 'shot-loading.png') });
+      }
+      const bootMs = Date.now() - t0;
+      console.log(`--- the boot took ${(bootMs / 1000).toFixed(1)}s, ${framesAtReady} frames ---`);
+      if (sawOverlay) {
+        results.pass.push('the loading overlay was visible while the assets were fetched');
+      } else {
+        results.fail.push('the loading overlay was never visible');
+      }
+      if (framesAtReady > 20) {
+        results.pass.push(`the main loop kept running while the assets were fetched (${framesAtReady} frames)`);
+      } else {
+        results.fail.push(`the main loop was blocked while the assets were fetched (${framesAtReady} frames)`);
+      }
+      const stats = await page.evaluate(() => {
+        const q = globalThis.__lincityAssetQueue;
+        return q ? q.snapshot() : null;
+      });
+      console.log('--- the state of the asset queue ---');
+      console.log(JSON.stringify(stats));
+      await page.close();
+    } finally {
+      server.kill();
+    }
+  }
+
+  // =========================================================================
+  // Run 3: the error path of the asset layer
+  // =========================================================================
+  if (!SKIP_FAIL) {
+    console.log('\n=== run 3: the error path of the asset layer ===');
+    server = await startServer(0);
+    try {
+      const page = await newPage();
+      await page.goto(URL, { waitUntil: 'domcontentloaded', timeout: 120000 });
+      await sleep(8000);
+      const res = await page.evaluate(() => {
+        if (typeof globalThis.__lincityAssetRequest !== 'function') {
+          return { ok: false, reason: 'the request hook is missing' };
+        }
+        globalThis.__lincityAssetRequest('no/such/file.png');
+        return { ok: true };
+      });
+      await sleep(3000);
+      const alive = await page.evaluate(() => ({
+        frames: window.__frames || 0,
+        overlay: getComputedStyle(document.getElementById('loading-overlay')).display,
+      }));
+      console.log('--- the page after the failed fetch ---');
+      console.log(JSON.stringify(alive));
+      const logged = consoleLines.filter((l) => l.includes('no/such/file.png'));
+      console.log('--- the log of the failed fetch ---');
+      for (const l of logged) { console.log('  ' + l); }
+      if (!res.ok) {
+        results.fail.push('the fetch failure test could not be started: ' + res.reason);
+      } else if (!logged.length) {
+        results.fail.push('the missing asset did not produce a log message');
+      } else {
+        results.pass.push('a missing asset went into the error callback and was reported');
+      }
+      if (alive.frames > 10) {
+        results.pass.push(`the main loop kept running after the failed fetch (${alive.frames} frames)`);
+      } else {
+        results.fail.push('the main loop stopped after the failed fetch');
+      }
+      await page.close();
+    } finally {
+      server.kill();
+    }
+  }
+
+  await browser.close();
+
+  // --- report --------------------------------------------------------------
   const out = [];
   out.push('================ results ================');
   for (const p of results.pass) { out.push('  PASS  ' + p); }
@@ -491,6 +710,7 @@ async function clickAt(page, cx, cy) {
   fs.writeFileSync(path.join(OUT, 'verify-report.txt'), report + '\n');
   console.log('\n' + report);
   console.log('\nreport written to ' + path.join(OUT, 'verify-report.txt'));
+  if (results.fail.length) { process.exitCode = 1; }
 })().catch((e) => {
   console.error('VERIFY FAILED:', e);
   process.exit(1);

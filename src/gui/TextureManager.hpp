@@ -26,7 +26,9 @@ Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 
 #include <SDL3/SDL.h>   // for SDL_Surface
 #include <filesystem>   // for path, operator<, operator==, operator>
+#include <functional>   // for function
 #include <map>          // for map
+#include <string>       // for string
 
 #include "Texture.hpp"  // for Texture
 
@@ -50,8 +52,14 @@ public:
     };
 
     /**
-     * Load an image file from disk and create a texture. The texture will be
-     * cached so don't delete it.
+     * Load an image and create a texture. The texture will be cached so don't
+     * delete it.
+     *
+     * In the web build the image bytes are fetched from the web server and
+     * kept in memory (see util/AssetManager.hpp).  If the image is not
+     * available yet, a 1x1 transparent placeholder is returned and the
+     * asset is requested; the texture is replaced in place as soon as the
+     * image arrives.  The function never returns a null pointer.
      */
     Texture* load(const std::filesystem::path& filename, Filter filter = NO_FILTER);
 
@@ -61,9 +69,29 @@ public:
      */
     virtual Texture* create(SDL_Surface* surface) = 0;
 
+    /**
+     * Replace the pixel data of an existing texture.
+     *
+     * The default implementation does not support it; the renderer specific
+     * subclasses override it.
+     */
+    virtual bool replaceTextureContent(Texture* texture, SDL_Surface* surface);
+
+    /**
+     * A listener that is notified when the content of a texture was
+     * replaced.  The texture that changed is passed as the argument.
+     */
+    typedef std::function<void(Texture*)> ContentListener;
+
+    /** Register a listener.  Returns an id for removeContentListener(). */
+    int addContentListener(ContentListener listener);
+
+    /** Remove a listener that was registered with addContentListener(). */
+    void removeContentListener(int id);
+
 private:
     struct TextureInfo {
-        std::filesystem::path filename;
+        std::string filename;   ///< the asset key, relative to the assets root
         Filter filter;
 
         TextureInfo()
@@ -92,6 +120,15 @@ private:
 
     typedef std::map<TextureInfo, Texture*> Textures;
     Textures textures;
+
+    /** Replace the content of a cached texture (called when an asset arrives). */
+    void replaceTexture(const TextureInfo& info);
+
+    /** A 1x1 fully transparent texture, used while an image is on its way. */
+    Texture* createPlaceholder();
+
+    std::map<int, ContentListener> contentListeners;
+    int nextListenerId = 1;
 };
 
 extern TextureManager* texture_manager;

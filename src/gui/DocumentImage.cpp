@@ -27,6 +27,7 @@ Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 #include <libxml++/ustring.h>             // for ustring
 #include <filesystem>                     // for path
 
+#include "Desktop.hpp"                    // for Desktop
 #include "Painter.hpp"                    // for Painter
 #include "Rect2D.hpp"                     // for Rect2D
 #include "Texture.hpp"                    // for Texture
@@ -35,10 +36,27 @@ Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 
 DocumentImage::DocumentImage()
   : texture(0)
-{}
+{
+    // The web build fetches the images while the game is running.  If the
+    // image was not available yet, a placeholder was used; the texture is
+    // replaced in place later on and the size has to be recalculated.
+    if(texture_manager) {
+        contentListenerId = texture_manager->addContentListener(
+          [this](Texture* changed) {
+              if(changed != texture) return;
+              // The size of a document image is the size of its texture.
+              resize(-1, -1);
+              if(Desktop* d = getDesktop()) d->reLayoutDeep();
+              setDirty();
+          });
+    }
+}
 
 DocumentImage::~DocumentImage()
-{}
+{
+    if(contentListenerId && texture_manager)
+        texture_manager->removeContentListener(contentListenerId);
+}
 
 void
 DocumentImage::parse(xmlpp::TextReader& reader, const Style& parentstyle) {

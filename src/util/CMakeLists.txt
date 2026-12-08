@@ -20,6 +20,19 @@ target_include_directories(gettextutil INTERFACE ..)
 add_library(randutil STATIC randutil.cpp randutil.hpp)
 target_include_directories(randutil INTERFACE ..)
 
+# The asset layer: fetches the runtime resources (fonts, GUI XML, help
+# documents, images) from the static web server while the game is running.
+# See src/util/AssetManager.hpp for the details of the bridge.
+add_library(assets STATIC
+  AssetManager.cpp
+  AssetManager.hpp
+)
+target_link_libraries(assets
+  PUBLIC
+  fmt::fmt
+)
+target_include_directories(assets INTERFACE ..)
+
 add_library(ptrutil INTERFACE ptrutil.hpp)
 target_include_directories(ptrutil INTERFACE ..)
 

@@ -22,16 +22,14 @@
 
 #include "FontManager.hpp"
 
-#include <SDL3/SDL.h>             // for SDL_GetError
-#include <SDL3_ttf/SDL_ttf.h>     // for TTF_CloseFont, TTF_Font, TTF_OpenFont
-#include <filesystem>             // for path, operator/, operator<<
+#include <SDL3/SDL.h>             // for SDL_GetError, SDL_IOFromConstMem
+#include <SDL3_ttf/SDL_ttf.h>     // for TTF_CloseFont, TTF_Font, TTF_OpenFontIO
 #include <sstream>                // for basic_stringstream, basic_ostream
 #include <stdexcept>              // for runtime_error
 #include <utility>                // for pair, make_pair
 #include <fmt/format.h>
 
 #include "Style.hpp"              // for Style
-#include "lincity-ng/Config.hpp"  // for getConfig, Config
 #include "Vector2.hpp"
 
 FontManager* fontManager = 0;
@@ -44,6 +42,19 @@ FontManager::~FontManager()
 {
     for(Fonts::iterator i = fonts.begin(); i != fonts.end(); ++i)
         TTF_CloseFont(i->second);
+}
+
+void
+FontManager::setFontData(const std::string& name, const uint8_t* data, size_t len) {
+    if(!data || len == 0)
+        throw std::runtime_error(fmt::format(
+            "FontManager::setFontData: no data for the font {}", name));
+    fontData[name] = std::vector<uint8_t>(data, data + len);
+}
+
+bool
+FontManager::hasFont(const std::string& name) const {
+    return fontData.find(name) != fontData.end();
 }
 
 TTF_Font*
@@ -67,12 +78,28 @@ FontManager::getFont(Style style, Vector2 scale) {
     if(i != fonts.end())
         return i->second;
 
-    std::filesystem::path fontsDir = getConfig()->appDataDir.get() / "fonts";
-    std::filesystem::path fontfile = fontsDir / (info.name + ".ttf");
-    TTF_Font* font = TTF_OpenFont(fontfile.string().c_str(), info.fontsize);
+    // The web build has no font files on the file system: the bytes were
+    // fetched from the web server and handed to the font manager (see
+    // setFontData).  The memory has to stay alive as long as the SDL_ttf
+    // font objects exist, so it is kept in fontData for the lifetime of the
+    // process.
+    std::map<std::string, std::vector<uint8_t> >::iterator fd =
+        fontData.find(info.name);
+    if(fd == fontData.end())
+      throw std::runtime_error(fmt::format(
+        "Error opening font {}: the font data has not been loaded",
+        info.name));
+
+    SDL_IOStream* io = SDL_IOFromConstMem(fd->second.data(), fd->second.size());
+    if(!io)
+      throw std::runtime_error(fmt::format(
+        "Error opening font {}: {}", info.name, SDL_GetError()));
+
+    // closeio = true: SDL_ttf closes the stream when it is done with it.
+    TTF_Font* font = TTF_OpenFontIO(io, true, info.fontsize);
     if(!font) {
       std::stringstream msg;
-      msg << "Error opening font " << fontfile
+      msg << "Error opening font " << info.name
         << ": " << SDL_GetError();
       throw std::runtime_error(msg.str());
     }

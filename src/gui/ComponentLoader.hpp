@@ -56,6 +56,16 @@ std::unique_ptr<Component> parseEmbeddedComponent(xmlpp::TextReader& reader);
 std::unique_ptr<Component>
 createComponent(const std::string& type, xmlpp::TextReader& reader);
 
+/**
+ * Open an XML document that belongs to the assets.
+ *
+ * The web build keeps the documents in memory: they were fetched from the
+ * web server (see assets::loadTree()).  The returned reader owns the
+ * document.
+ **/
+std::unique_ptr<xmlpp::TextReader>
+openAssetDocument(const std::filesystem::path& filename);
+
 #endif
 
 /** @file gui/ComponentLoader.hpp */

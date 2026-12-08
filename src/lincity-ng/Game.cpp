@@ -69,6 +69,7 @@
 #include "lincity/messages.hpp"             // for dynamic_message_cast, Mes...
 #include "lincity/modules/all_modules.hpp"  // for RocketPad, ParklandConstr...
 #include "lincity/world.hpp"                // for World, Map, MapTile
+#include "util/AssetManager.hpp"            // for assets::list
 #include "util/gettextutil.hpp"             // for _
 #include "util/ptrutil.hpp"                 // for dynamic_unique_cast
 
@@ -116,14 +117,17 @@ void Game::quickSave(){
 void Game::testAllHelpFiles(){
   getStatusParagraph().setText("Testing Help Files...");
 
-  std::filesystem::path dir = getConfig()->appDataDir.get() / "help" / "en";
-  for(auto& dirEntry : std::filesystem::directory_iterator(dir)) {
-    if(!dirEntry.is_regular_file()) continue;
-    std::cerr << "--- Examining " << dirEntry.path().stem() << "\n";
-    helpWindow->showTopic(dirEntry.path().stem().string());
+  // The help documents are not in the file system any more: they are
+  // fetched from the web server.  The list comes from the manifest.
+  for(const std::string& path : assets::list("help/en/")) {
+    std::string topic = path.substr(std::string("help/en/").size());
+    // strip the ".xml" suffix
+    if(topic.size() > 4)
+      topic = topic.substr(0, topic.size() - 4);
+    std::cerr << "--- Examining " << topic << "\n";
+    helpWindow->showTopic(topic);
   }
 }
-
 void
 Game::loadGui() {
   gui = dynamic_unique_cast<Desktop>(loadGUIFile("gui/app.xml"));

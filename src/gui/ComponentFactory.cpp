@@ -32,8 +32,7 @@ Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 #include <stdexcept>
 
 #include "Component.hpp"                  // for Component
-#include "ComponentLoader.hpp"            // for createComponent
-#include "lincity-ng/Config.hpp"          // for getConfig, Config
+#include "ComponentLoader.hpp"            // for createComponent, openAssetDocument
 #include "util/xmlutil.hpp"               // for missingXmlAttribute, unexpe...
 
 ComponentFactories* component_factories = 0;
@@ -64,8 +63,7 @@ ImportFactory::createComponent(xmlpp::TextReader& reader) {
     xmlpp::ustring name = reader.get_name();
     xmlpp::ustring value = reader.get_value();
     if(name == "src")
-      importfile = getConfig()->appDataDir.get()
-        / xmlParse<std::filesystem::path>(value);
+      importfile = xmlParse<std::filesystem::path>(value);
     else
       unexpectedXmlAttribute(reader);
   }
@@ -74,22 +72,24 @@ ImportFactory::createComponent(xmlpp::TextReader& reader) {
     missingXmlAttribute(reader, "src");
 
 
-  xmlpp::TextReader nreader(importfile.string());
-  if(!nreader.read())
+  // The imported document is fetched from the web server before the GUI is
+  // built (see assets::loadTree()), so it is in memory by now.
+  std::unique_ptr<xmlpp::TextReader> nreader = openAssetDocument(importfile);
+  if(!nreader->read())
     throw std::runtime_error(fmt::format("file is empty: {}", importfile));
-  while(nreader.get_node_type() != xmlpp::TextReader::NodeType::Element) {
-    if(!nreader.next())
+  while(nreader->get_node_type() != xmlpp::TextReader::NodeType::Element) {
+    if(!nreader->next())
       throw std::runtime_error(
         fmt::format("file doesn't contain XML data: {}", importfile));
   }
 
   std::unique_ptr<Component> component =
-    ::createComponent(nreader.get_name(), nreader);
+    ::createComponent(nreader->get_name(), *nreader);
 
-  while(nreader.next()) {
-    if(nreader.get_node_type() != xmlpp::TextReader::NodeType::Element)
+  while(nreader->next()) {
+    if(nreader->get_node_type() != xmlpp::TextReader::NodeType::Element)
       continue;
-    unexpectedXmlElement(nreader);
+    unexpectedXmlElement(*nreader);
   }
   return component;
 }

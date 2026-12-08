@@ -41,13 +41,13 @@ Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 #include "Child.hpp"                      // for Childs, Child
 #include "Color.hpp"                      // for Color
 #include "ComponentFactory.hpp"           // for IMPLEMENT_COMPONENT_FACTORY
+#include "ComponentLoader.hpp"            // for openAssetDocument
 #include "DocumentElement.hpp"            // for DocumentElement
 #include "DocumentImage.hpp"              // for DocumentImage
 #include "Painter.hpp"                    // for Painter
 #include "Paragraph.hpp"                  // for Paragraph
 #include "Rect2D.hpp"                     // for Rect2D
 #include "Vector2.hpp"                    // for Vector2
-#include "lincity-ng/Config.hpp"          // for getConfig, Config
 #include "util/xmlutil.hpp"               // for unexpectedXmlElement, unexp...
 
 using namespace std::placeholders;
@@ -71,31 +71,33 @@ Document::parse(xmlpp::TextReader& reader) {
     if(parseAttribute(reader));
     else if(style.parseAttribute(reader));
     else if(name == "src")
-      srcPath = getConfig()->appDataDir.get() /
-        xmlParse<std::filesystem::path>(value);
+      srcPath = xmlParse<std::filesystem::path>(value);
     else
       unexpectedXmlAttribute(reader);
   }
   reader.move_to_element();
 
   if(!srcPath.empty()) {
-    xmlpp::TextReader reader(srcPath.string());
+    // The referenced document was fetched from the web server before the
+    // GUI was built (see assets::loadTree()), so it is in memory by now.
+    std::unique_ptr<xmlpp::TextReader> subReader = openAssetDocument(srcPath);
+    xmlpp::TextReader& r = *subReader;
 
     // seek to the first XML element
-    if(!reader.read())
+    if(!r.read())
       throw std::runtime_error(fmt::format("file is empty: {}", srcPath));
-    while(reader.get_node_type() != xmlpp::TextReader::NodeType::Element) {
-      if(!reader.next())
+    while(r.get_node_type() != xmlpp::TextReader::NodeType::Element) {
+      if(!r.next())
         throw std::runtime_error(
           fmt::format("file doesn't contain XML data: {}", srcPath));
     }
 
-    parse(reader);
+    parse(r);
 
-    while(reader.next()) {
-      if(reader.get_node_type() != xmlpp::TextReader::NodeType::Element)
+    while(r.next()) {
+      if(r.get_node_type() != xmlpp::TextReader::NodeType::Element)
         continue;
-      unexpectedXmlElement(reader);
+      unexpectedXmlElement(r);
     }
     return;
   }

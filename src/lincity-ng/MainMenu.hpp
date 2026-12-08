@@ -132,6 +132,22 @@ private:
     void updateNewGameMenu();
     void updateOptionsMenu();
 
+    /**
+     * Rebuild the GUI of the main menu.
+     *
+     * The text of the GUI documents is translated while they are parsed (see
+     * src/gui/Paragraph.cpp), so the GUI has to be parsed again when the
+     * language of the game is switched.  The GUI documents are fetched from
+     * the web server first, so the rebuild happens in the callback of
+     * assets::loadTree(), which runs in the main loop and not in the middle
+     * of the event dispatch of the menu (the menu must not be destroyed
+     * while it is still on the stack).
+     */
+    void rebuildGui();
+
+    /** Parse the GUI again and replace the old one. */
+    void rebuildGuiNow();
+
     void quitButtonClicked(Button* );
     void continueButtonClicked(Button* );
     void creditsButtonClicked(Button* );
@@ -232,6 +248,16 @@ private:
     std::string currentLanguage;
     std::set<std::string> languages;
 #endif
+
+    /**
+     * True when the GUI has to be rebuilt.
+     *
+     * The flag is set when the language of the game was switched.  The
+     * rebuild itself happens at the beginning of the next frame: the menu
+     * must not be destroyed while the event dispatch of the menu is on the
+     * stack (the language is switched from a callback of the menu).
+     */
+    bool pendingGuiRebuild = false;
 };
 
 #endif

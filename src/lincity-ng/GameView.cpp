@@ -85,6 +85,22 @@ const float GameView::defaultTileWidth = 128;
 const float GameView::defaultTileHeight = 64;
 const float GameView::defaultZoom = 1.0;    // fastest drawing
 
+namespace {
+
+/**
+ * True when the table of the tile graphics has been built already.
+ *
+ * The graphics of the tiles live in the resource groups, which are global
+ * and live as long as the process does.  The table must therefore only be
+ * built once: a second game (the game is built again when the language of
+ * the game is switched) reuses the graphics that are already there.  Without
+ * this the resource groups would get a second set of graphics, and images.xml
+ * would be reported as a duplicate.
+ */
+bool g_tileTableBuilt = false;
+
+} // namespace
+
 GameView::GameView() {
     keyScrollState = SCROLL_NONE;
     mouseScrollState = SCROLL_NONE;
@@ -95,6 +111,13 @@ GameView::GameView() {
 GameView::~GameView() {
     // Pending fetch callbacks check this flag before they touch the queues.
     *tilePipelineAlive = false;
+    // The "blank" tile belongs to the game view (it is not part of a
+    // resource group), and its texture is not managed by the texture
+    // manager, so it has to be freed here.
+    if(blankGraphicsInfo.texture) {
+        delete blankGraphicsInfo.texture;
+        blankGraphicsInfo.texture = nullptr;
+    }
 }
 
 void
@@ -368,6 +391,16 @@ GameView::requestTile(ResourceGroup* group, size_t index,
 
 void
 GameView::buildTileTable(void) {
+  if(g_tileTableBuilt) {
+    // The graphics of the tiles live in the resource groups, which are global
+    // and live as long as the process does: they are still there from the
+    // first game and are reused.  Only the "blank" tile belongs to the game
+    // view itself, so it has to be fetched again for the new game view.
+    requestTile(nullptr, 0, "blank.png", false, false, true);
+    return;
+  }
+  g_tileTableBuilt = true;
+
   // TODO: Improve the format of images.xml so it doesn't rely on the order of
   //       elements.
 

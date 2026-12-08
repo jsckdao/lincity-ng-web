@@ -76,6 +76,22 @@
 using namespace std::placeholders;
 using namespace std::string_literals;
 
+#if ENABLE_NLS
+/**
+ * The name of the language in the options menu.
+ *
+ * The configuration can ask the browser for the language ("autodetect"), but
+ * then the user wants to see which language the game is really running in.
+ */
+static std::string
+languageDisplayName(const std::string& configured) {
+  const std::string effective = getEffectiveLanguage();
+  if(configured == "autodetect" && effective != "autodetect")
+    return configured + " (" + effective + ")";
+  return configured;
+}
+#endif
+
 MainMenu::MainMenu(SDL_Window* _window)
     : window(_window)
 {
@@ -292,7 +308,10 @@ MainMenu::updateOptionsMenu() {
 #if ENABLE_NLS
   languageParagraph = getParagraph(*optionsMenu, "languageParagraph");
   currentLanguage = getConfig()->language.get();
-  languageParagraph->setText(getConfig()->language.get());
+  // The paragraph shows the language that is really in effect, not only the
+  // value of the configuration: "autodetect" alone does not tell the user
+  // which language the game is running in.
+  languageParagraph->setText(languageDisplayName(currentLanguage));
   languages.clear();
   // The catalogues are listed in the manifest of the assets: the web build
   // has no /assets directory on the file system, so the directory cannot be
@@ -639,9 +658,19 @@ MainMenu::changeLanguage(bool next) {
   }
 
   std::string newLang = *i;
-  languageParagraph->setText(newLang);
   getConfig()->language.trySet(newLang);
-  setLang(newLang);
+  // The paragraph shows the new language right away.  The rebuild of the GUI
+  // (which follows when the catalogue has arrived) refreshes it with the
+  // language that is really in effect.
+  languageParagraph->setText(languageDisplayName(newLang));
+  // The catalogue of the new language is fetched from the web server.  The
+  // GUI has to be parsed again afterwards, because the text of the GUI
+  // documents is translated while they are parsed.
+  //
+  // The callback only sets a flag: it can run in the middle of the event
+  // dispatch of the menu (the switch to English does not need a catalogue),
+  // and the menu must not be destroyed while it is on the stack.
+  setLang(newLang, [this]() { pendingGuiRebuild = true; });
   getSound()->playSound("Click");
 }
 #endif
@@ -780,6 +809,81 @@ MainMenu::creditsBackButtonClicked(Button* ) {
   switchMenu(mainMenu);
 }
 
+/*
+ * Rebuild the GUI of the main menu.
+ *
+ * The text of the GUI documents is translated while they are parsed (see
+ * src/gui/Paragraph.cpp), so the GUI has to be parsed again when the
+ * language of the game is switched.
+ *
+ * The GUI documents have to be in memory before they can be parsed, so the
+ * asset layer is asked to fetch them first.  The callback of
+ * assets::loadTree() runs in the main loop (in assets::tick()), not in the
+ * middle of the event dispatch of the menu: the menu may be destroyed there.
+ */
+void
+MainMenu::rebuildGui() {
+  if(state != State::MENU) {
+    fmt::println(stderr,
+      "warning: the GUI is not rebuilt (the game is not in the menu state)");
+    return;
+  }
+
+  std::shared_ptr<bool> alive = this->alive;
+  assets::loadTree("gui/mainmenu.xml", [this, alive]() {
+    if(!alive || !*alive)
+      return;
+    rebuildGuiNow();
+  });
+}
+
+/*
+ * Parse the GUI again and replace the old one.
+ *
+ * This runs in the main loop, so it may destroy the old menu.
+ */
+void
+MainMenu::rebuildGuiNow() {
+  if(state != State::MENU) {
+    fmt::println(stderr,
+      "warning: the GUI is not rebuilt (the game is not in the menu state)");
+    return;
+  }
+
+  // The game is destroyed: its GUI (gui/app.xml) was parsed with the old
+  // catalogue, and the next game has to be built with the new one.  The game
+  // that was running has been saved when the user left it (see
+  // Game::backToMainMenu()), so nothing is lost.
+  game.reset();
+  gameInitialized = false;
+
+  // The pointers into the old GUI are dangling now.
+  loadFiles.clear();
+  newGameSelection.clear();
+  loadGameSelection.clear();
+  saveGameSelection.clear();
+  doubleClickButton = nullptr;
+  doubleClickTick = 0;
+  scenarioLoading = false;
+  pendingWorld.reset();
+  musicParagraph = nullptr;
+#if ENABLE_NLS
+  languageParagraph = nullptr;
+  currentLanguage.clear();
+#endif
+
+  // Parse the GUI again: the text of the documents is translated now.
+  loadGui();
+  init();
+
+  // Stay in the options menu: the user wants to see the new language (and
+  // wants to be able to switch it again).
+  switchMenu(optionsMenu);
+
+  fmt::println(stderr, "info: the GUI was rebuilt in {}",
+    getEffectiveLanguage());
+}
+
 void
 MainMenu::optionsBackButtonClicked(Button *) {
   getSound()->playSound("Click");
@@ -799,20 +903,6 @@ MainMenu::optionsBackButtonClicked(Button *) {
     }
 #endif
   }
-#if ENABLE_NLS
-  else if(currentLanguage != getConfig()->language.get())
-  {
-    // TODO: re-parse GUI to update translatable text
-    DialogBuilder()
-      .titleText(_("Warning"))
-      .messageAddTextBold(_("Restart Required"))
-      .messageAddText(_("Changing the language requires restarting LinCity"
-        " for changes to take full effect."))
-      .imageFile("images/gui/dialogs/warning.png")
-      .buttonSet(DialogBuilder::ButtonSet::OK)
-      .build();
-  }
-#endif
   gotoMainMenu();
 }
 
@@ -1076,6 +1166,20 @@ MainMenu::init() {
 
 void
 MainMenu::frame() {
+    // The GUI has to be rebuilt when the language of the game was switched.
+    // This must not happen in the middle of the event dispatch of the menu
+    // (the menu would be destroyed while it is still on the stack), so it
+    // happens here, at the beginning of a frame.
+    //
+    // The catalogue of the new language is fetched from the web server, so
+    // the flag can be set while the user has already started a game.  The
+    // rebuild then waits until the menu is back: a game that is running must
+    // not lose its GUI.
+    if(pendingGuiRebuild && state == State::MENU) {
+        pendingGuiRebuild = false;
+        rebuildGui();
+    }
+
     switch(state) {
     case State::BOOT:
       menuFrame();

@@ -29,6 +29,11 @@
 //      message catalogue and the Chinese font at all, the Chinese start
 //      fetches both of them, the text of the catalogue is renderable (no
 //      tofu) and the menu and the game screen are in Chinese (run 6)
+//  13. the language can be switched while the game is running: the page is
+//      not reloaded, the catalogue and the Chinese font are fetched on
+//      demand, the menu and the game screen are in the new language, the
+//      text of the catalogue is still renderable, the game can be continued
+//      and the keyboard and the savegame menus still work (run 7)
 //
 //   node scripts/verify-web.js [--out DIR] [--port N] [--wait SECONDS]
 //                               [--skip-slow] [--skip-fail]
@@ -50,6 +55,19 @@
 //   <out>/shot-game-en-tabs.png  the buttons of the minimap, English (run 6)
 //   <out>/shot-game-zh-tabs.png  the buttons of the minimap, Chinese (run 6)
 //   <out>/shot-help-zh.png    the help window of the Chinese run (run 6)
+//   <out>/shot-menu-en-run7.png  the main menu of the language switch (run 7)
+//   <out>/shot-menu-zh-run7.png  the main menu after the switch (run 7)
+//   <out>/shot-options-en-run7-language.png  the language row before the
+//                              switch (run 7)
+//   <out>/shot-options-zh-run7-language.png  the language row after the
+//                              switch (run 7)
+//   <out>/shot-game-zh-run7.png  the game screen after the switch (run 7)
+//   <out>/shot-game-zh-run7-tabs.png  the buttons of the minimap after the
+//                              switch (run 7)
+//   <out>/shot-loadmenu-run7-empty.png  the first savegame slot before the
+//                              save (run 7)
+//   <out>/shot-loadmenu-run7-saved.png  the first savegame slot after the
+//                              save (run 7)
 //   <out>/downloads/          the files that the toolbar has downloaded
 // ---------------------------------------------------------------------------
 const { spawn } = require('child_process');
@@ -288,6 +306,8 @@ const KNOWN_NOISE = [
   'starting LinCity-NG',
   'the main menu is ready',
   'the language is',
+  'the GUI was rebuilt',
+  'total_time',
   'config file does not exist',
   'ScriptProcessorNode is deprecated',
   'GPU stall due to ReadPixels',
@@ -334,6 +354,18 @@ async function clickAt(page, cx, cy) {
   await page.mouse.up();
   await sleep(500);
   return { x, y };
+}
+
+// Move the mouse to a position of the canvas without clicking.  The GUI
+// draws the "hover" image of a button when the mouse is over it, so the
+// mouse has to be put somewhere neutral before a screenshot that is compared
+// with another one.
+async function moveMouseTo(page, cx, cy) {
+  const el = await page.$('#canvas');
+  const box = await el.boundingBox();
+  await page.mouse.move(box.x + cx, box.y + cy);
+  await sleep(300);
+  return { x: cx, y: cy };
 }
 
 // Wait until all the given URLs have been requested.  Returns false when the
@@ -663,6 +695,25 @@ async function waitForStableCanvas(page, timeoutMs) {
 }
 
 // ---------------------------------------------------------------------------
+// The whole text of the message catalogue: every msgid and every msgstr.
+// It is handed to the game to check that the font can draw all of it (the
+// game counts the characters that have no glyph).
+// ---------------------------------------------------------------------------
+function messageCatalogText() {
+  const file = path.join(ROOT, 'web', 'assets', 'locale', 'zh_CN.json');
+  const catalog = JSON.parse(fs.readFileSync(file, 'utf8'));
+  let text = '';
+  for (const k of Object.keys(catalog.messages)) {
+    text += k + catalog.messages[k];
+  }
+  for (const k of Object.keys(catalog.plurals)) {
+    text += k + catalog.plurals[k].plural;
+    for (const f of catalog.plurals[k].forms) { text += f; }
+  }
+  return text;
+}
+
+// ---------------------------------------------------------------------------
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
   const puppeteer = loadPuppeteer();
@@ -704,6 +755,9 @@ async function waitForStableCanvas(page, timeoutMs) {
   // The console of the language test (run 6).
   let langConsoleLines = [];
   let langErrors = [];
+  // The console of the language switch (run 7).
+  let switchConsoleLines = [];
+  let switchErrors = [];
 
   // --- the artefacts: there is no preload any more ------------------------
   // A data file of an earlier build would still be served to the browser, so
@@ -2077,16 +2131,7 @@ async function waitForStableCanvas(page, timeoutMs) {
 
     // The whole text of the message catalogue: every msgid and every msgstr.
     // It is handed to the game to check that the font can draw all of it.
-    const catalogFile = path.join(ROOT, 'web', 'assets', 'locale', 'zh_CN.json');
-    const catalog = JSON.parse(fs.readFileSync(catalogFile, 'utf8'));
-    let catalogText = '';
-    for (const k of Object.keys(catalog.messages)) {
-      catalogText += k + catalog.messages[k];
-    }
-    for (const k of Object.keys(catalog.plurals)) {
-      catalogText += k + catalog.plurals[k].plural;
-      for (const f of catalog.plurals[k].forms) { catalogText += f; }
-    }
+    const catalogText = messageCatalogText();
     console.log(`--- the catalogue has ${catalogText.length} characters ---`);
 
     // The region of the "Map / Stats / $ / Eco" buttons of the minimap panel.
@@ -2407,6 +2452,511 @@ async function waitForStableCanvas(page, timeoutMs) {
     langErrors = sinkEn.errors.concat(sinkZh.errors);
   }
 
+  // =========================================================================
+  // Run 7: the language can be switched while the game is running
+  //
+  // The message catalogue and the Chinese font are fetched when the user
+  // switches the language in the options menu.  The GUI is parsed again (the
+  // text of the GUI documents is translated while they are parsed) and the
+  // game is built again, so that the game screen is translated as well.
+  // The page is never reloaded.
+  //
+  // The run has its own browser instance (and with it its own empty
+  // IndexedDB) and its own console sink, so that it does not disturb the
+  // checks of the other runs.  The music of the pages of this run is not
+  // counted either.
+  // =========================================================================
+  console.log('\n=== run 7: the language is switched while the game is running ===');
+  {
+    const sink7 = { consoleLines: [], errors: [], warnings: [], requests: [], httpErrors: [] };
+    const switchBrowser = await puppeteer.launch({
+      executablePath: chrome,
+      headless: true,
+      args,
+      defaultViewport: { width: 1200, height: 900, deviceScaleFactor: 1 },
+    });
+    const server7 = await startServer(0);
+    const relativeOf = (sink) =>
+      sink.requests.map((u) => u.replace(`http://127.0.0.1:${PORT}/`, ''));
+    const shotHash = (buf) => (buf ? hash(buf) : 'none');
+
+    // The row of the options menu that shows the language: the second and
+    // the third column of the eighth row.  The "<" and the ">" of the row
+    // change the language; the paragraph in between shows it.  The
+    // positions were read off a screenshot of the options menu.
+    const LANGUAGE_ROW = { x: 470, y: 612, width: 554, height: 82 };
+    const LANGUAGE_NEXT = { x: 1006, y: 652 };
+    const LANGUAGE_PREV = { x: 841, y: 652 };
+
+    // The region of the "Map / Stats / $ / Eco" buttons of the minimap
+    // panel: the only visible text of the game screen that is translated.
+    const TAB_REGION = { x: 808, y: 500, width: 180, height: 48 };
+
+    // The button of the first savegame slot of the load and the save menu
+    // (both menus have the same layout).
+    const FILE0_REGION = (() => {
+      const p = LOAD_MENU.file(2);
+      return {
+        x: Math.round(p.x - 200), y: Math.round(p.y - 25),
+        width: 400, height: 50,
+      };
+    })();
+
+    // The screenshots of the language test of run 6: the menu that was built
+    // at the start of the game is compared with the one that was built after
+    // the language was switched.
+    const run6Hash = (name) => {
+      const file = path.join(OUT, name);
+      if (!fs.existsSync(file)) { return null; }
+      return hash(fs.readFileSync(file));
+    };
+    const run6MenuEn = run6Hash('shot-menu-en.png');
+    const run6MenuZh = run6Hash('shot-menu-zh.png');
+    const run6TabsEn = run6Hash('shot-game-en-tabs.png');
+    const run6TabsZh = run6Hash('shot-game-zh-tabs.png');
+    console.log('--- the screenshots of the language test (run 6) ---');
+    console.log(`  the English main menu : ${run6MenuEn}`);
+    console.log(`  the Chinese main menu : ${run6MenuZh}`);
+    console.log(`  the English minimap   : ${run6TabsEn}`);
+    console.log(`  the Chinese minimap   : ${run6TabsZh}`);
+
+    const catalogText = messageCatalogText();
+
+    // The status of the two assets that the switch needs.
+    const status7 = {};
+    // The page must not be reloaded: every navigation is counted.
+    let navigations7 = 0;
+
+    try {
+      const page = await newPage('run 7 (language switch)', sink7, switchBrowser, false);
+      page.on('response', (r) => {
+        const u = r.url().replace(`http://127.0.0.1:${PORT}/`, '');
+        if (u === 'assets/locale/zh_CN.json' ||
+            u === 'assets/fonts/NotoSansSC-Regular.otf') {
+          status7[u] = r.status();
+        }
+      });
+      await page.evaluateOnNewDocument(() => {
+        Object.defineProperty(navigator, 'language',
+          { get: () => 'en-US', configurable: true });
+        Object.defineProperty(navigator, 'languages',
+          { get: () => ['en-US'], configurable: true });
+      });
+      await page.goto(URL, { waitUntil: 'domcontentloaded', timeout: 120000 });
+      await waitForStableCanvas(page, WAIT * 1000);
+
+      // From now on every navigation of the page is counted: the switch of
+      // the language must not reload the page.
+      page.on('framenavigated', (f) => {
+        if (f === page.mainFrame()) { navigations7++; }
+      });
+      const timeOrigin = await page.evaluate(() => performance.timeOrigin);
+
+      // --- 7a: the English start ------------------------------------------
+      const enMenu = await canvasShot(page);
+      if (enMenu) { fs.writeFileSync(path.join(OUT, 'shot-menu-en-run7.png'), enMenu); }
+      const enMenuHash = shotHash(enMenu);
+      const enRequests = relativeOf(sink7);
+      fs.writeFileSync(path.join(OUT, 'network-requests-run7-en.txt'),
+        enRequests.join('\n') + '\n');
+      const enLocale = enRequests.filter((u) => u.startsWith('assets/locale/'));
+      if (enLocale.length === 0) {
+        results.pass.push('the English start of the language switch did not fetch any message catalogue');
+      } else {
+        results.fail.push('the English start of the language switch fetched a message catalogue: ' + enLocale.join(', '));
+      }
+      if (!enRequests.includes('assets/fonts/NotoSansSC-Regular.otf')) {
+        results.pass.push('the English start of the language switch did not fetch the Chinese font');
+      } else {
+        results.fail.push('the English start of the language switch fetched the Chinese font');
+      }
+      if (run6MenuEn && enMenuHash === run6MenuEn) {
+        results.pass.push(`the main menu of the English start is the same as in the language test (${enMenuHash})`);
+      } else {
+        results.fail.push(`the main menu of the English start (${enMenuHash}) is not the same as in the language test (${run6MenuEn})`);
+      }
+
+      // --- 7b: an English game (the game is built again after the switch) ---
+      // The game is played before the language is switched: the game object
+      // is destroyed when the language is switched, so the game that is
+      // started afterwards is built again (the graphics of the tiles belong
+      // to the resource groups, which live as long as the process does).
+      const newGamePos = mainMenuButtonCenter(3);
+      await clickAt(page, newGamePos.x, newGamePos.y);
+      await sleep(1500);
+      const scenarioPos = newGameTerrainButtonCenter(7);
+      await clickAt(page, scenarioPos.x, scenarioPos.y);
+      await sleep(1000);
+      const startPos = newGameStartButtonCenter();
+      await clickAt(page, startPos.x, startPos.y);
+      const enGameDeadline = Date.now() + 120000;
+      while (Date.now() < enGameDeadline) {
+        if (!(await overlayVisible(page))) { break; }
+        await sleep(500);
+      }
+      await sleep(4000);
+      const enTabs = await canvasRegionShot(page, TAB_REGION);
+      if (enTabs) { fs.writeFileSync(path.join(OUT, 'shot-game-en-run7-tabs.png'), enTabs); }
+      const enTabsHash = shotHash(enTabs);
+      if (run6TabsEn && enTabsHash === run6TabsEn) {
+        results.pass.push(`the buttons of the minimap are in English (the same as in the language test: ${enTabsHash})`);
+      } else {
+        results.fail.push(`the buttons of the minimap (${enTabsHash}) are not the same as in the language test (${run6TabsEn})`);
+      }
+      // back to the main menu (the game is saved there)
+      await clickAt(page, gameMenuButtonCenter().x, gameMenuButtonCenter().y);
+      await sleep(5000);
+
+      // --- 7c: the options menu -------------------------------------------
+      const optionsPos = mainMenuButtonCenter(6);
+      await clickAt(page, optionsPos.x, optionsPos.y);
+      await sleep(2000);
+      const optionsShot = await canvasShot(page);
+      if (optionsShot) {
+        fs.writeFileSync(path.join(OUT, 'shot-options-en-run7.png'), optionsShot);
+      }
+      const enLangRow = await canvasRegionShot(page, LANGUAGE_ROW);
+      if (enLangRow) {
+        fs.writeFileSync(path.join(OUT, 'shot-options-en-run7-language.png'), enLangRow);
+      }
+      const enLangRowHash = shotHash(enLangRow);
+      if (shotHash(optionsShot) !== enMenuHash) {
+        results.pass.push('the options menu opens before the language is switched');
+      } else {
+        results.fail.push('clicking "Options" did not open the options menu');
+      }
+
+      // --- 7d: switch the language to Chinese ------------------------------
+      console.log('clicking the ">" of the language row at', LANGUAGE_NEXT);
+      await clickAt(page, LANGUAGE_NEXT.x, LANGUAGE_NEXT.y);
+      await sleep(3000);
+      const enExplicitRow = await canvasRegionShot(page, LANGUAGE_ROW);
+      if (enExplicitRow) {
+        fs.writeFileSync(path.join(OUT, 'shot-options-en-explicit-run7-language.png'), enExplicitRow);
+      }
+      const enExplicitHash = shotHash(enExplicitRow);
+      if (enExplicitHash !== enLangRowHash) {
+        results.pass.push('the language row shows the language that was chosen');
+      } else {
+        results.fail.push('the language row did not change when the language was switched');
+      }
+
+      console.log('clicking the ">" of the language row at', LANGUAGE_NEXT);
+      await clickAt(page, LANGUAGE_NEXT.x, LANGUAGE_NEXT.y);
+      await sleep(5000);
+      const zhLangRow = await canvasRegionShot(page, LANGUAGE_ROW);
+      if (zhLangRow) {
+        fs.writeFileSync(path.join(OUT, 'shot-options-zh-run7-language.png'), zhLangRow);
+      }
+      const zhLangRowHash = shotHash(zhLangRow);
+      if (zhLangRowHash !== enLangRowHash && zhLangRowHash !== enExplicitHash) {
+        results.pass.push('the language row shows the third language of the list (Chinese)');
+      } else {
+        results.fail.push('the language row did not change when the language was switched to Chinese');
+      }
+
+      const req7 = relativeOf(sink7);
+      console.log('--- the requests of the language switch ---');
+      for (const u of req7) { console.log('  ' + u); }
+
+      if (req7.includes('assets/locale/zh_CN.json')) {
+        results.pass.push('the switch of the language fetched the message catalogue');
+      } else {
+        results.fail.push('the switch of the language did NOT fetch assets/locale/zh_CN.json');
+      }
+      if (status7['assets/locale/zh_CN.json'] === 200) {
+        results.pass.push('the message catalogue was fetched with the status 200');
+      } else {
+        results.fail.push('the message catalogue was fetched with the status ' +
+          status7['assets/locale/zh_CN.json']);
+      }
+      if (req7.includes('assets/fonts/NotoSansSC-Regular.otf')) {
+        results.pass.push('the switch of the language fetched the Chinese font');
+      } else {
+        results.fail.push('the switch of the language did NOT fetch assets/fonts/NotoSansSC-Regular.otf');
+      }
+      if (status7['assets/fonts/NotoSansSC-Regular.otf'] === 200) {
+        results.pass.push('the Chinese font was fetched with the status 200');
+      } else {
+        results.fail.push('the Chinese font was fetched with the status ' +
+          status7['assets/fonts/NotoSansSC-Regular.otf']);
+      }
+
+      // The page must not have been reloaded.
+      const timeOriginAfter = await page.evaluate(() => performance.timeOrigin);
+      if (navigations7 === 0 && timeOriginAfter === timeOrigin) {
+        results.pass.push('the language was switched without reloading the page');
+      } else {
+        results.fail.push(`the page was reloaded when the language was switched (${navigations7} navigation(s))`);
+      }
+
+      // The catalogue is still renderable (no tofu).
+      const missing = await page.evaluate((text) => {
+        if (typeof Module === 'undefined' || !Module.stringToNewUTF8) {
+          return { error: 'the module is not ready' };
+        }
+        const ptr = Module.stringToNewUTF8(text);
+        const n = Module._font_missing_glyphs(ptr);
+        Module._free(ptr);
+        return { missing: n };
+      }, catalogText);
+      console.log('--- the glyphs of the catalogue after the switch ---');
+      console.log(JSON.stringify(missing));
+      if (missing.missing === 0) {
+        results.pass.push(`the font of the game can still draw all the ${catalogText.length} characters of the catalogue (no tofu)`);
+      } else {
+        results.fail.push(`${missing.missing} characters of the catalogue have no glyph in the font of the game`);
+      }
+
+      // The "Restart Required" dialog of the upstream code used the warning
+      // image of the dialogs, which is only fetched when the dialog is built.
+      if (!req7.includes('assets/images/gui/dialogs/warning.png')) {
+        results.pass.push('no "Restart Required" dialog was shown (its image was never fetched)');
+      } else {
+        results.fail.push('the "Restart Required" dialog was shown (its image was fetched)');
+      }
+
+      // --- 7e: the main menu is in Chinese now ----------------------------
+      await clickAt(page, OPTIONS_OK_BUTTON.x, OPTIONS_OK_BUTTON.y);
+      await sleep(2500);
+      await moveMouseTo(page, 2, 2);
+      const zhMenu = await canvasShot(page);
+      if (zhMenu) { fs.writeFileSync(path.join(OUT, 'shot-menu-zh-run7.png'), zhMenu); }
+      const zhMenuHash = shotHash(zhMenu);
+      if (zhMenuHash !== enMenuHash) {
+        results.pass.push(`the main menu is in Chinese now (${enMenuHash} vs ${zhMenuHash})`);
+      } else {
+        results.fail.push('the main menu is still the English one after the switch of the language');
+      }
+      if (run6MenuZh && zhMenuHash === run6MenuZh) {
+        results.pass.push(`the main menu after the switch is the same as the Chinese one of the language test (${zhMenuHash})`);
+      } else {
+        results.fail.push(`the main menu after the switch (${zhMenuHash}) is not the same as the Chinese one of the language test (${run6MenuZh})`);
+      }
+
+      // --- 7f: the game is in Chinese as well -----------------------------
+      // This is the second game of the session: the game object was
+      // destroyed when the language was switched, so it is built again.
+      await clickAt(page, newGamePos.x, newGamePos.y);
+      await sleep(1500);
+      await clickAt(page, scenarioPos.x, scenarioPos.y);
+      await sleep(1000);
+      await clickAt(page, startPos.x, startPos.y);
+      const gameDeadline = Date.now() + 120000;
+      while (Date.now() < gameDeadline) {
+        if (!(await overlayVisible(page))) { break; }
+        await sleep(500);
+      }
+      await sleep(4000);
+      const zhGame = await canvasShot(page);
+      const zhTabs = await canvasRegionShot(page, TAB_REGION);
+      if (zhGame) { fs.writeFileSync(path.join(OUT, 'shot-game-zh-run7.png'), zhGame); }
+      if (zhTabs) { fs.writeFileSync(path.join(OUT, 'shot-game-zh-run7-tabs.png'), zhTabs); }
+      const zhTabsHash = shotHash(zhTabs);
+      if (run6TabsZh && zhTabsHash === run6TabsZh) {
+        results.pass.push(`the buttons of the minimap are in Chinese (the same as in the language test: ${zhTabsHash})`);
+      } else {
+        results.fail.push(`the buttons of the minimap (${zhTabsHash}) are not the same as in the language test (${run6TabsZh})`);
+      }
+      if (run6TabsEn && zhTabsHash !== run6TabsEn) {
+        results.pass.push(`the buttons of the minimap differ from the English ones (${run6TabsEn} vs ${zhTabsHash})`);
+      } else {
+        results.fail.push('the buttons of the minimap are the English ones (the game screen is not translated)');
+      }
+
+      // --- 7g: the keyboard still works -----------------------------------
+      await page.mouse.click(400, 300);   // focus the canvas
+      await sleep(1000);
+      const helpBefore = shotHash(await canvasShot(page));
+      await page.keyboard.press('F1');
+      await sleep(5000);
+      const helpAfter = shotHash(await canvasShot(page));
+      await page.screenshot({ path: path.join(OUT, 'shot-help-zh-run7.png') });
+      if (helpAfter !== helpBefore) {
+        results.pass.push('the help window opens after the switch of the language (the keyboard still works)');
+      } else {
+        results.fail.push('pressing F1 after the switch of the language did not open the help window');
+      }
+
+      // --- 7h: back to the main menu, then continue the game ---------------
+      const gameMenuPos = gameMenuButtonCenter();
+      await clickAt(page, gameMenuPos.x, gameMenuPos.y);
+      await sleep(5000);
+      const continuePos = mainMenuButtonCenter(2);
+      await clickAt(page, continuePos.x, continuePos.y);
+      const continueDeadline = Date.now() + 120000;
+      while (Date.now() < continueDeadline) {
+        if (!(await overlayVisible(page))) { break; }
+        await sleep(500);
+      }
+      await sleep(5000);
+      const continueLines = sink7.consoleLines.filter((l) =>
+        l.includes('loaded game from /userdata/9_currentGameNG.scn.gz'));
+      if (continueLines.length) {
+        results.pass.push(`the game was continued after the switch of the language (${continueLines[continueLines.length - 1]})`);
+      } else {
+        results.fail.push('the game could not be continued after the switch of the language');
+      }
+      const continueShot = await canvasShot(page);
+      if (continueShot) {
+        fs.writeFileSync(path.join(OUT, 'shot-continue-run7.png'), continueShot);
+      }
+      if (shotHash(continueShot) !== zhMenuHash) {
+        results.pass.push('the screen shows the game that was continued');
+      } else {
+        results.fail.push('the screen did not change when the game was continued');
+      }
+
+      // --- 7i: the save and the load menu still work -----------------------
+      // The game is saved in the first slot of the save menu; the load menu
+      // has to show it afterwards (the map of the savegames was rebuilt
+      // together with the GUI).
+      await clickAt(page, gameMenuPos.x, gameMenuPos.y);
+      await sleep(5000);
+      const savePos = mainMenuButtonCenter(5);
+      await clickAt(page, savePos.x, savePos.y);
+      await sleep(2000);
+      const emptySlot = await canvasRegionShot(page, FILE0_REGION);
+      if (emptySlot) {
+        fs.writeFileSync(path.join(OUT, 'shot-loadmenu-run7-empty.png'), emptySlot);
+      }
+      const file0Pos = LOAD_MENU.file(2);
+      await clickAt(page, file0Pos.x, file0Pos.y);
+      await sleep(1000);
+      await clickAt(page, LOAD_MENU.load.x, LOAD_MENU.load.y);
+      await sleep(3000);
+      const savedFiles = await userDataFiles(page);
+      const slotFiles = savedFiles.filter((f) => /^[1-6]_.*\.gz$/.test(f));
+      if (slotFiles.length) {
+        results.pass.push(`the game was saved in a slot of the save menu (${slotFiles.join(', ')})`);
+      } else {
+        results.fail.push('the game was not saved in a slot of the save menu: ' + savedFiles.join(', '));
+      }
+      const loadPos = mainMenuButtonCenter(4);
+      await clickAt(page, loadPos.x, loadPos.y);
+      await sleep(2000);
+      const savedSlot = await canvasRegionShot(page, FILE0_REGION);
+      if (savedSlot) {
+        fs.writeFileSync(path.join(OUT, 'shot-loadmenu-run7-saved.png'), savedSlot);
+      }
+      if (shotHash(savedSlot) !== shotHash(emptySlot)) {
+        results.pass.push('the load menu shows the savegame of the first slot');
+      } else {
+        results.fail.push('the load menu does not show the savegame of the first slot');
+      }
+      // back to the main menu
+      await clickAt(page, 75 + 267 / 2, LOAD_MENU.load.y);
+      await sleep(2000);
+
+      // --- 7j: switch back to English -------------------------------------
+      await clickAt(page, optionsPos.x, optionsPos.y);
+      await sleep(2000);
+      console.log('clicking the "<" of the language row at', LANGUAGE_PREV);
+      await clickAt(page, LANGUAGE_PREV.x, LANGUAGE_PREV.y);
+      await sleep(3000);
+      await clickAt(page, LANGUAGE_PREV.x, LANGUAGE_PREV.y);
+      await sleep(4000);
+      const backLangRow = await canvasRegionShot(page, LANGUAGE_ROW);
+      if (backLangRow) {
+        fs.writeFileSync(path.join(OUT, 'shot-options-en-back-run7-language.png'), backLangRow);
+      }
+      if (shotHash(backLangRow) === enLangRowHash) {
+        results.pass.push('the language row shows the first language of the list again');
+      } else {
+        results.fail.push('the language row did not return to the first language of the list');
+      }
+      await clickAt(page, OPTIONS_OK_BUTTON.x, OPTIONS_OK_BUTTON.y);
+      await sleep(2500);
+      await moveMouseTo(page, 2, 2);
+      const backMenu = await canvasShot(page);
+      if (backMenu) { fs.writeFileSync(path.join(OUT, 'shot-menu-en-back-run7.png'), backMenu); }
+      const backMenuHash = shotHash(backMenu);
+      if (backMenuHash === enMenuHash) {
+        results.pass.push(`the main menu is in English again (${backMenuHash})`);
+      } else {
+        results.fail.push(`the main menu is not in English again (${backMenuHash} vs ${enMenuHash})`);
+      }
+      const timeOriginEnd = await page.evaluate(() => performance.timeOrigin);
+      if (navigations7 === 0 && timeOriginEnd === timeOrigin) {
+        results.pass.push('the page was never reloaded during the whole test');
+      } else {
+        results.fail.push(`the page was reloaded during the test (${navigations7} navigation(s))`);
+      }
+
+      // --- 7k: no new errors ----------------------------------------------
+      // The whole list of the requests of the run (it is written at the
+      // end, because the second game happens after the switch).
+      const req7End = relativeOf(sink7);
+      fs.writeFileSync(path.join(OUT, 'network-requests-run7.txt'),
+        req7End.join('\n') + '\n');
+
+      // The graphics of the tiles belong to the resource groups, which live
+      // as long as the process does: the second game must not fetch them
+      // again (only the "blank" tile, which belongs to the game view).
+      const tileRequests = req7End.filter((u) => u.startsWith('assets/images/tiles/'));
+      const distinctTiles = new Set(tileRequests);
+      if (distinctTiles.size <= 344 && tileRequests.length <= 346) {
+        results.pass.push(`the tile graphics were fetched only once although two games were played (${distinctTiles.size} files, ${tileRequests.length} requests)`);
+      } else {
+        results.fail.push(`the tile graphics were fetched again (${distinctTiles.size} files, ${tileRequests.length} requests)`);
+      }
+      // The GUI documents stay in the memory: the rebuild parses them again
+      // instead of fetching them a second time.
+      const guiRequests = req7End.filter((u) => u.startsWith('assets/gui/'));
+      if (new Set(guiRequests).size === guiRequests.length) {
+        results.pass.push(`the GUI documents were not fetched again when the GUI was rebuilt (${guiRequests.length} documents)`);
+      } else {
+        results.fail.push('the GUI documents were fetched again when the GUI was rebuilt');
+      }
+
+      const httpProblems7 = sink7.httpErrors.filter((e) => !e.includes('favicon.ico'));
+      if (httpProblems7.length) {
+        results.fail.push('the language switch produced HTTP errors: ' + httpProblems7.join(', '));
+      } else {
+        results.pass.push('the language switch produced no HTTP error (except the favicon of the browser)');
+      }
+      const unexpected7 = sink7.errors.filter((e) =>
+        !KNOWN_NOISE.some((n) => e.includes(n)));
+      if (unexpected7.length) {
+        results.fail.push('the language switch produced unexpected errors: ' + unexpected7.join(', '));
+      } else {
+        results.pass.push('the language switch produced no unexpected error');
+      }
+
+      // --- clean up --------------------------------------------------------
+      await page.evaluate(() => {
+        try {
+          for (const n of Module.FS.readdir('/userdata')) {
+            if (n === '.' || n === '..') { continue; }
+            try { Module.FS.unlink('/userdata/' + n); } catch (e) { /* ignore */ }
+          }
+        } catch (e) { /* ignore */ }
+        const mount = window.__lincityUserDataMount;
+        if (mount && Module.IDBFS && Module.IDBFS.syncfs && mount.mount) {
+          Module.IDBFS.syncfs(mount.mount, false, function (err) {
+            if (err) { console.warn('[idbfs] the cleanup failed: ' + err); }
+          });
+        }
+      });
+      await sleep(3000);
+      const cleaned7 = await userDataFiles(page);
+      if (cleaned7.length === 0) {
+        results.pass.push('the user data directory was cleaned up after the language switch');
+      } else {
+        results.fail.push('the user data directory was not cleaned up: ' + cleaned7.join(', '));
+      }
+
+      await page.close();
+    } finally {
+      server7.kill();
+      await switchBrowser.close();
+    }
+    console.log('--- the console of the language switch ---');
+    for (const l of sink7.consoleLines) { console.log('  ' + l); }
+    switchConsoleLines = sink7.consoleLines;
+    switchErrors = sink7.errors;
+  }
+
   // --- the music of the whole session ------------------------------------
   // The theme has three tracks.  Only the tracks that are played are
   // fetched, and a track is only fetched once per page load (the decoded
@@ -2508,6 +3058,12 @@ async function waitForStableCanvas(page, timeoutMs) {
   out.push('');
   out.push(`================ errors of the language test (${langErrors.length}) ================`);
   for (const e of langErrors) { out.push('  ' + e); }
+  out.push('');
+  out.push('================ console of the language switch (run 7) ================');
+  out.push(...switchConsoleLines);
+  out.push('');
+  out.push(`================ errors of the language switch (${switchErrors.length}) ================`);
+  for (const e of switchErrors) { out.push('  ' + e); }
   out.push('');
   out.push('================ full console log ================');
   out.push(...consoleLines);

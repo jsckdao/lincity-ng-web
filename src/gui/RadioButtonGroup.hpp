@@ -37,6 +37,15 @@ public:
 
   void registerButton(CheckButton *button);
 
+  /**
+   * Forget the selection and the callbacks.
+   *
+   * The buttons of the group belong to a GUI that is destroyed when the
+   * language is switched (the GUI is parsed again), so the group has to
+   * forget them before the new GUI is built.
+   */
+  void clear();
+
 private:
   CheckButton *selection;
 

@@ -391,14 +391,18 @@ bootstrap() {
  * fetched from the web server (see loadLanguage() above).
  */
 void
-setLang(const std::string& lang) {
-  // Really swap the catalogue.  The GUI is not rebuilt here (the upstream
-  // code asks for a restart), so the new text is used the next time the GUI
-  // is parsed.  The configuration keeps the new language, so a reload of the
-  // page starts in it.
+setLang(const std::string& lang, std::function<void()> done) {
+  // Really swap the catalogue.  The GUI is not rebuilt here: the text of the
+  // GUI documents is translated while they are parsed (see
+  // src/gui/Paragraph.cpp), so the caller has to rebuild the GUI to see the
+  // new language.  The configuration keeps the new language, so a reload of
+  // the page starts in it.
   const std::string name = (lang == "autodetect")
     ? catalogName(browserLanguage()) : lang;
-  loadLanguage(name, []() {});
+  loadLanguage(name, [done]() {
+    if(done)
+      done();
+  });
 }
 
 // This tries to get the same language that as gettext.
@@ -411,6 +415,21 @@ getLang() {
   if(language.empty() || language == "C")
     return "C";
   return language;
+}
+
+/*
+ * The language the game is running in.
+ *
+ * This is the catalogue that is loaded.  When there is no catalogue the game
+ * is in English: English is the language of the msgids, and a language whose
+ * catalogue is missing falls back to it as well (see loadLanguage()).
+ */
+std::string
+getEffectiveLanguage() {
+  const std::string loaded = getLang();
+  if(loaded != "C")
+    return loaded;
+  return "en";
 }
 
 /*

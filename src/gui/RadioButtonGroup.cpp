@@ -34,6 +34,13 @@ RadioButtonGroup::RadioButtonGroup() :
 
 RadioButtonGroup::~RadioButtonGroup() {}
 
+void RadioButtonGroup::clear() {
+  // The buttons of the group are destroyed together with the GUI they belong
+  // to, so the group must not keep a pointer to them.
+  selection = NULL;
+  selected.clear();
+}
+
 void RadioButtonGroup::registerButton(CheckButton *btn) {
   btn->checked.connect(
     std::bind(&RadioButtonGroup::buttonChecked, this, _1));

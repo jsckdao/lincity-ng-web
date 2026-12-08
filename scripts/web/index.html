@@ -94,6 +94,72 @@
     color: #7b8694;
   }
   #meta b { color: #a3be8c; font-weight: 600; }
+
+  /* ---------------------------------------------------------------------
+   * The savegame toolbar (P3-2).
+   *
+   * It lives outside of the canvas, below the game, so it cannot get in
+   * the way of the game and it does not have to be redrawn by the game.
+   * It must not be positioned over the canvas either: the clicks would
+   * reach the toolbar instead of the game.
+   * ------------------------------------------------------------------- */
+  #saves {
+    margin: 10px 14px 6px 14px;
+    padding: 8px 10px;
+    border: 1px solid #2b303b;
+    border-radius: 4px;
+    font-size: 12px;
+    color: #9aa5b1;
+    max-width: 1000px;
+  }
+  #saves h2 {
+    font-size: 12px;
+    font-weight: 600;
+    margin: 0 0 4px 0;
+    color: #88c0d0;
+  }
+  #saves p { margin: 4px 0; }
+  #saves code { color: #a3be8c; }
+  #saves-table {
+    border-collapse: collapse;
+    margin: 6px 0;
+  }
+  #saves-table th {
+    text-align: left;
+    font-weight: 600;
+    color: #7b8694;
+    padding: 2px 14px 2px 0;
+    border-bottom: 1px solid #2b303b;
+  }
+  #saves-table td {
+    padding: 2px 14px 2px 0;
+    vertical-align: middle;
+    white-space: nowrap;
+  }
+  #saves-table td.saves-name { color: #d8dee9; }
+  #saves-table td.saves-size,
+  #saves-table td.saves-time { color: #7b8694; }
+  #saves button {
+    font: inherit;
+    font-size: 11px;
+    color: #d8dee9;
+    background: #2b303b;
+    border: 1px solid #3b4252;
+    border-radius: 3px;
+    padding: 1px 8px;
+    cursor: pointer;
+  }
+  #saves button:hover { background: #3b4252; }
+  #saves button.confirm {
+    background: #5c3a3a;
+    border-color: #a3564f;
+    color: #ffd7d7;
+  }
+  #saves-empty { color: #7b8694; font-style: italic; }
+  #saves-status { margin: 4px 0 0 0; min-height: 1.2em; color: #7b8694; }
+  #saves-status.error { color: #bf616a; }
+  #saves-status.ok { color: #a3be8c; }
+  #saves-file { display: none; }
 </style>
 </head>
 <body>
@@ -114,6 +180,31 @@
     </div>
   </div>
 </div>
+<!-- The savegame toolbar (P3-2).  It is a normal part of the page (not a
+     canvas overlay), so it cannot swallow the clicks of the game. -->
+<section id="saves" aria-label="Savegames and configuration">
+  <h2>Savegames &amp; configuration</h2>
+  <p>
+    These files are kept by this browser (in the IndexedDB database of the
+    page, the directory <code>/userdata</code> of the game).
+    <b>Export</b> writes a copy of a file to your disk &ndash; the copy is
+    byte for byte the same, so the desktop version of LinCity-NG can read it.
+    <b>Import</b> adds a gzipped savegame to the list (it shows up in the
+    &ldquo;Load&rdquo; menu of the game), <b>Delete</b> removes a file.
+  </p>
+  <table id="saves-table">
+    <thead>
+      <tr><th>File</th><th>Size</th><th>Modified</th><th></th><th></th></tr>
+    </thead>
+    <tbody id="saves-body"></tbody>
+  </table>
+  <p id="saves-empty">There is no savegame yet.</p>
+  <p>
+    <button type="button" id="saves-import">Import&hellip;</button>
+    <input type="file" id="saves-file" accept=".gz,application/gzip">
+  </p>
+  <p id="saves-status"></p>
+</section>
 <p id="meta">the game is running; open the devtools console for diagnostics.</p>
 <script>
 // ---------------------------------------------------------------------------
@@ -221,6 +312,442 @@ window.Module = {
     }
   }]
 };
+</script>
+<script>
+// ---------------------------------------------------------------------------
+// The savegame toolbar.
+//
+// The game publishes the list of the files in its user data directory
+// (/userdata) as globalThis.__lincityUserData: an array of
+// {name, bytes, mtime} objects.  The list is pushed whenever it changes
+// (the game scans the directory in every frame, see src/util/UserData.cpp).
+//
+// The toolbar below the canvas can
+//   * export a file to the disk of the user: the copy is byte for byte the
+//     same as the file in /userdata, so the desktop version of LinCity-NG
+//     can read it,
+//   * import a gzipped savegame: it is written into /userdata and the
+//     automatic persistence of IDBFS puts it into IndexedDB,
+//   * delete a file.
+//
+// The name of an imported file decides in which slot of the "Load" menu it
+// shows up.  The game only lists the files whose name starts with a digit
+// between 1 and 6 and an underscore (MainMenu::updateLoadSaveMenus()), so a
+// file with another name is stored as <n>_imported.gz in a free slot.
+//
+// This script has to be before lincity-ng.js: the game may push the list of
+// the files with its very first frame, and the hook has to exist by then.
+// ---------------------------------------------------------------------------
+(function () {
+  'use strict';
+
+  var USERDATA = '/userdata';
+  var SAVE_SLOTS = 6;
+  var MAX_IMPORT_BYTES = 64 * 1024 * 1024;
+  var ROOT_MARKER = 2048;   // how much of the decompressed file is checked
+
+  var list = [];
+  var panel = null;          // the DOM of the toolbar
+  var pendingDelete = null;  // {name, button, label, timer}
+
+  // ---------------------------------------------------------------------
+  // The status line (the verification script reads it from the outside)
+  // ---------------------------------------------------------------------
+  function setStatus(kind, text) {
+    window.__lincitySavesStatus = { kind: kind, text: text };
+    if (panel && panel.status) {
+      panel.status.textContent = text;
+      panel.status.className = 'saves-status ' + kind;
+    }
+  }
+
+  function humanSize(bytes) {
+    if (!bytes) { return '0 B'; }
+    var units = ['B', 'KB', 'MB', 'GB'];
+    var i = 0;
+    var v = bytes;
+    while (v >= 1024 && i < units.length - 1) { v = v / 1024; i++; }
+    return (i === 0 ? v : v.toFixed(1)) + ' ' + units[i];
+  }
+
+  function formatTime(ms) {
+    if (!ms) { return '-'; }
+    var d = new Date(ms);
+    if (isNaN(d.getTime())) { return '-'; }
+    function pad(n) { return (n < 10 ? '0' : '') + n; }
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) +
+      ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+  }
+
+  function fs() {
+    return (typeof Module !== 'undefined' && Module) ? Module.FS : null;
+  }
+
+  // ---------------------------------------------------------------------
+  // The list of the files
+  // ---------------------------------------------------------------------
+  function cell(cls, text) {
+    var td = document.createElement('td');
+    td.className = cls;
+    td.textContent = text;
+    return td;
+  }
+
+  function buttonCell(cls, label, name) {
+    var td = document.createElement('td');
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = cls;
+    b.setAttribute('data-name', name);
+    b.textContent = label;
+    td.appendChild(b);
+    return td;
+  }
+
+  /*
+   * The rows of the table are updated in place: a row that is still there
+   * keeps its buttons, so a click cannot land on a button that has just
+   * been removed from the document.
+   */
+  var rows = {};   // the name of a file -> {tr, size, time}
+
+  function makeRow(entry) {
+    var tr = document.createElement('tr');
+    tr.setAttribute('data-name', entry.name);
+    var name = cell('saves-name', entry.name);
+    var size = cell('saves-size', humanSize(entry.bytes));
+    var time = cell('saves-time', formatTime(entry.mtime));
+    tr.appendChild(name);
+    tr.appendChild(size);
+    tr.appendChild(time);
+    tr.appendChild(buttonCell('saves-export', 'Export', entry.name));
+    tr.appendChild(buttonCell('saves-delete', 'Delete', entry.name));
+    return { tr: tr, size: size, time: time };
+  }
+
+  function render() {
+    if (!panel || !panel.body) { return; }
+    var body = panel.body;
+    var seen = {};
+    list.forEach(function (entry) {
+      seen[entry.name] = true;
+      var row = rows[entry.name];
+      if (!row) {
+        row = makeRow(entry);
+        rows[entry.name] = row;
+        body.appendChild(row.tr);
+        return;
+      }
+      row.size.textContent = humanSize(entry.bytes);
+      row.time.textContent = formatTime(entry.mtime);
+    });
+    Object.keys(rows).forEach(function (name) {
+      if (seen[name]) { return; }
+      var row = rows[name];
+      if (row.tr.parentNode) { row.tr.parentNode.removeChild(row.tr); }
+      delete rows[name];
+    });
+    if (panel.empty) {
+      panel.empty.style.display = list.length ? 'none' : '';
+    }
+  }
+
+  // ---------------------------------------------------------------------
+  // Export: a byte for byte copy of the file into the download directory
+  // ---------------------------------------------------------------------
+  function exportFile(name) {
+    var filesystem = fs();
+    if (!filesystem) {
+      setStatus('error', 'Could not export ' + name + ': the file system is not ready.');
+      return;
+    }
+    var data;
+    try {
+      data = filesystem.readFile(USERDATA + '/' + name);
+    } catch (e) {
+      setStatus('error', 'Could not export ' + name + ': ' + e);
+      return;
+    }
+    try {
+      var type = /\.xml$/i.test(name) ? 'application/xml'
+               : /\.gz$/i.test(name) ? 'application/gzip'
+               : 'application/octet-stream';
+      var blob = new Blob([data], { type: type });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = name;
+      a.style.display = 'none';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 10000);
+      setStatus('ok', 'Exported ' + name + ' (' + humanSize(data.length) + ').');
+    } catch (e) {
+      setStatus('error', 'Could not export ' + name + ': ' + e);
+    }
+  }
+
+  // ---------------------------------------------------------------------
+  // Import
+  // ---------------------------------------------------------------------
+  function sanitizeName(name) {
+    var base = String(name || '');
+    // only the last part of the path
+    base = base.split(/[\\/]/).pop();
+    // everything that is not a letter, a digit, a dot, an underscore, a
+    // plus or a minus is replaced
+    return base.replace(/[^A-Za-z0-9._+-]/g, '_');
+  }
+
+  // The slot of the "Load" menu a file belongs to (0: it belongs to none).
+  function slotOf(name) {
+    var m = /^([1-6])_/.exec(name);
+    return m ? parseInt(m[1], 10) : 0;
+  }
+
+  // A free slot, or -- when every slot is taken -- the slot of the oldest
+  // file.
+  function pickSlot() {
+    var used = {};
+    list.forEach(function (entry) {
+      var s = slotOf(entry.name);
+      if (!s) { return; }
+      if (!used[s]) { used[s] = []; }
+      used[s].push(entry);
+    });
+    for (var n = 1; n <= SAVE_SLOTS; n++) {
+      if (!used[n]) { return { slot: n, replaced: null }; }
+    }
+    var oldest = null;
+    for (var n = 1; n <= SAVE_SLOTS; n++) {
+      var files = used[n].slice().sort(function (a, b) { return a.mtime - b.mtime; });
+      var candidate = files[0];
+      if (!oldest || candidate.mtime < oldest.mtime) { oldest = candidate; }
+    }
+    return { slot: slotOf(oldest.name), replaced: oldest.name };
+  }
+
+  // Decompress the beginning of the file and look for the root element of a
+  // savegame.  Returns true, false, or null when the browser has no
+  // DecompressionStream and the check could not be made.
+  async function checkRootElement(bytes) {
+    if (typeof DecompressionStream === 'undefined') { return null; }
+    var reader = new Blob([bytes]).stream()
+      .pipeThrough(new DecompressionStream('gzip')).getReader();
+    var decoder = new TextDecoder('utf-8');
+    var text = '';
+    try {
+      while (true) {
+        var r = await reader.read();
+        if (r.done) { break; }
+        text += decoder.decode(r.value, { stream: true });
+        if (text.length >= ROOT_MARKER) { break; }
+      }
+      text += decoder.decode();
+    } catch (e) {
+      try { await reader.cancel(); } catch (e2) { /* ignore */ }
+      throw e;
+    }
+    try { await reader.cancel(); } catch (e) { /* ignore */ }
+    return text.indexOf('<lc-game') >= 0;
+  }
+
+  async function importFile(file) {
+    var original = file.name || '(no name)';
+    var name = sanitizeName(original);
+    if (!/\.gz$/.test(name)) {
+      setStatus('error', 'Rejected "' + original +
+        '": the name of a savegame has to end in .gz.');
+      return;
+    }
+    var bytes;
+    try {
+      bytes = new Uint8Array(await file.arrayBuffer());
+    } catch (e) {
+      setStatus('error', 'Could not read "' + original + '": ' + e);
+      return;
+    }
+    if (!bytes.length) {
+      setStatus('error', 'Rejected "' + original + '": the file is empty.');
+      return;
+    }
+    if (bytes.length > MAX_IMPORT_BYTES) {
+      setStatus('error', 'Rejected "' + original +
+        '": the file is bigger than 64 MB.');
+      return;
+    }
+    if (bytes[0] !== 0x1f || bytes[1] !== 0x8b) {
+      setStatus('error', 'Rejected "' + original +
+        '": it is not a gzipped file.');
+      return;
+    }
+    var hasRoot;
+    try {
+      hasRoot = await checkRootElement(bytes);
+    } catch (e) {
+      setStatus('error', 'Rejected "' + original +
+        '": it is not a valid gzip file (' + e + ').');
+      return;
+    }
+    if (hasRoot === false) {
+      setStatus('error', 'Rejected "' + original +
+        '": it is not a LinCity-NG savegame (no <lc-game> element).');
+      return;
+    }
+
+    // The name of the file decides in which slot of the "Load" menu it
+    // shows up.  A file whose name does not follow the rule of the game is
+    // stored as <n>_imported.gz in a free slot.
+    var target = name;
+    var pick = null;
+    if (!/^[1-6]_.*\.gz$/.test(name)) {
+      pick = pickSlot();
+      target = pick.slot + '_imported.gz';
+    }
+
+    var filesystem = fs();
+    if (!filesystem) {
+      setStatus('error', 'Could not write ' + target +
+        ': the file system is not ready.');
+      return;
+    }
+    try {
+      filesystem.writeFile(USERDATA + '/' + target, bytes);
+    } catch (e) {
+      setStatus('error', 'Could not write ' + target + ': ' + e);
+      return;
+    }
+
+    var message = 'Imported "' + original + '" as ' + target +
+      ' (' + humanSize(bytes.length) + ').';
+    if (pick) {
+      message += ' Slot ' + pick.slot + ' of the "Load" menu shows this file now';
+      if (pick.replaced) {
+        message += '; the old ' + pick.replaced +
+          ' is still in the list, export it as a backup first';
+      }
+      message += '.';
+    }
+    if (hasRoot === null) {
+      message += ' (the root element was not checked: this browser has no ' +
+        'DecompressionStream)';
+    }
+    setStatus('ok', message);
+  }
+
+  // ---------------------------------------------------------------------
+  // Delete: the first click asks for a confirmation, the second one deletes
+  // ---------------------------------------------------------------------
+  function cancelPendingDelete() {
+    if (!pendingDelete) { return; }
+    clearTimeout(pendingDelete.timer);
+    pendingDelete.button.textContent = pendingDelete.label;
+    pendingDelete.button.classList.remove('confirm');
+    pendingDelete = null;
+  }
+
+  function deleteFile(name, button) {
+    if (pendingDelete && pendingDelete.name === name) {
+      cancelPendingDelete();
+      var filesystem = fs();
+      if (!filesystem) {
+        setStatus('error', 'Could not delete ' + name +
+          ': the file system is not ready.');
+        return;
+      }
+      try {
+        filesystem.unlink(USERDATA + '/' + name);
+        setStatus('ok', 'Deleted ' + name + '.');
+      } catch (e) {
+        setStatus('error', 'Could not delete ' + name + ': ' + e);
+      }
+      return;
+    }
+    cancelPendingDelete();
+    pendingDelete = {
+      name: name,
+      button: button,
+      label: button.textContent,
+      timer: 0,
+    };
+    button.textContent = 'Really delete?';
+    button.classList.add('confirm');
+    pendingDelete.timer = setTimeout(cancelPendingDelete, 3000);
+    setStatus('ok', 'Click "Really delete?" again to delete ' + name + '.');
+  }
+
+  // ---------------------------------------------------------------------
+  // The keyboard focus has to go back to the page: a button of the toolbar
+  // that keeps the focus would swallow the space bar and the enter key of
+  // the game.
+  // ---------------------------------------------------------------------
+  function blurActive() {
+    var el = document.activeElement;
+    if (el && el.blur && el !== document.body) { el.blur(); }
+  }
+
+  function init() {
+    panel = {
+      body: document.getElementById('saves-body'),
+      empty: document.getElementById('saves-empty'),
+      status: document.getElementById('saves-status'),
+      importButton: document.getElementById('saves-import'),
+      file: document.getElementById('saves-file'),
+    };
+    if (!panel.body) { return; }
+
+    panel.body.addEventListener('click', function (ev) {
+      var t = ev.target;
+      if (!t || !t.getAttribute) { return; }
+      var name = t.getAttribute('data-name');
+      if (!name) { return; }
+      if (t.classList.contains('saves-export')) {
+        exportFile(name);
+      } else if (t.classList.contains('saves-delete')) {
+        deleteFile(name, t);
+      }
+      blurActive();
+    });
+
+    if (panel.importButton) {
+      panel.importButton.addEventListener('click', function () {
+        if (panel.file) { panel.file.click(); }
+        blurActive();
+      });
+    }
+    if (panel.file) {
+      panel.file.addEventListener('change', function () {
+        var file = panel.file.files && panel.file.files[0];
+        // the same file can be selected again
+        panel.file.value = '';
+        blurActive();
+        if (file) { importFile(file); }
+      });
+    }
+
+    // The game may have pushed the list of the files before this script
+    // was executed (its first frame can be very early).
+    var pushed = globalThis.__lincityUserData;
+    if (Array.isArray(pushed)) { list = pushed; }
+    render();
+    setStatus('ok', 'Ready.');
+  }
+
+  // The hook of the game: it calls this with the new list of the files.
+  globalThis.__lincityUserDataUpdate = function (newList) {
+    list = Array.isArray(newList) ? newList : [];
+    render();
+  };
+
+  window.__lincitySavesStatus = { kind: 'ok', text: 'Ready.' };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+})();
 </script>
 <script src="lincity-ng.js"></script>
 <script>

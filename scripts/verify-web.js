@@ -22,6 +22,9 @@
 //  10. the savegames and the configuration are persistent: they live in
 //      /userdata, which is mounted from IndexedDB, and they survive a
 //      reload of the page (run 4)
+//  11. the savegames can be exported to the disk of the user (a byte for
+//      byte copy that the desktop version of LinCity-NG can read) and
+//      imported again; a file that is not a savegame is rejected (run 5)
 //
 //   node scripts/verify-web.js [--out DIR] [--port N] [--wait SECONDS]
 //                               [--skip-slow] [--skip-fail]
@@ -35,12 +38,15 @@
 //   <out>/shot-dialog.png     the statistics dialog
 //   <out>/shot-loading.png    the loading overlay (slow server)
 //   <out>/shot-back-to-menu.png
+//   <out>/shot-loadmenu-run5.png  the load menu with the imported savegame
+//   <out>/downloads/          the files that the toolbar has downloaded
 // ---------------------------------------------------------------------------
 const { spawn } = require('child_process');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const http = require('http');
+const zlib = require('zlib');
 
 const HERE = __dirname;
 const ROOT = path.resolve(HERE, '..');
@@ -221,6 +227,60 @@ const OPTIONS_OK_BUTTON = { x: 890, y: 727 };
 const HELP_BUTTON = { x: 676, y: 724 };
 const STAT_BUTTON = { x: 751, y: 724 };
 
+// ---------------------------------------------------------------------------
+// The load game menu (data/gui/loadgame.xml).
+//
+// The panel fills the window (1024x768).  The outer table has three rows of
+// the relative height 3 / 5 / 2.5.  The inner table (eight rows, three
+// columns of the relative width 4 / 10 / 15) holds the six file buttons in
+// the rows 2..7 of the second column; the button image is 400x50 and is
+// centred in its cell.  The bottom table (three rows, four columns, the
+// first and the last one 75 px wide) holds "Back" (left aligned in the
+// second column) and "Load" (right aligned in the third column, the button
+// image is 267x62).
+//
+// The positions were confirmed with a screenshot of the menu.
+// ---------------------------------------------------------------------------
+const LOAD_MENU = (() => {
+  const outer = [H * 3 / 10.5, H * 5 / 10.5, H * 2.5 / 10.5];
+  const innerRow = outer[1] / 8;
+  const innerCol = [W * 4 / 29, W * 10 / 29, W * 15 / 29];
+  const bottomRow = [outer[2] / 5, outer[2] * 3 / 5, outer[2] / 5];
+  const bottomCol = [75, (W - 150) / 2, (W - 150) / 2, 75];
+  return {
+    // the caption of a file button is at the left of the button, but the
+    // whole button reacts to a click
+    file: (row) => ({
+      x: innerCol[0] + (innerCol[1] - 400) / 2 + 200,
+      y: outer[0] + (row - 1) * innerRow + innerRow / 2,
+    }),
+    load: {
+      x: bottomCol[0] + bottomCol[1] + bottomCol[2] - 267 / 2,
+      y: outer[0] + outer[1] + bottomRow[0] + bottomRow[1] / 2,
+    },
+  };
+})();
+
+// ---------------------------------------------------------------------------
+// The noise of the console.
+//
+// The game writes its own diagnostics to stderr, and emscripten turns them
+// into console errors (state.md F-87).  The favicon of the browser is
+// missing, and the software WebGL of the headless browser complains about
+// the read pixels.
+// ---------------------------------------------------------------------------
+const KNOWN_NOISE = [
+  'favicon.ico',
+  'Failed to load resource',
+  'there is no app data directory',
+  'The assets are fetched from the web server',
+  'starting LinCity-NG',
+  'the main menu is ready',
+  'config file does not exist',
+  'ScriptProcessorNode is deprecated',
+  'GPU stall due to ReadPixels',
+];
+
 async function canvasShot(page) {
   const el = await page.$('#canvas');
   if (!el) { return null; }
@@ -392,6 +452,136 @@ async function userDataFiles(page) {
   });
 }
 
+// The content of a file of the user data directory, as a base64 string.
+async function userDataFileBase64(page, name) {
+  return await page.evaluate((n) => {
+    const data = Module.FS.readFile('/userdata/' + n);
+    let binary = '';
+    const chunk = 0x8000;
+    for (let i = 0; i < data.length; i += chunk) {
+      binary += String.fromCharCode.apply(null, data.subarray(i, i + chunk));
+    }
+    return btoa(binary);
+  }, name);
+}
+
+// ---------------------------------------------------------------------------
+// The savegame toolbar of the page (scripts/web/index.html).
+//
+// The toolbar shows the list of the files of /userdata and a status line.
+// The status is also published as window.__lincitySavesStatus, so that the
+// test can wait for it.
+// ---------------------------------------------------------------------------
+async function savesState(page) {
+  return await page.evaluate(() => {
+    const rows = Array.from(document.querySelectorAll('#saves-body tr'))
+      .map((tr) => tr.getAttribute('data-name'));
+    const status = window.__lincitySavesStatus || null;
+    return { rows: rows, status: status };
+  });
+}
+
+// Wait until the status line of the toolbar matches.  The matcher gets the
+// status ({kind, text}) and returns true when it is the wanted one.
+async function waitForSavesStatus(page, matcher, timeoutMs) {
+  const deadline = Date.now() + timeoutMs;
+  let last = null;
+  while (Date.now() < deadline) {
+    const s = await savesState(page);
+    last = s.status;
+    if (last && matcher(last)) { return last; }
+    await sleep(200);
+  }
+  return null;
+}
+
+const statusOk = (st) => st.kind === 'ok';
+const statusError = (st) => st.kind === 'error';
+const statusOkMentions = (name) => (st) => st.kind === 'ok' && st.text.indexOf(name) >= 0;
+const statusErrorMentions = (name) => (st) => st.kind === 'error' && st.text.indexOf(name) >= 0;
+
+// Wait until the toolbar shows a file (or until it does not show it any
+// more).
+async function waitForSavesRow(page, name, want, timeoutMs) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const s = await savesState(page);
+    const there = s.rows.indexOf(name) >= 0;
+    if (there === want) { return s; }
+    await sleep(200);
+  }
+  return null;
+}
+
+// The downloads of the browser go into their own directory.
+//
+// NOTE: the session must NOT be detached: the behaviour of the downloads is
+// bound to it, and a detached session cancels it again (the download would
+// never start).
+async function setDownloadBehavior(browserInstance, page, dir) {
+  const problems = [];
+  try {
+    const client = await browserInstance.target().createCDPSession();
+    await client.send('Browser.setDownloadBehavior', {
+      behavior: 'allow', downloadPath: dir, eventsEnabled: true,
+    });
+  } catch (e) { problems.push('Browser.setDownloadBehavior: ' + e); }
+  try {
+    const client = await page.createCDPSession();
+    await client.send('Page.setDownloadBehavior', {
+      behavior: 'allow', downloadPath: dir,
+    });
+  } catch (e) { problems.push('Page.setDownloadBehavior: ' + e); }
+  if (problems.length) {
+    return 'the download behaviour could not be set completely: ' + problems.join('; ');
+  }
+  return 'Browser.setDownloadBehavior + Page.setDownloadBehavior';
+}
+
+// Wait until a file has been downloaded *completely*.
+//
+// The name of the file appears in the directory before its content does:
+// Chrome creates the destination file (with the size 0) and streams into it,
+// and it may also write it under a temporary "*.crdownload" name first.  A
+// single "does the name exist" check therefore reads a truncated -- often
+// empty -- file, which made this test fail intermittently.  The file counts as
+// complete when no temporary name is left, its size is not 0, and the size
+// did not change for three polls in a row.
+async function waitForDownload(dir, name, timeoutMs) {
+  const deadline = Date.now() + timeoutMs;
+  const file = path.join(dir, name);
+  let seen = [];
+  let lastSize = -1;
+  let stable = 0;
+  while (Date.now() < deadline) {
+    seen = fs.existsSync(dir) ? fs.readdirSync(dir) : [];
+    const inProgress = seen.some((f) => f.endsWith('.crdownload'));
+    if (!inProgress && seen.indexOf(name) >= 0) {
+      let size = -1;
+      try { size = fs.statSync(file).size; } catch (e) { size = -1; }
+      if (size > 0 && size === lastSize) {
+        stable++;
+        if (stable >= 3) {
+          const data = fs.readFileSync(file);
+          // The file could have grown between the stat and the read.
+          if (data.length === size) { return data; }
+          stable = 0;
+        }
+      } else {
+        stable = 0;
+      }
+      lastSize = size;
+    } else {
+      stable = 0;
+      lastSize = -1;
+    }
+    await sleep(250);
+  }
+  console.log('--- the files of the download directory ---');
+  for (const f of seen) { console.log('  ' + f); }
+  return null;
+}
+
 // Wait until the canvas stops changing: the menu (or the game) has been
 // drawn.
 async function waitForStableCanvas(page, timeoutMs) {
@@ -446,6 +636,9 @@ async function waitForStableCanvas(page, timeoutMs) {
   // instance, so that it starts with an empty IndexedDB.
   let persistConsoleLines = [];
   let persistErrors = [];
+  // The console of the savegame test (run 5).
+  let savesConsoleLines = [];
+  let savesErrors = [];
 
   // --- the artefacts: there is no preload any more ------------------------
   // A data file of an earlier build would still be served to the browser, so
@@ -472,7 +665,7 @@ async function waitForStableCanvas(page, timeoutMs) {
   let bootMusic = [];
   let httpErrors = [];
 
-  const newPage = async (name, sink, browserInstance) => {
+  const newPage = async (name, sink, browserInstance, trackMusic) => {
     // The console lines and the requests of the persistence test (run 4)
     // are collected separately, so that they do not disturb the checks of
     // the other runs.
@@ -503,7 +696,10 @@ async function waitForStableCanvas(page, timeoutMs) {
     page.on('request', (r) => {
       target.requests.push(r.url());
       // The number of the music tracks (not of the manifest) of every page
-      // load: the theme only has three tracks.
+      // load: the theme only has three tracks.  The pages of the tests with
+      // their own sink are not counted: the check belongs to the main
+      // session.
+      if (trackMusic === false) { return; }
       if (r.url().includes('/assets/music/') && r.url().endsWith('.ogg')) {
         perPageMusic[name] = (perPageMusic[name] || 0) + 1;
       }
@@ -1379,6 +1575,417 @@ async function waitForStableCanvas(page, timeoutMs) {
     persistErrors = sink.errors;
   }
 
+  // =========================================================================
+  // Run 5: the export and the import of the savegames (P3-2)
+  //
+  // The toolbar of the page (scripts/web/index.html) can export a file of
+  // /userdata to the disk of the user, import a gzipped savegame and delete
+  // a file.  The run has its own browser instance (and with it its own
+  // empty IndexedDB) and its own console sink, so that it does not disturb
+  // the checks of the other runs.  The music of the pages of this run is not
+  // counted either: the check "only three music tracks of the whole
+  // session" belongs to the main session.
+  // =========================================================================
+  console.log('\n=== run 5: the export and the import of the savegames ===');
+  {
+    const sink = { consoleLines: [], errors: [], warnings: [], requests: [], httpErrors: [] };
+    const saveBrowser = await puppeteer.launch({
+      executablePath: chrome,
+      headless: true,
+      args,
+      defaultViewport: { width: 1200, height: 900, deviceScaleFactor: 1 },
+    });
+    const server5 = await startServer(0);
+    const downloadDir = path.join(OUT, 'downloads');
+    fs.rmSync(downloadDir, { recursive: true, force: true });
+    fs.mkdirSync(downloadDir, { recursive: true });
+    try {
+      const page = await newPage('run 5 (savegames)', sink, saveBrowser, false);
+      const how = await setDownloadBehavior(saveBrowser, page, downloadDir);
+      console.log('--- the downloads go to ' + downloadDir + ' (' + how + ') ---');
+      await page.goto(URL, { waitUntil: 'domcontentloaded', timeout: 120000 });
+      await waitForStableCanvas(page, WAIT * 1000);
+
+      // --- the toolbar is part of the page ------------------------------------
+      const toolbar = await page.evaluate(() => {
+        const s = document.getElementById('saves');
+        if (!s) { return null; }
+        const r = s.getBoundingClientRect();
+        const c = document.getElementById('canvas').getBoundingClientRect();
+        return {
+          saves: { x: r.x, y: r.y, w: r.width, h: r.height },
+          canvas: { x: c.x, y: c.y, w: c.width, h: c.height },
+          status: window.__lincitySavesStatus || null,
+          hook: typeof globalThis.__lincityUserDataUpdate,
+          fileInput: !!document.querySelector('#saves input[type=file]'),
+        };
+      });
+      console.log('--- the toolbar ---');
+      console.log(JSON.stringify(toolbar));
+      if (toolbar && toolbar.hook === 'function' && toolbar.fileInput) {
+        results.pass.push('the savegame toolbar is part of the page and the hook of the game is installed');
+      } else {
+        results.fail.push('the savegame toolbar or the hook of the game is missing: ' + JSON.stringify(toolbar));
+      }
+      if (toolbar && toolbar.saves.y >= toolbar.canvas.y + toolbar.canvas.h) {
+        results.pass.push('the savegame toolbar is below the canvas (it cannot swallow the clicks of the game)');
+      } else {
+        results.fail.push('the savegame toolbar is not below the canvas: ' + JSON.stringify(toolbar));
+      }
+      // The user data directory of a fresh browser is empty: the toolbar has
+      // to say so.
+      const empty = await page.evaluate(() => {
+        const p = document.getElementById('saves-empty');
+        const rows = document.querySelectorAll('#saves-body tr').length;
+        return {
+          rows: rows,
+          placeholder: p ? p.textContent : null,
+          visible: p ? getComputedStyle(p).display !== 'none' : false,
+        };
+      });
+      console.log('--- the toolbar of an empty user data directory ---');
+      console.log(JSON.stringify(empty));
+      if (empty.rows === 0 && empty.visible && /savegame/i.test(empty.placeholder || '')) {
+        results.pass.push('the toolbar says that there is no savegame yet');
+      } else {
+        results.fail.push('the toolbar does not show the placeholder of an empty directory: ' + JSON.stringify(empty));
+      }
+
+      // --- enter the game and let it save itself ------------------------------
+      const newGamePos = mainMenuButtonCenter(3);
+      const terrainPos = newGameTerrainButtonCenter(2);
+      const startPos = newGameStartButtonCenter();
+      console.log('clicking "New Game" at', newGamePos);
+      await clickAt(page, newGamePos.x, newGamePos.y);
+      console.log('clicking the "RiverDelta" terrain button at', terrainPos);
+      await clickAt(page, terrainPos.x, terrainPos.y);
+      console.log('clicking "Start" at', startPos);
+      await clickAt(page, startPos.x, startPos.y);
+      const gameDeadline = Date.now() + 120000;
+      while (Date.now() < gameDeadline) {
+        if (!(await overlayVisible(page))) { break; }
+        await sleep(500);
+      }
+      await sleep(3000);
+
+      const savegame = '9_currentGameNG.scn.gz';
+      console.log('dispatching the pagehide event');
+      await page.evaluate(() => { window.dispatchEvent(new Event('pagehide')); });
+      const saved = await waitForUserDataFile(page, savegame, 30000);
+      if (saved) {
+        results.pass.push(`the running game was saved (${savegame}, ${saved.bytes} bytes)`);
+      } else {
+        results.fail.push(`the running game was not saved (${savegame})`);
+      }
+      const shownSavegame = await waitForSavesRow(page, savegame, true, 15000);
+      if (shownSavegame) {
+        results.pass.push('the savegame toolbar shows the saved game');
+      } else {
+        results.fail.push('the savegame toolbar does not show the saved game');
+      }
+
+      // --- export --------------------------------------------------------------
+      const base64 = await userDataFileBase64(page, savegame);
+      const inPage = Buffer.from(base64, 'base64');
+      const exportButton = await page.$(`#saves-body button.saves-export[data-name="${savegame}"]`);
+      if (!exportButton) {
+        results.fail.push(`the toolbar has no export button for ${savegame}`);
+      } else {
+        await exportButton.click();
+        const exported = await waitForSavesStatus(page, statusOkMentions('Exported'), 10000);
+        if (exported) {
+          results.pass.push(`the toolbar reported the export (${exported.text})`);
+        } else {
+          const s = await savesState(page);
+          results.fail.push('the toolbar did not report the export: ' + JSON.stringify(s.status));
+        }
+        const downloaded = await waitForDownload(downloadDir, savegame, 30000);
+        if (!downloaded) {
+          results.fail.push(`the download of ${savegame} did not arrive`);
+        } else {
+          results.pass.push(`the savegame was downloaded (${downloaded.length} bytes)`);
+          if (Buffer.compare(downloaded, inPage) === 0) {
+            results.pass.push('the downloaded file is byte for byte the file of /userdata');
+          } else {
+            results.fail.push(`the downloaded file differs from the file of /userdata (${downloaded.length} vs ${inPage.length} bytes)`);
+          }
+          if (downloaded[0] === 0x1f && downloaded[1] === 0x8b) {
+            results.pass.push('the downloaded file is a gzip file');
+          } else {
+            results.fail.push('the downloaded file is not a gzip file');
+          }
+          let xml = null;
+          try {
+            xml = zlib.gunzipSync(downloaded);
+          } catch (e) {
+            results.fail.push('the downloaded file could not be unpacked: ' + e);
+          }
+          if (xml) {
+            results.pass.push(`the downloaded file could be unpacked (${xml.length} bytes of XML)`);
+            const head = xml.slice(0, 200).toString('latin1');
+            if (head.indexOf('<lc-game') >= 0) {
+              results.pass.push('the unpacked file starts with the element <lc-game>');
+            } else {
+              results.fail.push('the unpacked file does not start with the element <lc-game>: ' + head);
+            }
+          }
+        }
+      }
+
+      // --- the keyboard still works after the toolbar was used -----------------
+      const focus = await page.evaluate(() => {
+        const el = document.activeElement;
+        return { tag: el ? el.tagName : null, id: el ? el.id : null };
+      });
+      console.log('--- the focused element after the toolbar was used ---');
+      console.log(JSON.stringify(focus));
+      if (!focus.tag || focus.tag === 'BODY') {
+        results.pass.push('the toolbar gave the keyboard focus back to the page');
+      } else {
+        results.fail.push(`the toolbar kept the keyboard focus (${focus.tag}#${focus.id})`);
+      }
+      const helpBefore = hash(await canvasShot(page));
+      await page.keyboard.press('F1');
+      await sleep(5000);
+      const helpAfter = hash(await canvasShot(page));
+      await page.screenshot({ path: path.join(OUT, 'shot-help-run5.png') });
+      if (helpAfter === helpBefore) {
+        results.fail.push('pressing F1 after using the toolbar did not open the help window');
+      } else {
+        results.pass.push('pressing F1 after using the toolbar opened the help window');
+      }
+
+      // --- import --------------------------------------------------------------
+      const importName = '1_webimport.gz';
+      const importPath = path.join(OUT, importName);
+      fs.copyFileSync(path.join(ROOT, 'data', 'opening', 'good_times.scn.gz'), importPath);
+      const fileInput = await page.$('#saves input[type=file]');
+      if (!fileInput) {
+        results.fail.push('the toolbar has no file input');
+      } else {
+        await fileInput.uploadFile(importPath);
+        const status = await waitForSavesStatus(page, statusOkMentions(importName), 20000);
+        if (status) {
+          results.pass.push(`the savegame was imported (${status.text})`);
+        } else {
+          const s = await savesState(page);
+          results.fail.push('the savegame was not imported: ' + JSON.stringify(s.status));
+        }
+        const imported = await waitForSavesRow(page, importName, true, 15000);
+        if (imported) {
+          results.pass.push('the imported savegame is in the list of the toolbar');
+        } else {
+          results.fail.push('the imported savegame is not in the list of the toolbar');
+        }
+
+        // --- a file that is not a savegame is rejected -------------------------
+        const bogusName = '2_bogus.gz';
+        const bogusPath = path.join(OUT, bogusName);
+        fs.writeFileSync(bogusPath, 'this is not a savegame at all\n');
+        await fileInput.uploadFile(bogusPath);
+        const rejected = await waitForSavesStatus(page, statusErrorMentions(bogusName), 20000);
+        if (rejected) {
+          results.pass.push(`a file that is not a savegame was rejected (${rejected.text})`);
+        } else {
+          const s = await savesState(page);
+          results.fail.push('a file that is not a savegame was not rejected: ' + JSON.stringify(s.status));
+        }
+        const afterReject = await savesState(page);
+        const onDisk = await userDataFiles(page);
+        if (afterReject.rows.indexOf(bogusName) < 0 && onDisk.indexOf(bogusName) < 0) {
+          results.pass.push('the rejected file is neither in the list nor on the disk');
+        } else {
+          results.fail.push(`the rejected file was written anyway (${JSON.stringify(afterReject.rows)} / ${JSON.stringify(onDisk)})`);
+        }
+
+        // --- a file whose name does not fit the rule of the game gets the
+        //     name of a free slot of the "Load" menu --------------------------
+        const looseName = 'webimport2.gz';
+        const loosePath = path.join(OUT, looseName);
+        fs.copyFileSync(path.join(ROOT, 'data', 'opening', 'good_times.scn.gz'), loosePath);
+        await fileInput.uploadFile(loosePath);
+        const renamed = await waitForSavesStatus(page, statusOkMentions('2_imported.gz'), 20000);
+        if (renamed) {
+          results.pass.push(`a savegame with a name that the game does not understand was renamed (${renamed.text})`);
+        } else {
+          const s = await savesState(page);
+          results.fail.push('the savegame with a name that the game does not understand was not renamed: ' + JSON.stringify(s.status));
+        }
+        const renamedRow = await waitForSavesRow(page, '2_imported.gz', true, 15000);
+        if (renamedRow) {
+          results.pass.push('the renamed savegame is in the list of the toolbar (2_imported.gz)');
+        } else {
+          results.fail.push('the renamed savegame is not in the list of the toolbar');
+        }
+      }
+
+      // --- the imported savegame survives a reload ------------------------------
+      await page.reload({ waitUntil: 'domcontentloaded', timeout: 120000 });
+      await waitForStableCanvas(page, WAIT * 1000);
+      const survived = await waitForSavesRow(page, importName, true, 15000);
+      if (survived) {
+        results.pass.push('the imported savegame survived the reload');
+      } else {
+        results.fail.push('the imported savegame did not survive the reload');
+      }
+
+      // --- the game loads the imported savegame --------------------------------
+      const loadPos = mainMenuButtonCenter(4);
+      console.log('clicking "Load" at', loadPos);
+      await clickAt(page, loadPos.x, loadPos.y);
+      await sleep(2000);
+      await page.screenshot({ path: path.join(OUT, 'shot-loadmenu-run5.png') });
+      const filePos = LOAD_MENU.file(2);
+      console.log('clicking the first savegame slot at', filePos);
+      await clickAt(page, filePos.x, filePos.y);
+      await sleep(1000);
+      await page.screenshot({ path: path.join(OUT, 'shot-loadmenu-run5-selected.png') });
+      const loadButtonPos = LOAD_MENU.load;
+      console.log('clicking the "Load" button of the load menu at', loadButtonPos);
+      const beforeLoad = hash(await canvasShot(page));
+      await clickAt(page, loadButtonPos.x, loadButtonPos.y);
+      await sleep(2000);
+      const loadedLines = sink.consoleLines.filter((l) => l.includes('loaded game from'));
+      if (loadedLines.length) {
+        results.pass.push(`the game loaded the imported savegame (${loadedLines[loadedLines.length - 1]})`);
+      } else {
+        results.fail.push('the game did not load the imported savegame');
+      }
+      const loadDeadline = Date.now() + 120000;
+      while (Date.now() < loadDeadline) {
+        if (!(await overlayVisible(page))) { break; }
+        await sleep(500);
+      }
+      await sleep(3000);
+      const afterLoad = hash(await canvasShot(page));
+      if (afterLoad !== beforeLoad) {
+        results.pass.push('the game was entered with the imported savegame');
+      } else {
+        results.fail.push('the screen did not change when the imported savegame was loaded');
+      }
+      await page.screenshot({ path: path.join(OUT, 'shot-loaded-import.png') });
+
+      // --- delete ---------------------------------------------------------------
+      const deleteSelector = `#saves-body button.saves-delete[data-name="${importName}"]`;
+      let deleteButton = await page.$(deleteSelector);
+      if (!deleteButton) {
+        results.fail.push(`the toolbar has no delete button for ${importName}`);
+      } else {
+        await deleteButton.click();
+        await sleep(500);
+        const label = await page.evaluate((sel) => {
+          const b = document.querySelector(sel);
+          return b ? b.textContent : null;
+        }, deleteSelector);
+        if (label && label !== 'Delete') {
+          results.pass.push(`the first click on "Delete" asks for a confirmation ("${label}")`);
+        } else {
+          results.fail.push(`the first click on "Delete" did not ask for a confirmation: ${label}`);
+        }
+        // The confirmation goes back to "Delete" after three seconds.
+        await sleep(3500);
+        const reverted = await page.evaluate((sel) => {
+          const b = document.querySelector(sel);
+          return b ? b.textContent : null;
+        }, deleteSelector);
+        if (reverted === 'Delete') {
+          results.pass.push('the confirmation of "Delete" goes back by itself after three seconds');
+        } else {
+          results.fail.push(`the confirmation of "Delete" did not go back: ${reverted}`);
+        }
+        // the table may have been rebuilt in the meantime
+        deleteButton = await page.$(deleteSelector);
+        if (!deleteButton) {
+          results.fail.push('the delete button disappeared before the confirmation');
+        } else {
+          await deleteButton.click();
+          await sleep(500);
+          const label2 = await page.evaluate((sel) => {
+            const b = document.querySelector(sel);
+            return b ? b.textContent : null;
+          }, deleteSelector);
+          if (label2 && label2 !== 'Delete') {
+            results.pass.push('the second click on "Delete" asks for a confirmation again');
+          } else {
+            results.fail.push(`the second click on "Delete" did not ask for a confirmation: ${label2}`);
+          }
+          deleteButton = await page.$(deleteSelector);
+          await deleteButton.click();
+          await sleep(1000);
+          const deleted = await waitForSavesRow(page, importName, false, 15000);
+          if (deleted) {
+            results.pass.push('the savegame is gone from the list of the toolbar');
+          } else {
+            results.fail.push('the savegame is still in the list of the toolbar');
+          }
+          const stillThere = await userDataFiles(page);
+          if (stillThere.indexOf(importName) < 0) {
+            results.pass.push('the savegame is gone from the disk');
+          } else {
+            results.fail.push(`the savegame is still on the disk: ${JSON.stringify(stillThere)}`);
+          }
+        }
+      }
+
+      // --- the deletion survives a reload ---------------------------------------
+      await page.reload({ waitUntil: 'domcontentloaded', timeout: 120000 });
+      await waitForStableCanvas(page, WAIT * 1000);
+      const stillGone = await waitForSavesRow(page, importName, false, 15000);
+      if (stillGone) {
+        results.pass.push('the deleted savegame is still gone after the reload');
+      } else {
+        results.fail.push('the deleted savegame came back after the reload');
+      }
+
+      // --- clean up ---------------------------------------------------------------
+      await page.evaluate(() => {
+        try {
+          for (const n of Module.FS.readdir('/userdata')) {
+            if (n === '.' || n === '..') { continue; }
+            try { Module.FS.unlink('/userdata/' + n); } catch (e) { /* ignore */ }
+          }
+        } catch (e) { /* ignore */ }
+        const mount = window.__lincityUserDataMount;
+        if (mount && Module.IDBFS && Module.IDBFS.syncfs && mount.mount) {
+          Module.IDBFS.syncfs(mount.mount, false, function (err) {
+            if (err) { console.warn('[idbfs] the cleanup failed: ' + err); }
+          });
+        }
+      });
+      await sleep(3000);
+      const cleaned = await userDataFiles(page);
+      if (cleaned.length === 0) {
+        results.pass.push('the user data directory was cleaned up after the test');
+      } else {
+        results.fail.push('the user data directory was not cleaned up: ' + cleaned.join(', '));
+      }
+
+      // --- no new errors ------------------------------------------------------------
+      const httpProblems = sink.httpErrors.filter((e) => !e.includes('favicon.ico'));
+      if (httpProblems.length) {
+        results.fail.push('the savegame test produced HTTP errors: ' + httpProblems.join(', '));
+      } else {
+        results.pass.push('the savegame test produced no HTTP error (except the favicon of the browser)');
+      }
+      const unexpected = sink.errors.filter((e) =>
+        !KNOWN_NOISE.some((n) => e.includes(n)));
+      if (unexpected.length) {
+        results.fail.push('the savegame test produced unexpected errors: ' + unexpected.join(', '));
+      } else {
+        results.pass.push('the savegame test produced no unexpected error');
+      }
+
+      await page.close();
+    } finally {
+      server5.kill();
+      await saveBrowser.close();
+    }
+    console.log('--- the console of run 5 ---');
+    for (const l of sink.consoleLines) { console.log('  ' + l); }
+    savesConsoleLines = sink.consoleLines;
+    savesErrors = sink.errors;
+  }
+
   // --- the music of the whole session ------------------------------------
   // The theme has three tracks.  Only the tracks that are played are
   // fetched, and a track is only fetched once per page load (the decoded
@@ -1468,6 +2075,12 @@ async function waitForStableCanvas(page, timeoutMs) {
   out.push('');
   out.push(`================ errors of the persistence test (${persistErrors.length}) ================`);
   for (const e of persistErrors) { out.push('  ' + e); }
+  out.push('');
+  out.push('================ console of the savegame test (run 5) ================');
+  out.push(...savesConsoleLines);
+  out.push('');
+  out.push(`================ errors of the savegame test (${savesErrors.length}) ================`);
+  for (const e of savesErrors) { out.push('  ' + e); }
   out.push('');
   out.push('================ full console log ================');
   out.push(...consoleLines);

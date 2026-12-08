@@ -113,11 +113,38 @@ std::string escapeJson(const std::string& s) {
 }
 
 /**
+ * The epoch of the file clock, in nanoseconds since the Unix epoch.
+ *
+ * The standard does not specify the epoch of std::filesystem::file_time_type,
+ * so it is measured: both clocks are read one after the other and the
+ * difference is the distance between the two epochs.
+ *
+ * The measurement is done only once.  The two readings are a few
+ * microseconds apart, and a measurement per call would make the result
+ * depend on the fraction of a millisecond of the sample: the modification
+ * time of a file that was not modified would jump back and forth by a
+ * millisecond, and the list of the files would be pushed to JavaScript
+ * again and again (the toolbar of the page would rebuild its table every
+ * time).
+ */
+int64_t fileClockEpochNs() {
+  static const int64_t epoch = []() {
+    using clock = std::filesystem::file_time_type::clock;
+    const clock::time_point fileNow = clock::now();
+    const std::chrono::system_clock::time_point sysNow =
+      std::chrono::system_clock::now();
+    return std::chrono::duration_cast<std::chrono::nanoseconds>(
+             sysNow.time_since_epoch()).count() -
+           std::chrono::duration_cast<std::chrono::nanoseconds>(
+             fileNow.time_since_epoch()).count();
+  }();
+  return epoch;
+}
+
+/**
  * The modification time of a file in milliseconds since the Unix epoch.
  *
- * The epoch of std::filesystem::file_time_type is not the Unix epoch, so the
- * difference to "now" is used to get a comparable number.  Returns 0 when
- * the time cannot be read.
+ * Returns 0 when the time cannot be read.
  */
 int64_t modificationTime(const std::filesystem::path& p) {
   std::error_code ec;
@@ -125,14 +152,12 @@ int64_t modificationTime(const std::filesystem::path& p) {
     std::filesystem::last_write_time(p, ec);
   if(ec)
     return 0;
-  using clock = std::filesystem::file_time_type::clock;
-  const clock::time_point now = clock::now();
-  const int64_t delta = std::chrono::duration_cast<std::chrono::milliseconds>(
-    t - now).count();
-  const int64_t nowMs =
-    std::chrono::duration_cast<std::chrono::milliseconds>(
-      std::chrono::system_clock::now().time_since_epoch()).count();
-  return nowMs + delta;
+  const int64_t ns =
+    std::chrono::duration_cast<std::chrono::nanoseconds>(
+      t.time_since_epoch()).count() + fileClockEpochNs();
+  // The file system stores the modification time with the precision of a
+  // millisecond; the result is rounded to the nearest millisecond.
+  return (ns + 500000) / 1000000;
 }
 
 }  // namespace

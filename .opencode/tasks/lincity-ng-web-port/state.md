@@ -6,8 +6,8 @@
 ## 一、当前阶段
 
 **P2 按需 fetch 资源层 —— ✅ 已全部完成**（`--preload-file` 彻底移除）。
-**P3-1 IndexedDB 挂载 + 自动持久化 —— ✅ 完成**（需求 2 的核心）。
-下一步是 **P3-2 存档导出/导入**，然后 P4 多语言。
+**P3 IndexedDB 存档 —— ✅ 已全部完成**（需求 2 完整落地：P3-1 持久化 + P3-2 导出/导入）。
+下一步是 **P4 多语言（en + zh）**。
 
 | 子阶段 | 状态 | 提交 |
 |---|---|---|
@@ -19,8 +19,8 @@
 | P2-b2-1 音效按需 | ✅ 完成（37/37 PASS） | `e626bf2` |
 | P2-b2-2 音乐按需 | ✅ 完成（46/46 PASS） | `e155634` |
 | **P2-b2-3 剧本按需 + 彻底移除 preload** | ✅ 完成（59/59 PASS） | `dac8b17` |
-| **P3-1 IDBFS 挂载 + 自动持久化 + 卸载自动存档** | ✅ 完成（76/76 PASS） | 本次提交 |
-| **P3-2 存档导出/导入（HTML 工具条）** | ⬜ 待派发 | — |
+| **P3-1 IDBFS 挂载 + 自动持久化 + 卸载自动存档** | ✅ 完成（76/76 PASS） | `83f9e0a` |
+| **P3-2 存档导出/导入（HTML 工具条）** | ✅ 完成（107/107 PASS） | 本次提交 |
 | P4 多语言（en + zh） | ⬜ 构件已备好（见 §2） | — |
 | P5 打磨验收 | ⬜ | — |
 
@@ -33,6 +33,36 @@
 → 0.7MB（去 music）→ **0（去 opening）**。
 
 ## 二、已完成（摘要）
+
+### P3-2 存档导出 / 导入（107/107 浏览器实测 PASS）
+- `scripts/web/index.html` 加了一个 canvas **外面**（canvas 之后、`#meta` 之前）的
+  静态流式工具条 `#saves`：**`#canvas` 的 CSS 一个字没改**，不用 `position: fixed`，
+  所以不可能吞掉游戏的点击。新增的 `<script>` 在 `window.Module = {preRun:…}` 之后、
+  `lincity-ng.js` **之前**（`__lincityUserDataUpdate` 必须在第一帧之前存在），
+  没有再写一次 `window.Module`。
+- **导出**：`Module.FS.readFile`（返回的是全新拷贝）→ `Blob` → `<a download=原名>`，
+  **逐字节等于 `/userdata` 里的文件**。主负责人独立用 shell 校验了导出的文件：
+  `gzip -t` 通过（109KB → 3.81MB XML）、`xmllint --noout` 通过、根元素
+  `<!--This file is a lincity savegame.--><lc-game ldsv-version="2140">` → **桌面版可读**。
+- **导入**：清洗文件名（basename、`[^A-Za-z0-9._+-]`→`_`、必须 `.gz`）→ 校验
+  （非空、≤64MB、gzip 魔数、`DecompressionStream('gzip')` 解前 ~2KB 必须含
+  `<lc-game`）→ **任何一步失败都不写盘**。命名按 `updateLoadSaveMenus()` 的规则：
+  `/^[1-6]_.*\.gz$/` 原名写入，否则 `<n>_imported.gz`（第一个空槽，全满取最旧文件的槽），
+  状态行说明落到哪个槽。`FS.writeFile` 由 `autoPersist` 自动持久化。
+- **删除**：两步确认（第一次点变「Really delete?」，3 秒自动还原），不用 `window.confirm`。
+- 每次交互后 `document.activeElement.blur()` 把键盘焦点还给页面（实测 F1 仍能开帮助）。
+- 🔴 **顺带修了 P3-1 的一个真 bug**（`src/util/UserData.cpp`）：mtime 用「与 now 的差值」
+  换算时混了**两个时钟的两次采样**，在 emscripten 上未修改文件的 mtime 会 **±1ms 抖动**
+  → 签名每隔 1-4 秒变一次 → 清单被反复推给 JS、工具条重建表格（导出按钮会在
+  `page.$()` 与 `click()` 之间被摘掉）。改成**只测一次时钟偏移**（静态常量
+  `fileClockEpochNs()`）再换算。**这是我复核 P3-1 时漏掉的**（见 §3 F-111）。
+- `scripts/verify-web.js` 新增 **run 5**（31 项断言，独立浏览器实例 + 独立 sink，
+  放在最后）：导出（逐字节比对 + gzip + `<lc-game`）、导入后**游戏真的能载入**
+  （console `loaded game from /userdata/1_webimport.gz`）、改名规则、坏文件被拒且
+  不进磁盘、删除（含 3 秒自动还原）、刷新后仍在、焦点与 F1、无新错误、收尾清理。
+- 🔴 **主负责人复核时修掉了验证脚本的竞态**：下载完成的判据原本只看文件名出现，
+  而 Chrome 先建 0 字节的目标文件再流式写入 → 我实测读到 0 字节（3 个 FAIL）。
+  现在要等「无 `.crdownload` + 大小非 0 + 连续 3 次轮询大小不变」（见 §3 F-113）。
 
 ### P3-1 IDBFS 挂载 + 自动持久化 + 卸载自动存档（76/76 浏览器实测 PASS）
 - `scripts/web/index.html`：
@@ -531,23 +561,47 @@
      Chrome/Safari/Firefox 都没有兼容性风险；`baseUrl` 是相对路径
      （`assets::init("assets/")`），所以放在任意子目录下都能托管。
 
+110. 🔴 **`Browser.setDownloadBehavior` / `Page.setDownloadBehavior` 绑定在 CDP session 上：
+     `detach()` 会取消它**，下载会**静默地不发生**（没有 `downloadWillBegin`、目录空）。
+     验证脚本的 `setDownloadBehavior()` 因此把 browser 级与 page 级两个 session 都留着
+     不放。
+111. 🔴 **`std::filesystem::last_write_time` + `system_clock::now()` 的「与 now 的差值」
+     换算在 emscripten 上会 ±1ms 抖动** —— 文件时钟是 `Date.now()`（整数毫秒），
+     两次采样相互独立。结果：未修改文件的 mtime 在 `…693/…695/…694/…693` 之间跳，
+     `userdata::scan()` 的签名每隔 1-4 秒就变一次，清单被反复推给 JS。
+     ✅ 已修（P3-2）：**只测一次时钟偏移**（`fileClockEpochNs()` 静态常量）再换算，
+     稳定目录实测只推一次。**这是主负责人复核 P3-1 时漏掉的**。
+112. ℹ️ `userdata::scan()` 对**空目录**什么都不推（空签名 == 初始的 `""`）→
+     `globalThis.__lincityUserData` 在第一个文件出现前一直是 `undefined`，
+     消费方必须能处理 `undefined`。
+113. 🔴 **「下载完成」的判据不能只看文件名出现** —— Chrome 先建目标文件（**0 字节**）
+     再流式写入，也可能先写 `*.crdownload`。`waitForDownload()` 必须等
+     「目录里没有 `.crdownload` + 大小非 0 + 连续 3 次轮询大小不变」。
+     主负责人复核时实测读到 0 字节（`the downloaded file differs ... (0 vs 106543 bytes)`
+     等 3 个 FAIL），修后 107/107。
+114. ℹ️ 验证脚本里**带独立 sink 的 run 要关掉 per-page 音乐计数**
+     （`newPage(name, sink, browser, trackMusic=false)`），否则一个会多次刷新页面的
+     run 会打破「每页最多 3 首音乐」断言。
+115. ℹ️ 存档根元素前有注释：`<!--This file is a lincity savegame.--><lc-game
+     ldsv-version="2140">`，所以 `<lc-game` 在第 ~52 字节，不是 0。
+116. ℹ️ 载入菜单坐标（`data/gui/loadgame.xml`，`W=1024,H=768` 模型）：
+     `File0..File5` → x = 317.8、y = 288 + 45.7·(row−2)；「Load」按钮 → (815.5, 676.6)。
+117. ℹ️ **导入命名规则**（对应 `MainMenu::updateLoadSaveMenus()`）：名字匹配
+     `/^[1-6]_.*\.gz$/` → 原名写入；否则 `<n>_imported.gz`（第一个空槽，全满取最旧
+     文件的槽）。⚠️ **同名旧文件会被 `FS.writeFile` 直接覆盖**，状态行目前没有提示
+     —— P5 可以补一句「已覆盖 X」。
+118. ℹ️ 工具条的位置约束：放在 `#canvas-frame` **之后**、`#meta` 之前，静态流式布局，
+     **不用 `position: fixed`**，**不改 `#canvas` 的 CSS**（A-4/A-5）。表格行是
+     **就地更新**的（不整体重建），否则按钮会在 `page.$()` 与 `click()` 之间被摘掉。
+
 ## 四、下一步
 
-### P3（需求 2）—— 进行中
-1. ✅ **P3-1 IDBFS 挂载 + 自动持久化 + 卸载自动存档** —— 已完成（76/76 PASS），
+### P3（需求 2）—— ✅ 已全部完成
+1. ✅ **P3-1 IDBFS 挂载 + 自动持久化 + 卸载自动存档** —— `83f9e0a`（76/76 PASS），
    见 §2 与 §3 F 组（80-90）。
-2. **P3-2 存档导出/导入**（下一个要派发的子任务）：
-   - **导出**：读 `/userdata/*.scn.gz` → `Blob` → `<a download>`。复用 P3-1 已经推给
-     JS 的 `globalThis.__lincityUserData` 清单（`[{name,bytes,mtime}]`）。
-   - **导入**：`<input type=file>` → 写进 `/userdata`（`autoPersist` 自动持久化）→
-     刷新存档菜单（`MainMenu::updateLoadSaveMenus()`）。
-   - **UI 放 `scripts/web/index.html` 的 canvas 外工具条**，不改 `data/gui/*.xml`
-     （侵入性小得多，且不受 P4 的 GUI 重解析影响）。
-   - **验收**：`gunzip` + `xmllint` 通过（桌面版可读）—— P3-1 已经证明存盘本身格式
-     正确（§3 F-88），P3-2 只需证明"导出到磁盘的那一份"仍然正确，以及导入的
-     `.scn.gz` 能被游戏读出来。
-   - ⚠️ 导入时**校验**：必须是 gzip（`1f8b` 魔数）且根元素是 `<lc-game>`，否则拒绝并
-     提示，否则一个坏文件会进 IndexedDB 并让存档菜单坏掉。
+2. ✅ **P3-2 存档导出/导入（HTML 工具条）** —— 本次提交（107/107 PASS），见 §2 与
+   §3 F 组（110-118）。导出文件已用 shell 独立校验（`gzip -t` + `xmllint` + 根元素
+   `<lc-game>`），导入的存档游戏能真的载入。
 
 ### 之后
 3. **P4 多语言**（需求 3）：`po → JSON`、内存 catalog 替换 i18n 桩、`ngettext` 复数
@@ -578,6 +632,8 @@
 | `e155634` | **P2-b2-2** —— 音乐清单化 + OGG 按需 fetch/解码 + 修 6 个上游缺陷。`.data` 9.0MB → 716KB（只剩剧本） |
 | `dac8b17` | **P2-b2-3** —— 剧本按需 fetch → `/tmp` → `World::load()`；**彻底移除 `--preload-file`**，`web/lincity-ng.data` 消失。**需求 1 完成** |
 | `a68d00e` / `4176c01` / `ed06d35` / `bbbc4cf` | **P4 预备** —— `zh_CN.po` 417/417 全译；`po2json.py` + `subset-font.py`；`PluralExpression.hpp`；OFL 许可文本 |
+| `83f9e0a` | **P3-1** —— `/userdata` 挂 IDBFS（`autoPersist`）+ 卸载自动存档 + `UserData.cpp` 清单。**需求 2 的核心** |
+| `9dbcf73` / `e768c1d` / `2ee8048` / `4faef5c` | **P4/P5 预备** —— catalog 原型原生验证；子集中文字体入库；音频门控确认不需要；`no-store` 缓存策略记入 P5 |
 
 ## 六、执行方式说明
 
@@ -599,3 +655,10 @@
   `gzip -t` + `xmllint` + 根元素 `<lc-game>`，与 `data/opening/*.scn.gz` 同构），
   并纠正了派发 prompt 里两处**我自己写错的事实**（`addRunDependency` 不自动导出、
   `FS.syncfs` 只有 2 个参数），已记入 §3 F-80 / F-81。
+- **P3-1**（`83f9e0a`）与 **P3-2**（本次）都由 `executor` 完成、主负责人复核后提交。
+  两轮复核各查出真问题：P3-1 是我 prompt 里两处写错的事实（`addRunDependency` 不自动
+  导出、`FS.syncfs` 只有 2 个参数）；P3-2 是**验证脚本的下载竞态**（读到 0 字节，
+  3 个 FAIL）与 executor 自己修掉的 **P3-1 mtime 抖动 bug**（§3 F-111，那是我复核
+  P3-1 时漏掉的）。→ 结论：子代理的「全绿」报告**必须由主负责人重跑复核**，
+  这次就是靠重跑才发现的。
+

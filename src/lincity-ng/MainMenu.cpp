@@ -76,8 +76,6 @@
 using namespace std::placeholders;
 using namespace std::string_literals;
 
-extern std::string autoLanguage;
-
 MainMenu::MainMenu(SDL_Window* _window)
     : window(_window)
 {
@@ -296,13 +294,14 @@ MainMenu::updateOptionsMenu() {
   currentLanguage = getConfig()->language.get();
   languageParagraph->setText(getConfig()->language.get());
   languages.clear();
-  for(const auto& ent : std::filesystem::directory_iterator(
-    getConfig()->appDataDir.get() / "locale")
-  ) {
-    if(!std::filesystem::exists(
-      ent.path() / "LC_MESSAGES" / (PACKAGE_NAME + ".mo"s))
-    ) continue;
-    std::string lang = ent.path().filename().generic_string();
+  // The catalogues are listed in the manifest of the assets: the web build
+  // has no /assets directory on the file system, so the directory cannot be
+  // scanned.  The entries look like "locale/zh_CN.json".
+  for(const std::string& path : assets::list("locale/")) {
+    const std::string lang =
+      std::filesystem::path(path).stem().generic_string();
+    if(lang.empty())
+      continue;
     languages.insert(lang);
 #ifdef DEBUG
     std::cerr << "debug: detected available locale: " << lang << std::endl;
@@ -622,7 +621,12 @@ void
 MainMenu::changeLanguage(bool next) {
   std::set<std::string>::iterator i =
     languages.find(getConfig()->language.get());
-  if(next) { // next language in set
+  if(i == languages.end()) {
+    // The language of the configuration is not in the list (it can be a
+    // language that has no catalogue): start at the beginning of the list.
+    i = languages.begin();
+  }
+  else if(next) { // next language in set
     i++;
     if(i == languages.end()) {
       i = languages.begin();

@@ -39,7 +39,7 @@
  * expression once into a small node array and then evaluates it with a
  * recursive walk.  It never throws; a malformed expression evaluates to 0
  * and is reported through isValid().
- ** ---------------------------------------------------------------------- */
+** ---------------------------------------------------------------------- */
 
 #ifndef LINCITYNG_PLURAL_EVAL_HPP
 #define LINCITYNG_PLURAL_EVAL_HPP

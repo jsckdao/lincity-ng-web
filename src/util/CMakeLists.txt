@@ -10,11 +10,19 @@ target_link_libraries(xmlutil
 )
 target_include_directories(xmlutil INTERFACE ..)
 
-# gettextutil only provides the _() / N_() / ngettext() helpers.  There is no
-# gettext runtime in the web build, so the helpers are stubs that return the
-# original strings (see gettextutil.hpp).  P4 replaces them with a runtime
-# catalogue.
-add_library(gettextutil INTERFACE gettextutil.hpp)
+# gettextutil provides the _() / N_() / ngettext() helpers and the runtime
+# message catalogue that backs them.  There is no gettext runtime in the web
+# build: the catalogue is a JSON document that is fetched from the web server
+# while the game is running (see src/util/gettextutil.cpp).
+#
+# The library must not depend on the asset layer: it only knows how to parse
+# a catalogue that it is given.  main.cpp fetches the bytes and hands them
+# over with i18n::loadCatalog().
+add_library(gettextutil STATIC
+  gettextutil.cpp
+  gettextutil.hpp
+  PluralExpression.hpp
+)
 target_include_directories(gettextutil INTERFACE ..)
 
 add_library(randutil STATIC randutil.cpp randutil.hpp)

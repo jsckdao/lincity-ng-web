@@ -25,6 +25,10 @@
 //  11. the savegames can be exported to the disk of the user (a byte for
 //      byte copy that the desktop version of LinCity-NG can read) and
 //      imported again; a file that is not a savegame is rejected (run 5)
+//  12. the language of the game: the English start does not fetch the
+//      message catalogue and the Chinese font at all, the Chinese start
+//      fetches both of them, the text of the catalogue is renderable (no
+//      tofu) and the menu and the game screen are in Chinese (run 6)
 //
 //   node scripts/verify-web.js [--out DIR] [--port N] [--wait SECONDS]
 //                               [--skip-slow] [--skip-fail]
@@ -39,6 +43,13 @@
 //   <out>/shot-loading.png    the loading overlay (slow server)
 //   <out>/shot-back-to-menu.png
 //   <out>/shot-loadmenu-run5.png  the load menu with the imported savegame
+//   <out>/shot-menu-en.png    the main menu of the English run (run 6)
+//   <out>/shot-menu-zh.png    the main menu of the Chinese run (run 6)
+//   <out>/shot-game-en.png    the game screen of the English run (run 6)
+//   <out>/shot-game-zh.png    the game screen of the Chinese run (run 6)
+//   <out>/shot-game-en-tabs.png  the buttons of the minimap, English (run 6)
+//   <out>/shot-game-zh-tabs.png  the buttons of the minimap, Chinese (run 6)
+//   <out>/shot-help-zh.png    the help window of the Chinese run (run 6)
 //   <out>/downloads/          the files that the toolbar has downloaded
 // ---------------------------------------------------------------------------
 const { spawn } = require('child_process');
@@ -276,6 +287,7 @@ const KNOWN_NOISE = [
   'The assets are fetched from the web server',
   'starting LinCity-NG',
   'the main menu is ready',
+  'the language is',
   'config file does not exist',
   'ScriptProcessorNode is deprecated',
   'GPU stall due to ReadPixels',
@@ -293,6 +305,21 @@ async function canvasInfo(page) {
     if (!c) { return null; }
     const r = c.getBoundingClientRect();
     return { attr: [c.width, c.height], css: [Math.round(r.width), Math.round(r.height)] };
+  });
+}
+
+// A screenshot of a region of the canvas (the coordinates are the ones of
+// the 1024x768 model of the game, not of the page).
+async function canvasRegionShot(page, region) {
+  const el = await page.$('#canvas');
+  if (!el) { return null; }
+  const box = await el.boundingBox();
+  if (!box) { return null; }
+  return await page.screenshot({
+    clip: {
+      x: box.x + region.x, y: box.y + region.y,
+      width: region.width, height: region.height,
+    },
   });
 }
 
@@ -376,9 +403,40 @@ async function overlayVisible(page) {
 // instead of being polled once.  A sample is kept for every tick of the
 // visible period (with the label that the game has set) and for every
 // change of the state.
+//
+// The sampling alone is not enough: the game blocks the main thread while it
+// parses a scenario (22 MB of XML), and the overlay is hidden again as soon
+// as the game starts.  The window in which the overlay is visible can be
+// shorter than the interval of the sampler.  The calls of the game are
+// therefore recorded as well: __lincityAssetsBusy() is the function that
+// shows the overlay, and it is wrapped here (the page defines it after this
+// script runs, so the assignment is intercepted).
 async function installOverlayWatcher(page) {
   await page.evaluateOnNewDocument(() => {
     window.__overlaySamples = [];
+    window.__overlayEvents = [];
+    let busy = null;
+    Object.defineProperty(window, '__lincityAssetsBusy', {
+      configurable: true,
+      get() { return busy; },
+      set(fn) {
+        busy = function (label) {
+          const result = fn.apply(this, arguments);
+          const o = document.getElementById('loading-overlay');
+          let visible = false;
+          if (o) {
+            visible = getComputedStyle(o).display !== 'none' &&
+              !o.classList.contains('hidden');
+          }
+          window.__overlayEvents.push({
+            visible: visible,
+            label: label || (window.__lincityAssetsLabel || ''),
+            t: Math.round(performance.now()),
+          });
+          return result;
+        };
+      },
+    });
     setInterval(() => {
       const o = document.getElementById('loading-overlay');
       if (!o) { return; }
@@ -397,7 +455,11 @@ async function installOverlayWatcher(page) {
 }
 
 async function overlaySamples(page) {
-  return await page.evaluate(() => window.__overlaySamples || []);
+  return await page.evaluate(() => {
+    const samples = (window.__overlaySamples || []).slice();
+    const events = window.__overlayEvents || [];
+    return samples.concat(events).sort((a, b) => a.t - b.t);
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -639,6 +701,9 @@ async function waitForStableCanvas(page, timeoutMs) {
   // The console of the savegame test (run 5).
   let savesConsoleLines = [];
   let savesErrors = [];
+  // The console of the language test (run 6).
+  let langConsoleLines = [];
+  let langErrors = [];
 
   // --- the artefacts: there is no preload any more ------------------------
   // A data file of an earlier build would still be served to the browser, so
@@ -1532,7 +1597,8 @@ async function waitForStableCanvas(page, timeoutMs) {
         !e.includes('there is no app data directory') &&
         !e.includes('The assets are fetched from the web server') &&
         !e.includes('starting LinCity-NG') &&
-        !e.includes('the main menu is ready'));
+        !e.includes('the main menu is ready') &&
+        !e.includes('the language is'));
       if (reloadErrors.length) {
         results.fail.push('the reload produced unexpected errors: ' + reloadErrors.join(', '));
       } else {
@@ -1986,6 +2052,361 @@ async function waitForStableCanvas(page, timeoutMs) {
     savesErrors = sink.errors;
   }
 
+  // =========================================================================
+  // Run 6: the language of the game (English and Chinese)
+  //
+  // The message catalogue and the Chinese font are only fetched when the
+  // game runs in Chinese.  The English start must not fetch them at all.
+  // The Chinese start must fetch both of them, and the text of the
+  // catalogue must be renderable (no tofu).
+  // =========================================================================
+  console.log('\n=== run 6: the language of the game (English and Chinese) ===');
+  {
+    const sinkEn = { consoleLines: [], errors: [], warnings: [], requests: [], httpErrors: [] };
+    const sinkZh = { consoleLines: [], errors: [], warnings: [], requests: [], httpErrors: [] };
+    const langBrowser = await puppeteer.launch({
+      executablePath: chrome,
+      headless: true,
+      args,
+      defaultViewport: { width: 1200, height: 900, deviceScaleFactor: 1 },
+    });
+    const server6 = await startServer(0);
+    const relativeOf = (sink) =>
+      sink.requests.map((u) => u.replace(`http://127.0.0.1:${PORT}/`, ''));
+    const shotHash = (buf) => (buf ? hash(buf) : 'none');
+
+    // The whole text of the message catalogue: every msgid and every msgstr.
+    // It is handed to the game to check that the font can draw all of it.
+    const catalogFile = path.join(ROOT, 'web', 'assets', 'locale', 'zh_CN.json');
+    const catalog = JSON.parse(fs.readFileSync(catalogFile, 'utf8'));
+    let catalogText = '';
+    for (const k of Object.keys(catalog.messages)) {
+      catalogText += k + catalog.messages[k];
+    }
+    for (const k of Object.keys(catalog.plurals)) {
+      catalogText += k + catalog.plurals[k].plural;
+      for (const f of catalog.plurals[k].forms) { catalogText += f; }
+    }
+    console.log(`--- the catalogue has ${catalogText.length} characters ---`);
+
+    // The region of the "Map / Stats / $ / Eco" buttons of the minimap panel.
+    // They are the only visible text of the game screen that is translated.
+    // data/gui/minimap.xml puts them at the top right of the 384x270 panel,
+    // which sits at the bottom right of the 1024x768 screen.
+    const TAB_REGION = { x: 808, y: 500, width: 180, height: 48 };
+
+    // The row 8 of the options menu (the second and the third column): it
+    // only exists when the <if-NLS> block was kept (NLS=enabled).  The
+    // columns of the options menu have the relative widths 1.3 / 1 / 0.5 and
+    // its rows the relative heights 2 / 1 / 1 / ... / 1.
+    const LANGUAGE_ROW = { x: 470, y: 612, width: 554, height: 82 };
+
+    // Open the options menu and take a screenshot of the language row.
+    const openOptions = async (page, tag) => {
+      const before = shotHash(await canvasShot(page));
+      const optionsPos = mainMenuButtonCenter(6);
+      await clickAt(page, optionsPos.x, optionsPos.y);
+      await sleep(2000);
+      const shot = await canvasShot(page);
+      const languageRow = await canvasRegionShot(page, LANGUAGE_ROW);
+      if (shot) { fs.writeFileSync(path.join(OUT, `shot-options-${tag}.png`), shot); }
+      if (languageRow) {
+        fs.writeFileSync(path.join(OUT, `shot-options-${tag}-language.png`), languageRow);
+      }
+      await clickAt(page, OPTIONS_OK_BUTTON.x, OPTIONS_OK_BUTTON.y);
+      await sleep(1500);
+      return {
+        opened: shotHash(shot) !== before,
+        languageRow: shotHash(languageRow),
+      };
+    };
+
+    // Start the scenario "Good Times" (the first one of the new game menu).
+    // It is the same world in both runs, so the two screens can be compared.
+    const startScenario = async (page, tag) => {
+      const menuHash = shotHash(await canvasShot(page));
+      const newGamePos = mainMenuButtonCenter(3);
+      await clickAt(page, newGamePos.x, newGamePos.y);
+      const newGameHash = shotHash(await canvasShot(page));
+      const scenarioPos = newGameTerrainButtonCenter(7);
+      await clickAt(page, scenarioPos.x, scenarioPos.y);
+      const startPos = newGameStartButtonCenter();
+      await clickAt(page, startPos.x, startPos.y);
+      const deadline = Date.now() + 120000;
+      while (Date.now() < deadline) {
+        if (!(await overlayVisible(page))) { break; }
+        await sleep(500);
+      }
+      await sleep(4000);
+      const shot = await canvasShot(page);
+      if (shot) { fs.writeFileSync(path.join(OUT, `shot-game-${tag}.png`), shot); }
+      const tabs = await canvasRegionShot(page, TAB_REGION);
+      if (tabs) { fs.writeFileSync(path.join(OUT, `shot-game-${tag}-tabs.png`), tabs); }
+      return {
+        interactive: newGameHash !== menuHash,
+        gameHash: shotHash(shot),
+        tabHash: shotHash(tabs),
+      };
+    };
+
+    try {
+      // --- 6a: the English start --------------------------------------------
+      const page = await newPage('run 6 (English)', sinkEn, langBrowser, false);
+      await page.evaluateOnNewDocument(() => {
+        Object.defineProperty(navigator, 'language',
+          { get: () => 'en-US', configurable: true });
+        Object.defineProperty(navigator, 'languages',
+          { get: () => ['en-US'], configurable: true });
+      });
+      await page.goto(URL, { waitUntil: 'domcontentloaded', timeout: 120000 });
+      await waitForStableCanvas(page, WAIT * 1000);
+      const enMenu = await canvasShot(page);
+      if (enMenu) { fs.writeFileSync(path.join(OUT, 'shot-menu-en.png'), enMenu); }
+      const enMenuHash = shotHash(enMenu);
+      const enRequests = relativeOf(sinkEn);
+      fs.writeFileSync(path.join(OUT, 'network-requests-run6-en.txt'),
+        enRequests.join('\n') + '\n');
+      console.log('--- the requests of the English start ---');
+      for (const u of enRequests) { console.log('  ' + u); }
+
+      const enLocale = enRequests.filter((u) => u.startsWith('assets/locale/'));
+      if (enLocale.length === 0) {
+        results.pass.push('the English start did not fetch any message catalogue');
+      } else {
+        results.fail.push('the English start fetched a message catalogue: ' + enLocale.join(', '));
+      }
+      if (!enRequests.includes('assets/fonts/NotoSansSC-Regular.otf')) {
+        results.pass.push('the English start did not fetch the Chinese font');
+      } else {
+        results.fail.push('the English start fetched the Chinese font');
+      }
+      if (enRequests.includes('assets/fonts/sans.ttf')) {
+        results.pass.push('the English start fetched the font of the game');
+      } else {
+        results.fail.push('the English start did NOT fetch assets/fonts/sans.ttf');
+      }
+      if (/the language is en/.test(sinkEn.consoleLines.join('\n'))) {
+        results.pass.push('the English start detected the language of the browser (English)');
+      } else {
+        results.fail.push('the English start did not report the language of the browser');
+      }
+
+      const enOptions = await openOptions(page, 'en');
+      if (enOptions.opened) {
+        results.pass.push('the options menu opens');
+      } else {
+        results.fail.push('clicking "Options" did not open the options menu');
+      }
+
+      const enGame = await startScenario(page, 'en');
+      if (enGame.interactive) {
+        results.pass.push('the main menu is interactive (clicking "New Game" changed the screen)');
+      } else {
+        results.fail.push('clicking "New Game" did not change the screen (the menu is not interactive)');
+      }
+
+      // --- 6b: the Chinese start --------------------------------------------
+      const zhPage = await newPage('run 6 (Chinese)', sinkZh, langBrowser, false);
+      const statuses = {};
+      zhPage.on('response', (r) => {
+        const u = r.url().replace(`http://127.0.0.1:${PORT}/`, '');
+        if (u === 'assets/locale/zh_CN.json' ||
+            u === 'assets/fonts/NotoSansSC-Regular.otf') {
+          statuses[u] = r.status();
+        }
+      });
+      await zhPage.evaluateOnNewDocument(() => {
+        Object.defineProperty(navigator, 'language',
+          { get: () => 'zh-CN', configurable: true });
+        Object.defineProperty(navigator, 'languages',
+          { get: () => ['zh-CN'], configurable: true });
+      });
+      await zhPage.goto(URL, { waitUntil: 'domcontentloaded', timeout: 120000 });
+      await waitForStableCanvas(zhPage, WAIT * 1000);
+      const zhMenu = await canvasShot(zhPage);
+      if (zhMenu) { fs.writeFileSync(path.join(OUT, 'shot-menu-zh.png'), zhMenu); }
+      const zhMenuHash = shotHash(zhMenu);
+      const zhRequests = relativeOf(sinkZh);
+      fs.writeFileSync(path.join(OUT, 'network-requests-run6-zh.txt'),
+        zhRequests.join('\n') + '\n');
+      console.log('--- the requests of the Chinese start ---');
+      for (const u of zhRequests) { console.log('  ' + u); }
+
+      // The configuration keeps "autodetect": the browser decides.
+      if (/the language is zh_CN/.test(sinkZh.consoleLines.join('\n'))) {
+        results.pass.push('the Chinese start detected the language of the browser (zh-CN -> zh_CN)');
+      } else {
+        results.fail.push('the Chinese start did not report the language zh_CN: ' +
+          sinkZh.consoleLines.filter((l) => l.includes('language')).join(' | '));
+      }
+      if (zhRequests.includes('assets/locale/zh_CN.json')) {
+        results.pass.push('the Chinese start fetched the message catalogue');
+      } else {
+        results.fail.push('the Chinese start did NOT fetch assets/locale/zh_CN.json');
+      }
+      if (statuses['assets/locale/zh_CN.json'] === 200) {
+        results.pass.push('the message catalogue was fetched with the status 200');
+      } else {
+        results.fail.push('the message catalogue was fetched with the status ' +
+          statuses['assets/locale/zh_CN.json']);
+      }
+      if (zhRequests.includes('assets/fonts/NotoSansSC-Regular.otf')) {
+        results.pass.push('the Chinese start fetched the Chinese font');
+      } else {
+        results.fail.push('the Chinese start did NOT fetch assets/fonts/NotoSansSC-Regular.otf');
+      }
+      if (statuses['assets/fonts/NotoSansSC-Regular.otf'] === 200) {
+        results.pass.push('the Chinese font was fetched with the status 200');
+      } else {
+        results.fail.push('the Chinese font was fetched with the status ' +
+          statuses['assets/fonts/NotoSansSC-Regular.otf']);
+      }
+
+      // --- the catalogue is renderable (no tofu) -----------------------------
+      const missing = await zhPage.evaluate((text) => {
+        if (typeof Module === 'undefined' || !Module.stringToNewUTF8) {
+          return { error: 'the module is not ready' };
+        }
+        const ptr = Module.stringToNewUTF8(text);
+        const n = Module._font_missing_glyphs(ptr);
+        Module._free(ptr);
+        return { missing: n };
+      }, catalogText);
+      console.log('--- the glyphs of the catalogue ---');
+      console.log(JSON.stringify(missing));
+      if (missing.missing === 0) {
+        results.pass.push(`the font of the game can draw all the ${catalogText.length} characters of the catalogue (no tofu)`);
+      } else {
+        results.fail.push(`${missing.missing} characters of the catalogue have no glyph in the font of the game`);
+      }
+
+      // --- the main menu is in Chinese --------------------------------------
+      if (zhMenuHash !== enMenuHash) {
+        results.pass.push(`the main menu of the Chinese start differs from the English one (${enMenuHash} vs ${zhMenuHash})`);
+      } else {
+        results.fail.push('the main menu of the Chinese start is identical to the English one');
+      }
+      // The Chinese start must not fetch any GUI document that the English
+      // start did not fetch as well.
+      const enGui = enRequests.filter((u) => u.startsWith('assets/gui/')).sort();
+      const zhGui = zhRequests.filter((u) => u.startsWith('assets/gui/')).sort();
+      const extraGui = zhGui.filter((u) => !enGui.includes(u));
+      if (extraGui.length === 0) {
+        results.pass.push(`the Chinese start fetched the same ${zhGui.length} GUI documents as the English start`);
+      } else {
+        results.fail.push('the Chinese start fetched additional GUI documents: ' + extraGui.join(', '));
+      }
+      if (enGui.includes('assets/gui/mainmenu.xml')) {
+        results.pass.push('the main menu document was fetched from the web server');
+      } else {
+        results.fail.push('assets/gui/mainmenu.xml was NOT fetched');
+      }
+
+      // --- the game screen is in Chinese as well ----------------------------
+      const zhOptions = await openOptions(zhPage, 'zh');
+      if (zhOptions.opened) {
+        results.pass.push('the options menu opens in the Chinese run');
+      } else {
+        results.fail.push('clicking "Options" did not open the options menu in the Chinese run');
+      }
+      if (zhOptions.languageRow !== enOptions.languageRow) {
+        results.pass.push(`the language row of the options menu is there and translated (${enOptions.languageRow} vs ${zhOptions.languageRow})`);
+      } else {
+        results.fail.push('the language row of the options menu is identical in the English and in the Chinese run (the <if-NLS> block was not kept)');
+      }
+
+      const zhGame = await startScenario(zhPage, 'zh');
+      if (zhGame.interactive) {
+        results.pass.push('the Chinese main menu is interactive');
+      } else {
+        results.fail.push('the Chinese main menu is not interactive');
+      }
+      if (zhGame.gameHash !== enGame.gameHash) {
+        results.pass.push(`the game screen of the Chinese run differs from the English one (${enGame.gameHash} vs ${zhGame.gameHash})`);
+      } else {
+        results.fail.push('the game screen of the Chinese run is identical to the English one');
+      }
+      if (zhGame.tabHash !== enGame.tabHash) {
+        results.pass.push(`the text of the game screen is translated (the buttons of the minimap differ: ${enGame.tabHash} vs ${zhGame.tabHash})`);
+      } else {
+        results.fail.push('the buttons of the minimap are identical in the English and in the Chinese run (the game screen is not translated)');
+      }
+
+      // --- the help window still falls back to English -----------------------
+      await zhPage.mouse.click(400, 300);   // focus the canvas
+      await sleep(500);
+      const helpBefore = shotHash(await canvasShot(zhPage));
+      await zhPage.keyboard.press('F1');
+      await sleep(4000);
+      const helpAfter = shotHash(await canvasShot(zhPage));
+      await zhPage.screenshot({ path: path.join(OUT, 'shot-help-zh.png') });
+      if (helpAfter !== helpBefore) {
+        results.pass.push('the help window opens in the Chinese run');
+      } else {
+        results.fail.push('pressing F1 did not open the help window in the Chinese run');
+      }
+      const zhAfter = relativeOf(sinkZh);
+      const zhHelp = zhAfter.filter((u) => u.startsWith('assets/help/'));
+      if (zhHelp.length && zhHelp.every((u) => u.startsWith('assets/help/en/'))) {
+        results.pass.push(`the help documents fall back to English (${zhHelp.length} documents from assets/help/en/)`);
+      } else {
+        results.fail.push('the help documents did not fall back to English: ' + zhHelp.join(', '));
+      }
+
+      // --- no new errors -----------------------------------------------------
+      for (const [name, sink] of [['English', sinkEn], ['Chinese', sinkZh]]) {
+        const httpProblems = sink.httpErrors.filter((e) => !e.includes('favicon.ico'));
+        if (httpProblems.length) {
+          results.fail.push(`the ${name} run produced HTTP errors: ${httpProblems.join(', ')}`);
+        } else {
+          results.pass.push(`the ${name} run produced no HTTP error (except the favicon of the browser)`);
+        }
+        const unexpected = sink.errors.filter((e) =>
+          !KNOWN_NOISE.some((n) => e.includes(n)));
+        if (unexpected.length) {
+          results.fail.push(`the ${name} run produced unexpected errors: ${unexpected.join(', ')}`);
+        } else {
+          results.pass.push(`the ${name} run produced no unexpected error`);
+        }
+      }
+
+      // --- clean up ----------------------------------------------------------
+      await zhPage.evaluate(() => {
+        try {
+          for (const n of Module.FS.readdir('/userdata')) {
+            if (n === '.' || n === '..') { continue; }
+            try { Module.FS.unlink('/userdata/' + n); } catch (e) { /* ignore */ }
+          }
+        } catch (e) { /* ignore */ }
+        const mount = window.__lincityUserDataMount;
+        if (mount && Module.IDBFS && Module.IDBFS.syncfs && mount.mount) {
+          Module.IDBFS.syncfs(mount.mount, false, function (err) {
+            if (err) { console.warn('[idbfs] the cleanup failed: ' + err); }
+          });
+        }
+      });
+      await sleep(3000);
+      const cleaned = await userDataFiles(zhPage);
+      if (cleaned.length === 0) {
+        results.pass.push('the user data directory was cleaned up after the language test');
+      } else {
+        results.fail.push('the user data directory was not cleaned up: ' + cleaned.join(', '));
+      }
+
+      await zhPage.close();
+      await page.close();
+    } finally {
+      server6.kill();
+      await langBrowser.close();
+    }
+    console.log('--- the console of the English run ---');
+    for (const l of sinkEn.consoleLines) { console.log('  ' + l); }
+    console.log('--- the console of the Chinese run ---');
+    for (const l of sinkZh.consoleLines) { console.log('  ' + l); }
+    langConsoleLines = sinkEn.consoleLines.concat(sinkZh.consoleLines);
+    langErrors = sinkEn.errors.concat(sinkZh.errors);
+  }
+
   // --- the music of the whole session ------------------------------------
   // The theme has three tracks.  Only the tracks that are played are
   // fetched, and a track is only fetched once per page load (the decoded
@@ -2081,6 +2502,12 @@ async function waitForStableCanvas(page, timeoutMs) {
   out.push('');
   out.push(`================ errors of the savegame test (${savesErrors.length}) ================`);
   for (const e of savesErrors) { out.push('  ' + e); }
+  out.push('');
+  out.push('================ console of the language test (run 6) ================');
+  out.push(...langConsoleLines);
+  out.push('');
+  out.push(`================ errors of the language test (${langErrors.length}) ================`);
+  for (const e of langErrors) { out.push('  ' + e); }
   out.push('');
   out.push('================ full console log ================');
   out.push(...consoleLines);

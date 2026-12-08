@@ -30,6 +30,7 @@
 #include <libxml/xmlversion.h>   // for LIBXML_VERSION, LIBXML_TEST_VERSION
 #include <cstdio>                // for stderr
 #include <filesystem>            // for path, operator/
+#include <functional>            // for function
 #include <memory>                // for unique_ptr
 #include <optional>              // for optional, nullopt, nullopt_t
 #include <stdexcept>             // for runtime_error
@@ -50,7 +51,7 @@
 #include "gui/FontManager.hpp"   // for fontManager
 #include "util/AssetManager.hpp"  // for assets::init, assets::loadTree, ...
 #include "util/UserData.hpp"      // for userdata::scan
-#include "util/gettextutil.hpp"  // for _
+#include "util/gettextutil.hpp"  // for _, i18n::loadCatalog
 
 #if LIBXML_VERSION < 21400
 #include <libxml/parser.h>                       // for xmlInitParser, xmlCl...
@@ -173,11 +174,168 @@ persist_flush() {
  * from the web server while the game is running.  The order is:
  *
  *   1. the manifest (assets.idx) and the font
- *   2. the main menu and everything it references
- *   3. the main menu becomes interactive
+ *   2. the message catalogue of the language and the fonts it needs
+ *   3. the main menu and everything it references
+ *   4. the main menu becomes interactive
  *
  * The steps are asynchronous; the main loop keeps running in between.
+ *
+ * The catalogue has to be in place before the GUI is parsed: the text of
+ * the GUI documents is translated while they are parsed (see
+ * src/gui/Paragraph.cpp), so a menu that is built before the catalogue is
+ * loaded would be in English.
  */
+
+// The name of the font family of the game.  There is only one (see
+// src/gui/Style.cpp), and it has no CJK glyphs.
+static const char* const kFontFamily = "sans";
+
+// The Chinese font.  It is only fetched when a Chinese catalogue is used,
+// and it is a fallback of the font family above (not a second family):
+// SDL_ttf uses it for the glyphs that DejaVu Sans does not have.
+static const char* const kCjkFontFamily = "sans-cjk";
+static const char* const kCjkFontPath = "fonts/NotoSansSC-Regular.otf";
+
+/*
+ * The language the browser asks for.
+ *
+ * The body of an EM_JS block is plain JavaScript (no C casts!), and the
+ * heap view has to be the module scope HEAPU8 (Module.HEAPU8 is a stale
+ * snapshot when the memory grows).
+ */
+EM_JS(int, js_browser_language, (char* buffer, int capacity), {
+  var heap = (typeof HEAPU8 !== 'undefined' && HEAPU8) ? HEAPU8 : Module.HEAPU8;
+  var lang = 'en';
+  try {
+    if (globalThis.navigator && globalThis.navigator.language) {
+      lang = String(globalThis.navigator.language);
+    }
+  } catch (e) { }
+  var n = 0;
+  for (var i = 0; i < lang.length && n + 4 < capacity; i++) {
+    var c = lang.charCodeAt(i);
+    if (c < 0x80) {
+      heap[buffer + n++] = c;
+    } else if (c < 0x800) {
+      heap[buffer + n++] = 0xC0 | (c >> 6);
+      heap[buffer + n++] = 0x80 | (c & 0x3F);
+    } else {
+      heap[buffer + n++] = 0xE0 | (c >> 12);
+      heap[buffer + n++] = 0x80 | ((c >> 6) & 0x3F);
+      heap[buffer + n++] = 0x80 | (c & 0x3F);
+    }
+  }
+  heap[buffer + n] = 0;
+  return n;
+});
+
+/** The language the browser asks for, e.g. "zh-CN". */
+static std::string
+browserLanguage() {
+  char buffer[64] = {0};
+  const int length = js_browser_language(buffer, sizeof(buffer));
+  if(length <= 0)
+    return "en";
+  return std::string(buffer, static_cast<std::size_t>(length));
+}
+
+/**
+ * The name of the catalogue of a language.
+ *
+ * "zh-CN" becomes "zh_CN", a codeset ("zh_CN.UTF-8") and a modifier
+ * ("de_DE@euro") are removed, and the bare language "zh" becomes "zh_CN"
+ * (the only Chinese catalogue that is shipped).
+ */
+static std::string
+catalogName(const std::string& language) {
+  std::string name = i18n::normalizeLanguage(language);
+  if(name == "zh")
+    name = "zh_CN";
+  // English is the language of the msgids: no catalogue is needed for it.
+  if(name == "en" || name.compare(0, 3, "en_") == 0)
+    name = "en";
+  return name;
+}
+
+/** True when the language needs a font that DejaVu Sans does not have. */
+static bool
+needsCjkFont(const std::string& language) {
+  return language.compare(0, 3, "zh_") == 0 || language == "zh";
+}
+
+/**
+ * The language the game starts with.
+ *
+ * The configuration wins.  "autodetect" asks the browser, and the answer is
+ * normalised to the name of a catalogue.
+ */
+static std::string
+detectLanguage() {
+  const std::string wanted = getConfig()->language.get();
+  if(!wanted.empty() && wanted != "autodetect")
+    return wanted;
+  return catalogName(browserLanguage());
+}
+
+/**
+ * Load the message catalogue of a language.
+ *
+ * The catalogue and the fonts it needs are fetched from the web server.
+ * done() runs when everything is there (in the main loop).
+ */
+static void
+loadLanguage(const std::string& language, std::function<void()> done) {
+  const std::string localePath = "locale/" + language + ".json";
+  const bool wantCatalog = (language != "en" && language != "C")
+    && assets::exists(localePath);
+  const bool wantCjk = wantCatalog && needsCjkFont(language);
+
+  std::vector<std::string> needed;
+  if(wantCatalog) needed.push_back(localePath);
+  if(wantCjk) needed.push_back(kCjkFontPath);
+
+  if(needed.empty()) {
+    i18n::clearCatalog();
+    done();
+    return;
+  }
+
+  assets::whenAll(needed, [needed, wantCatalog, wantCjk, localePath, done]() {
+    if(wantCatalog) {
+      const std::vector<uint8_t>* bytes = assets::get(localePath);
+      if(bytes) {
+        if(!i18n::loadCatalog(
+          reinterpret_cast<const char*>(bytes->data()), bytes->size()))
+        {
+          fmt::println(stderr,
+            "error: the message catalogue {} could not be loaded: {}",
+            localePath, i18n::error());
+        }
+      }
+      else {
+        fmt::println(stderr,
+          "error: the message catalogue {} could not be fetched", localePath);
+      }
+      // The catalogue copied the strings into its own pool.
+      assets::release(localePath);
+    }
+    if(wantCjk) {
+      const std::vector<uint8_t>* bytes = assets::get(kCjkFontPath);
+      if(bytes) {
+        fontManager->setFontData(kCjkFontFamily, bytes->data(), bytes->size());
+        // The fonts that are open already get the fallback as well: the
+        // Chinese font can arrive after the first font was opened.
+        fontManager->setFallbackFamily(kCjkFontFamily);
+      }
+      else {
+        fmt::println(stderr,
+          "error: the font {} could not be loaded", kCjkFontPath);
+      }
+    }
+    done();
+  });
+}
+
 static void
 bootstrap() {
   assets::init("assets/");
@@ -185,7 +343,7 @@ bootstrap() {
 
   // The game has exactly one font family ("sans", see src/gui/Style.cpp);
   // the file of a font family is fonts/<family>.ttf.
-  const std::string fontFamily = "sans";
+  const std::string fontFamily = kFontFamily;
   const std::string fontPath = "fonts/" + fontFamily + ".ttf";
 
   assets::whenAll({"assets.idx", fontPath}, [fontFamily, fontPath]() {
@@ -207,30 +365,69 @@ bootstrap() {
       sound->loadAssets();
     }
 
-    assets::loadTree("gui/mainmenu.xml", []() {
-      theMenu = new MainMenu(window);
-      theMenu->loadGui();
-      theMenu->init();
-      fmt::println(stderr, "info: the main menu is ready");
-      assets::notifyUiReady();
+    // The language: the configuration wins, "autodetect" asks the browser.
+    const std::string language = detectLanguage();
+    fmt::println(stderr, "info: the language is {}", language);
+
+    // The catalogue has to be loaded before the GUI is parsed.
+    loadLanguage(language, []() {
+      assets::loadTree("gui/mainmenu.xml", []() {
+        theMenu = new MainMenu(window);
+        theMenu->loadGui();
+        theMenu->init();
+        fmt::println(stderr, "info: the main menu is ready");
+        assets::notifyUiReady();
+      });
     });
   });
 }
 
 /*
- * WEB BUILD: there is no gettext runtime, so the language is not selected
- * through the environment.  P4 introduces a runtime message catalogue and
- * rewires these two functions to it.
+ * The language of the game.
+ *
+ * The desktop build selects the language with setlocale() and
+ * bindtextdomain().  The web build has no gettext runtime: the language is
+ * the name of the message catalogue that is loaded, and the catalogue is
+ * fetched from the web server (see loadLanguage() above).
  */
 void
 setLang(const std::string& lang) {
-  (void)lang;
+  // Really swap the catalogue.  The GUI is not rebuilt here (the upstream
+  // code asks for a restart), so the new text is used the next time the GUI
+  // is parsed.  The configuration keeps the new language, so a reload of the
+  // page starts in it.
+  const std::string name = (lang == "autodetect")
+    ? catalogName(browserLanguage()) : lang;
+  loadLanguage(name, []() {});
 }
 
 // This tries to get the same language that as gettext.
 std::string
 getLang() {
-  return "C";
+  // The name of the message catalogue that is loaded.  "C" is the name of
+  // the C locale of gettext: it means that there is no translation, and the
+  // help documents fall back to English (see HelpWindow::getHelpFile).
+  const std::string& language = i18n::language();
+  if(language.empty() || language == "C")
+    return "C";
+  return language;
+}
+
+/*
+ * The number of the characters of a UTF-8 string that the font of the game
+ * cannot draw.
+ *
+ * The verification script calls this from JavaScript to prove that the
+ * Chinese text of the message catalogue is renderable (no tofu).  The
+ * string has to be marshalled into the heap of the module by the caller
+ * (Module.stringToNewUTF8) and freed afterwards.
+ */
+extern "C" EMSCRIPTEN_KEEPALIVE int
+font_missing_glyphs(const char* utf8) {
+  if(!utf8 || !fontManager)
+    return -1;
+  return static_cast<int>(
+    fontManager->missingGlyphs(std::string(utf8)));
 }
 
 int

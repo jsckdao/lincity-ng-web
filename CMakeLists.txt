@@ -126,12 +126,15 @@ set(VERSION_NONE "")
 
 
 ### options
-# Native language support is not available in the web build: there is no
-# gettext runtime and no libintl.  The _() / N_() / ngettext() helpers in
-# src/util/gettextutil.hpp are stubs that return the original strings.
-# (P4 replaces them with a runtime catalogue.)
-set(ENABLE_NLS "NO" CACHE BOOL "Enable native language support")
-add_compile_definitions(ENABLE_NLS=0)
+# Native language support: the web build has no gettext runtime and no
+# libintl.  The _() / N_() / ngettext() helpers in src/util/gettextutil.hpp
+# are backed by a runtime message catalogue instead (a JSON document that is
+# fetched from the web server, see src/util/gettextutil.cpp).  ENABLE_NLS
+# enables the language selection UI of the options menu (the <if-NLS> blocks
+# of data/gui/options.xml are kept when scripts/prepare-assets.sh runs with
+# NLS=enabled).
+set(ENABLE_NLS "YES" CACHE BOOL "Enable native language support")
+add_compile_definitions(ENABLE_NLS=1)
 
 
 ### compilation options
@@ -196,8 +199,10 @@ add_link_options(
   # _asset_on_ready and _asset_on_error are called by the JavaScript side of
   # the asset bridge (see src/util/AssetManager.cpp).  _persist_flush is
   # called when the page is hidden or closed: it saves the current game and
-  # the configuration (see src/lincity-ng/main.cpp).
-  "-sEXPORTED_FUNCTIONS=_main,_malloc,_free,_asset_on_ready,_asset_on_error,_persist_flush"
+  # the configuration (see src/lincity-ng/main.cpp).  _font_missing_glyphs
+  # counts the characters of a string that the font of the game cannot draw
+  # (the "no tofu" check of the Chinese catalogue).
+  "-sEXPORTED_FUNCTIONS=_main,_malloc,_free,_asset_on_ready,_asset_on_error,_persist_flush,_font_missing_glyphs"
 )
 
 

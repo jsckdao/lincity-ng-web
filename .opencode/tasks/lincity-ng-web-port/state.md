@@ -7,7 +7,7 @@
 
 **P2 按需 fetch 资源层 —— ✅ 已全部完成**（`--preload-file` 彻底移除）。
 **P3 IndexedDB 存档 —— ✅ 已全部完成**（需求 2 完整落地：P3-1 持久化 + P3-2 导出/导入）。
-下一步是 **P4 多语言（en + zh）**。
+**P4 多语言 —— 进行中**：P4-1（启动时语言）✅ 完成；下一步 **P4-2（运行时切换）**。
 
 | 子阶段 | 状态 | 提交 |
 |---|---|---|
@@ -20,8 +20,10 @@
 | P2-b2-2 音乐按需 | ✅ 完成（46/46 PASS） | `e155634` |
 | **P2-b2-3 剧本按需 + 彻底移除 preload** | ✅ 完成（59/59 PASS） | `dac8b17` |
 | **P3-1 IDBFS 挂载 + 自动持久化 + 卸载自动存档** | ✅ 完成（76/76 PASS） | `83f9e0a` |
-| **P3-2 存档导出/导入（HTML 工具条）** | ✅ 完成（107/107 PASS） | 本次提交 |
-| P4 多语言（en + zh） | ⬜ 构件已备好（见 §2） | — |
+| **P3-2 存档导出/导入（HTML 工具条）** | ✅ 完成（107/107 PASS） | `87bb753` |
+| **P4-1 多语言运行时 + 资源 + 中文字体回退 + 启动时语言** | ✅ 完成（134/134 PASS） | 本次提交 |
+| **P4-2 运行时切换语言（重建 GUI）** | ⬜ 待派发 | — |
+| P5 打磨验收 | ⬜ 清单见 `plan.md` 四·补五 | — |
 | P5 打磨验收 | ⬜ | — |
 
 ### P2 收尾状态（需求 1 完成）
@@ -33,6 +35,48 @@
 → 0.7MB（去 music）→ **0（去 opening）**。
 
 ## 二、已完成（摘要）
+
+### P4-1 多语言运行时 + 资源 + 中文字体回退 + 启动时语言（134/134 浏览器实测 PASS）
+- `src/util/gettextutil.{hpp,cpp}`：头文件只留**声明**（`_()` 两个重载、`ngettext()`、
+  `N_()` 宏 —— **签名与返回类型一字未改，478 个调用点零改动**），实现搬进新的
+  `gettextutil.cpp`：最小 JSON 读取器（未知键/嵌套值走 `skipValue()`）、
+  **全局只增不减的 `std::deque<std::string>` 字符串池**（`_()` 返回的 `const char*`
+  切语言后仍有效）、复数查找（`PluralExpression.hpp`，clamp 到 `forms.size()-1`，
+  表达式编译失败退回 `n != 1`）。`i18n::loadCatalog/clearCatalog/language/
+  messageCount/nplurals/error/messages/pluralEntries/normalizeLanguage`。
+  `gettextutil` 从 `INTERFACE` 改成 `STATIC`，**四个 target 的 CMakeLists 一个没改**。
+- `CMakeLists.txt`：`ENABLE_NLS` 的 cache 默认值与 `add_compile_definitions` 都改成 1；
+  `EXPORTED_FUNCTIONS` 加 `_font_missing_glyphs`。其它 link 选项一个没动。
+- `src/lincity-ng/main.cpp`：`EM_JS` 取 `navigator.language`（写进调用方给的 `char*`，
+  用**模块作用域 `HEAPU8`**）；`detectLanguage()`（配置优先，`autodetect` 问浏览器，
+  `zh-CN`→`zh_CN`、去 codeset/modifier、`zh`→`zh_CN`、`en*`→`en`）；
+  `loadLanguage()`（catalog + CJK 字体并行 fetch → `loadCatalog` → `release` →
+  `setFontData` + `setFallbackFamily`）；`bootstrap()` 顺序改成
+  **manifest+字体 → catalog+字体 → `loadTree("gui/mainmenu.xml")`**；
+  `setLang()` 真的换 catalog（异步）；`getLang()` 无 catalog 时返回 `"C"`；
+  导出 `font_missing_glyphs(const char*)`。
+- `src/gui/FontManager.{hpp,cpp}`：**回退字体族**机制 —— `setFallbackFamily(name)`
+  登记 + 遍历**已缓存**的 `fonts` 逐个补挂（字体按需 fetch，可能晚到）；
+  `getFont()` 用**同 fontsize/hdpi/vdpi/fontstyle** 再开一个 fallback 并
+  `TTF_AddFallbackFont`；fallback 的 `TTF_Font*` 自己存（SDL_ttf 不接管所有权）并在
+  析构里关；`missingGlyphs(utf8)` 自己解 UTF-8，主字体与 fallback **分别**查
+  `TTF_FontHasGlyph`（它不跟 fallback 链）。
+- `src/lincity-ng/MainMenu.cpp`：语言列表改成 `assets::list("locale/")`（去掉
+  `std::filesystem` 扫描与 `.mo` 检查）；**删掉 `extern std::string autoLanguage;`**；
+  **修掉 `changeLanguage()` 的 UB**（`find()` 返回 `end()` 时 `i++`）—— 启用 NLS 后
+  这条路径第一次真正可达。「Restart Required」对话框与 TODO 原样保留（P4-2 处理）。
+- `scripts/prepare-assets.sh`：`NLS_VALUE` 默认 `enabled`；字体段加
+  `NotoSansSC-Regular.otf` + `OFL-NotoSansSC.txt`；**新增 `locale/`**
+  （`po2json.py` → `web/assets/locale/zh_CN.json`，进 `MANAGED_SUBDIRS` 与清单
+  `GROUPS`）；MIME 补 `.json`/`.otf`/`.txt`；**新增 fontTools 字形覆盖检查**
+  （缺 fontTools 直接 `die`，不静默跳过）。幂等（连跑两次 `assets.idx` 逐字节相同）。
+- `scripts/verify-web.js` 新增 **run 6**（27 项断言，独立浏览器实例 + 独立 sink +
+  `trackMusic=false`）：英文启动**不 fetch** `locale/` 与中文字体；中文启动 fetch
+  两者（200）、`font_missing_glyphs(10177 字符) = 0`、主菜单/选项语言行/游戏画面/
+  小地图按钮的截图哈希都与英文不同、帮助文档回退 `help/en/`。
+- **主负责人复核**：原生自测 82 项 + Python 交叉比对（416 条 message 逐字节一致）
+  + 浏览器 134/134 我都独立重跑过；另修了一个外观回归（4 个文件的许可头收尾注释
+  多了个空格，与树里其它 168 个文件不一致）。
 
 ### P3-2 存档导出 / 导入（107/107 浏览器实测 PASS）
 - `scripts/web/index.html` 加了一个 canvas **外面**（canvas 之后、`#meta` 之前）的
@@ -529,7 +573,6 @@
      **1 标题、2 Continue、3 New Game、4 Load、5 Save、6 Options、7 Credits、8 Quit**。
 105. ℹ️ `zh_CN.json` 里 6 条 msgstr 与 msgid 相同（`$`、`<dir>`、`<file>`、
      `<width>x<height>` 等占位符），校对时保持原样。
-
 ### H. P5 预检（已核实）
 106. ✅ **P5 不需要做「点击开始」音频手势门控** —— SDL3 的 emscripten 音频后端已经
      处理了 autoplay 限制（`wasm-deps/src/SDL3/src/audio/emscripten/
@@ -593,6 +636,39 @@
 118. ℹ️ 工具条的位置约束：放在 `#canvas-frame` **之后**、`#meta` 之前，静态流式布局，
      **不用 `position: fixed`**，**不改 `#canvas` 的 CSS**（A-4/A-5）。表格行是
      **就地更新**的（不整体重建），否则按钮会在 `page.$()` 与 `click()` 之间被摘掉。
+119. 🔴 **验证机的 `navigator.language` 是 `zh-CN`**（macOS 系统语言是中文）→ **主
+     session（run 1/2/3）现在跑的是中文**，会顺带 fetch `locale/zh_CN.json` 与中文字体。
+     游戏新增的 stderr 行 `info: the language is zh_CN` 在浏览器里表现为 `[error]`
+     → **必须进 `KNOWN_NOISE` 与各 run 的 reload 过滤器**，否则「无新错误」类断言必 FAIL。
+     ⚠️ 也就是说：**验证环境里「默认那次」不是英文那次**，写新断言时别假设默认是英文。
+120. 🔴 **覆盖层采样断言在「游戏阻塞主线程解析剧本」时仍会漏**（22MB XML 阻塞 ~500ms，
+     覆盖层可见窗口 <25ms，25ms 采样器 4 次里漏 1 次）→ 必须**同步记录**
+     `__lincityAssetsBusy()` 的调用：`installOverlayWatcher` 里用
+     `Object.defineProperty(window, '__lincityAssetsBusy', {get, set})` 拦截页面脚本的
+     赋值，包一层记录**调用后**覆盖层的可见性；`overlaySamples()` 把事件与采样按 `t`
+     合并。断言因此变强了（证明「游戏宣布加载剧本的那一刻覆盖层确实可见」）。
+121. ℹ️ `assets::release(key)` 之后 `assets::get(key)` 返回 `nullptr` → catalog 的字节
+     必须**先拷进字符串池再 release**（`loadLanguage()` 就是这么做的）。
+122. ℹ️ EM_JS 的输出缓冲要用**模块作用域 `HEAPU8`**（`Module.HEAPU8` 在
+     `ALLOW_MEMORY_GROWTH` 下是旧快照）；em_js 函数体最终被编译进 `wasmImports`
+     对象字面量，模块作用域的 `HEAPU8` 与 `Module` 都在其作用域内（已实测）。
+123. ℹ️ `options.xml` 的 `<if-NLS value="enabled">` 保留后，选项菜单的语言行是
+     **第 8 行第 2/3 列**，裁剪坐标 x∈[470,1024]、y∈[612,694]。
+124. ℹ️ 小地图那排 `Map/Stats/$/Eco` 按钮在**右上角 x∈[814,974]、y∈[510,543]**
+     （`minimap.xml` 面板 384×270 在右下角，行 1 高 45、valign=bottom），
+     是游戏画面上**唯一可见的可翻译文字** → 可作为「游戏内界面已翻译」的判据。
+125. ℹ️ `MainMenu::changeLanguage()` 在 `languages.find()` 返回 `end()` 时对 `end()`
+     做 `i++` 是 **UB**；启用 NLS 后这条路径第一次真正可达（配置里的语言可能没有
+     catalog）→ ✅ 已修（`end()` 时从 `begin()` 开始）。
+126. ℹ️ `catalogName()` 把 `en*`（如 `en-US`）也归一成 `en` —— 浏览器报的是 `en-US`，
+     不归一会去找不存在的 `locale/en_US.json`（结果一样不加载，但日志/语言名更干净）。
+127. ℹ️ `i18n` 额外暴露了 3 个**只读**访问器（`messages()` / `pluralEntries()` /
+     `nplurals()`），**仅供原生自测与调试**（没有它们无法用 Python 逐条交叉比对）。
+128. ℹ️ 选项菜单的语言行显示的是**配置值**（`autodetect`），不是**生效值**（`zh_CN`）
+     —— P4-2 可以改成显示生效语言或 `autodetect (zh_CN)`。
+129. ℹ️ 中文主菜单里 `Options`→**选择**、`Credits`→**积分** 正是 `plan.md`「四·补四」
+     列的可疑旧译文 —— 界面上看确实别扭（应为「选项」「制作人员/鸣谢」之类），
+     P5 人工校对时一起改。
 
 ## 四、下一步
 
@@ -603,19 +679,30 @@
    §3 F 组（110-118）。导出文件已用 shell 独立校验（`gzip -t` + `xmllint` + 根元素
    `<lc-game>`），导入的存档游戏能真的载入。
 
+### P4（需求 3）—— 进行中
+3. ✅ **P4-1 启动时语言** —— 本次提交（134/134 PASS），见 §2 与 §3 G 组（119-129）。
+4. **P4-2 运行时切换语言**（下一个要派发的子任务）：
+   - `setLang()` 现在**只换 catalog**（异步），**已经解析过的 GUI 保持旧文字**，
+     所以选项菜单返回时仍弹「Restart Required」对话框
+     （`MainMenu.cpp` 的 `// TODO: re-parse GUI to update translatable text`）。
+   - 要做：换语言后**重建菜单 GUI** —— 重置 `MainMenu` 的 `menu` / `menuSwitch` /
+     6 个子菜单指针 / 3 个 `RadioButtonGroup` / 以 `CheckButton*` 为键的 `loadFiles` /
+     `languageParagraph` / `musicParagraph` / `currentLanguage`，再跑
+     `loadGui()` + `init()`；`game.reset()` 让**游戏内**界面也换
+     （`leaveGame()` 不销毁 `game`；当前局已由 `backToMainMenu()` 存成
+     `9_currentGameNG.scn.gz`，不会丢）。
+   - 把「Restart Required」对话框换成真的重建；顺手让语言行显示**生效**语言（G-128）。
+   - 验证：新 run 7 —— 在选项菜单里点 `LanguageNext`/`LanguagePrev` 切 en↔zh，
+     **不刷新页面**断言主菜单/选项/游戏画面的截图哈希变化、`locale/<lang>.json`
+     与字体的 fetch 发生、`font_missing_glyphs` 仍为 0、切换后键盘与存档仍正常、
+     无新错误。
+
 ### 之后
-3. **P4 多语言**（需求 3）：`po → JSON`、内存 catalog 替换 i18n 桩、`ngettext` 复数
-   （`src/util/PluralExpression.hpp` 已就绪但**未接入构建**）、
-   `navigator.language` 自动检测、运行时切换重建 GUI（`Paragraph::commit_changes`
-   在解析时过 `_()`；上游 `MainMenu.cpp:770` 留了 TODO）、`prepare-assets.sh` 的 NLS
-   改 `enabled` + `ENABLE_NLS=1`、OFL 中文字体子集化、`zh_CN.po` 用 `msgmerge` 更新
-   补译、帮助文档回退英文。`plan.md` 里有 `prepare-assets.sh` 的逐行改动清单。
-4. **P5 打磨验收**：性能、HiDPI/响应式/全屏、音频「点击开始」手势门控（默认
-   `AudioContext=suspended`）、内存、静态服务器与缓存头、README、
-   Chrome/Safari/Firefox。
-5. **可选清理**：229 条 `#. MT:` 机器译文 + `plan.md` 里列的 11 个可疑旧译文
-   （`Parks`→停车场、`Coal`→矿山、`Credits`→积分、`Unemp.`→不空的、`Net`→网 等）
-   一起做一次人工校对。
+5. **P5 打磨验收**：见 `plan.md`「四·补五」的 8 项清单（缓存策略、HiDPI/响应式/全屏、
+   性能、内存、静态服务器与 README、Safari/Firefox、可选清理）。
+   ✅ **音频「点击开始」手势门控不用做**（`state.md` H-106）。
+6. **可选清理**：229 条 `#. MT:` 机器译文 + 11 个可疑旧译文（含 G-129 里界面上看到的
+   `Options`→选择、`Credits`→积分）一起做一次人工校对。
 
 ## 五、改动记录
 
@@ -634,6 +721,7 @@
 | `a68d00e` / `4176c01` / `ed06d35` / `bbbc4cf` | **P4 预备** —— `zh_CN.po` 417/417 全译；`po2json.py` + `subset-font.py`；`PluralExpression.hpp`；OFL 许可文本 |
 | `83f9e0a` | **P3-1** —— `/userdata` 挂 IDBFS（`autoPersist`）+ 卸载自动存档 + `UserData.cpp` 清单。**需求 2 的核心** |
 | `9dbcf73` / `e768c1d` / `2ee8048` / `4faef5c` | **P4/P5 预备** —— catalog 原型原生验证；子集中文字体入库；音频门控确认不需要；`no-store` 缓存策略记入 P5 |
+| 本次 | **P4-1** —— catalog 运行时（`gettextutil.cpp`）+ `ENABLE_NLS=1` + `locale/` 资源 + 中文字体回退 + 启动时语言 + `font_missing_glyphs` 导出。**需求 3 的启动时部分完成** |
 
 ## 六、执行方式说明
 
@@ -661,4 +749,9 @@
   3 个 FAIL）与 executor 自己修掉的 **P3-1 mtime 抖动 bug**（§3 F-111，那是我复核
   P3-1 时漏掉的）。→ 结论：子代理的「全绿」报告**必须由主负责人重跑复核**，
   这次就是靠重跑才发现的。
+- **P4-1** 由 `executor` 完成（134/134 PASS），主负责人复核通过后提交。复核时主负责人
+  独立重跑了原生自测（82 项 + Python 交叉比对）与浏览器验证（134/134），并看了中文
+  主菜单截图（无豆腐块）。**这一轮 `executor` 主动修了两个缺陷**：
+  `changeLanguage()` 的 `end()` 自增 UB、以及验证脚本里覆盖层采样的 flaky
+  （改成同步记录 `__lincityAssetsBusy()` 调用，断言反而更强）。
 

@@ -25,6 +25,7 @@
 
 #include <SDL3/SDL.h>         // for SDL_IOStream
 #include <SDL3_ttf/SDL_ttf.h>  // for TTF_Font
+#include <cstddef>            // for size_t
 #include <cstdint>            // for uint8_t
 #include <map>        // for map
 #include <string>     // for basic_string, operator<, operator==, operator>
@@ -56,6 +57,35 @@ public:
 
   /** True if the bytes of the given font family are known. */
   bool hasFont(const std::string& name) const;
+
+  /**
+   * Register a font family as the fallback of the primary family.
+   *
+   * The game has exactly one font family ("sans", see src/gui/Style.cpp),
+   * and it has no CJK glyphs.  The Chinese font is therefore not a second
+   * family but a fallback: SDL_ttf uses it for the glyphs that the primary
+   * font does not have (TTF_AddFallbackFont).
+   *
+   * The bytes of the family have to be known already (see setFontData).
+   * Every font that is open already gets the fallback attached, and every
+   * font that is opened later gets it as well.  The Chinese font is
+   * fetched on demand, so it can arrive after the first font was opened.
+   */
+  void setFallbackFamily(const std::string& name);
+
+  /** The name of the fallback family (empty when there is none). */
+  const std::string& fallbackFamily() const { return fallbackFamily_; }
+
+  /**
+   * The number of the code points of a UTF-8 string that neither the
+   * primary font nor the fallback font has a glyph for.
+   *
+   * This is the "no tofu" check of the build: the text of the message
+   * catalogue must be renderable.  TTF_FontHasGlyph() only looks at one
+   * font object (it does not follow the fallback chain), so the primary
+   * font and the fallback are checked separately.
+   */
+  std::size_t missingGlyphs(const std::string& utf8) const;
 
 private:
   struct FontInfo {
@@ -99,8 +129,29 @@ private:
   typedef std::map<FontInfo, TTF_Font*> Fonts;
   Fonts fonts;
 
+  /**
+   * The fallback font of every open font.
+   *
+   * TTF_AddFallbackFont() does not take the ownership of the fallback
+   * font, so they have to be closed here.
+   */
+  Fonts fallbackFonts;
+
+  /** The name of the fallback family (e.g. "sans-cjk"). */
+  std::string fallbackFamily_;
+
   /** The bytes of the font families that have been fetched. */
   std::map<std::string, std::vector<uint8_t> > fontData;
+
+  /**
+   * Open a font of a family with the size, the resolution and the style of
+   * the given FontInfo.  Returns nullptr when the family is unknown or the
+   * font cannot be opened.
+   */
+  TTF_Font* openFont(const std::string& family, const FontInfo& info) const;
+
+  /** Open the fallback font of a FontInfo and attach it to its font. */
+  void attachFallback(const FontInfo& info);
 
   static constexpr int baseDpi = 72;
 };

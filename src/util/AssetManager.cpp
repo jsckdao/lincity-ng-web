@@ -110,7 +110,14 @@ EM_JS(void, js_assets_init, (const char* baseUrl), {
         q.pump();
       };
       var url = q.base + p;
-      fetch(url, { cache: 'no-store' })
+      // "no-cache" (not "no-store"): the request always reaches the server,
+      // so every asset stays visible in the Network panel and the fetch is
+      // still on demand, but a server that sends ETag / Last-Modified can
+      // answer 304 and the bytes are not transferred again on the next page
+      // load.  "default" would be wrong here: a cached asset would produce no
+      // network request at all, which makes the on demand fetching invisible
+      // and breaks the request counts of scripts/verify-web.js.
+      fetch(url, { cache: 'no-cache' })
         .then(function(r) {
           if (!r.ok) {
             throw new Error('HTTP ' + r.status + ' ' + r.statusText);

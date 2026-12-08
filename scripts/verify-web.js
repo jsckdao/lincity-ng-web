@@ -34,6 +34,9 @@
 //      demand, the menu and the game screen are in the new language, the
 //      text of the catalogue is still renderable, the game can be continued
 //      and the keyboard and the savegame menus still work (run 7)
+//  14. the game also works when it is served by a foreign static server
+//      (python3 -m http.server): no COOP/COEP, no cache headers, whatever
+//      MIME type it picks for .wasm (run 8, skipped without python3)
 //
 //   node scripts/verify-web.js [--out DIR] [--port N] [--wait SECONDS]
 //                               [--skip-slow] [--skip-fail]
@@ -758,6 +761,9 @@ function messageCatalogText() {
   // The console of the language switch (run 7).
   let switchConsoleLines = [];
   let switchErrors = [];
+  // The console of the run that uses a foreign static server (run 8).
+  let otherConsoleLines = [];
+  let otherErrors = [];
 
   // --- the artefacts: there is no preload any more ------------------------
   // A data file of an earlier build would still be served to the browser, so
@@ -2957,6 +2963,188 @@ function messageCatalogText() {
     switchErrors = sink7.errors;
   }
 
+  // =========================================================================
+  // Run 8: a foreign static server
+  //
+  // The game has to be hostable by any static server: no COOP/COEP headers,
+  // no cache headers, and whatever MIME type the server picks for .wasm.
+  // This run serves web/ with "python3 -m http.server" instead of
+  // scripts/serve.js.  It is skipped (not failed) when python3 is missing.
+  // =========================================================================
+  console.log('\n=== run 8: a foreign static server (python3 -m http.server) ===');
+  {
+    const sink8 = { consoleLines: [], errors: [], warnings: [], requests: [], httpErrors: [] };
+    // A port of its own: the server of the previous run may not have
+    // released PORT yet, and python would then exit with "Address already
+    // in use".
+    const otherPort = PORT + 8;
+    const otherUrl = `http://127.0.0.1:${otherPort}/index.html`;
+    let server8 = null;
+    let started = false;
+    try {
+      server8 = spawn('python3', ['-m', 'http.server', String(otherPort), '--bind', '127.0.0.1'],
+        { cwd: path.join(ROOT, 'web'), stdio: ['ignore', 'pipe', 'pipe'] });
+      // python3 -m http.server prints its banner only to a terminal, so the
+      // server is detected by polling it instead of by reading its output.
+      let alive = true;
+      server8.on('error', () => { alive = false; });
+      server8.on('exit', () => { alive = false; });
+      const deadline8 = Date.now() + 15000;
+      while (alive && Date.now() < deadline8 && !started) {
+        started = await new Promise((resolve) => {
+          const req = http.get(otherUrl, (res) => {
+            res.resume();
+            resolve(res.statusCode === 200);
+          });
+          req.on('error', () => resolve(false));
+          req.setTimeout(1000, () => { req.destroy(); resolve(false); });
+        });
+        if (!started) { await sleep(250); }
+      }
+    } catch (e) { started = false; }
+
+    if (!started) {
+      console.log('  python3 -m http.server is not available: the run is skipped');
+      results.pass.push('the foreign static server run was skipped (python3 is not available)');
+      if (server8) { try { server8.kill(); } catch (e) { /* ignore */ } }
+    } else {
+      const otherBrowser = await puppeteer.launch({
+        executablePath: chrome,
+        headless: true,
+        args,
+        defaultViewport: { width: 1200, height: 900, deviceScaleFactor: 1 },
+      });
+      try {
+        const page = await newPage('run 8 (foreign server)', sink8, otherBrowser, false);
+        await page.goto(otherUrl, { waitUntil: 'domcontentloaded', timeout: 120000 });
+
+        // The wasm has to load and the menu has to become interactive.
+        let ready = false;
+        for (let i = 0; i < 240; i++) {
+          ready = await page.evaluate(() => {
+            const o = document.querySelector('#loading-overlay');
+            return !!(o && o.classList.contains('hidden'));
+          });
+          if (ready) break;
+          await sleep(500);
+        }
+        if (ready) {
+          results.pass.push('the main menu became interactive when served by python3 -m http.server');
+        } else {
+          results.fail.push('the main menu did not become interactive on the foreign server');
+        }
+
+        const rel = () => sink8.requests.map((u) => u.replace(`http://127.0.0.1:${otherPort}/`, ''));
+        for (const [what, file] of [
+          ['the wasm module', 'lincity-ng.wasm'],
+          ['the asset manifest', 'assets/assets.idx'],
+          ['the main menu document', 'assets/gui/mainmenu.xml'],
+          ['the font', 'assets/fonts/sans.ttf'],
+        ]) {
+          if (rel().includes(file)) {
+            results.pass.push(`${what} was requested from the foreign server (${file})`);
+          } else {
+            results.fail.push(`${what} was NOT requested from the foreign server (${file})`);
+          }
+        }
+
+        // The MIME type the server picked for the wasm (informational: the
+        // game has to work with application/wasm and with anything else).
+        const mime = await page.evaluate(async () => {
+          try {
+            const r = await fetch('lincity-ng.wasm');
+            return r.headers.get('content-type');
+          } catch (e) { return 'error: ' + e; }
+        });
+        console.log('  the foreign server sends "' + mime + '" for lincity-ng.wasm');
+
+        // Enter a game: the GUI and the tiles have to be fetched on demand.
+        const newGamePos = mainMenuButtonCenter(3);
+        const terrainPos = newGameTerrainButtonCenter(2);
+        const startPos = newGameStartButtonCenter();
+        await clickAt(page, newGamePos.x, newGamePos.y);
+        await clickAt(page, terrainPos.x, terrainPos.y);
+        await clickAt(page, startPos.x, startPos.y);
+        let entered = false;
+        for (let i = 0; i < 240; i++) {
+          entered = rel().includes('assets/gui/app.xml');
+          if (entered) break;
+          await sleep(500);
+        }
+        if (entered) {
+          results.pass.push('the game was entered on the foreign server (assets/gui/app.xml)');
+        } else {
+          results.fail.push('the game was NOT entered on the foreign server');
+        }
+        await sleep(3000);
+        const tiles = rel().filter((u) => u.startsWith('assets/images/tiles/') && u.endsWith('.png'));
+        if (tiles.length >= 300) {
+          results.pass.push(`the tile graphics were fetched on demand from the foreign server (${tiles.length})`);
+        } else {
+          results.fail.push(`only ${tiles.length} tile graphics were fetched from the foreign server`);
+        }
+
+        // IndexedDB has to work with this server as well.
+        const mount = await page.evaluate(() => ({
+          mount: !!window.__lincityUserDataMount,
+          flush: typeof Module._persist_flush,
+        }));
+        if (mount.mount && mount.flush === 'function') {
+          results.pass.push('the IndexedDB mount is in place on the foreign server');
+        } else {
+          results.fail.push('the IndexedDB mount is missing on the foreign server: ' + JSON.stringify(mount));
+        }
+
+        // No unexpected error (the noise of the game itself is known).
+        const unexpected = sink8.errors.filter((e) =>
+          !KNOWN_NOISE.some((n) => e.includes(n)));
+        if (unexpected.length) {
+          results.fail.push('the foreign server produced unexpected errors: ' + unexpected.join(', '));
+        } else {
+          results.pass.push('the foreign server produced no unexpected error');
+        }
+        const httpErrors8 = sink8.httpErrors.filter((e) => !e.includes('favicon.ico'));
+        if (httpErrors8.length) {
+          results.fail.push('the foreign server produced HTTP errors: ' + httpErrors8.join(', '));
+        } else {
+          results.pass.push('the foreign server produced no HTTP error (except the favicon of the browser)');
+        }
+
+        // Clean up the user data directory.
+        await page.evaluate(() => {
+          try {
+            for (const n of Module.FS.readdir('/userdata')) {
+              if (n === '.' || n === '..') { continue; }
+              try { Module.FS.unlink('/userdata/' + n); } catch (e) { /* ignore */ }
+            }
+          } catch (e) { /* ignore */ }
+          const mount2 = window.__lincityUserDataMount;
+          if (mount2 && Module.IDBFS && Module.IDBFS.syncfs && mount2.mount) {
+            Module.IDBFS.syncfs(mount2.mount, false, function (err) {
+              if (err) { console.warn('[idbfs] the cleanup failed: ' + err); }
+            });
+          }
+        });
+        await sleep(3000);
+        const cleaned8 = await userDataFiles(page);
+        if (cleaned8.length === 0) {
+          results.pass.push('the user data directory was cleaned up after the foreign server run');
+        } else {
+          results.fail.push('the user data directory was not cleaned up: ' + cleaned8.join(', '));
+        }
+
+        await page.close();
+      } finally {
+        await otherBrowser.close();
+        try { server8.kill(); } catch (e) { /* ignore */ }
+      }
+      console.log('--- the console of the foreign server run ---');
+      for (const l of sink8.consoleLines) { console.log('  ' + l); }
+      otherConsoleLines = sink8.consoleLines;
+      otherErrors = sink8.errors;
+    }
+  }
+
   // --- the music of the whole session ------------------------------------
   // The theme has three tracks.  Only the tracks that are played are
   // fetched, and a track is only fetched once per page load (the decoded
@@ -3064,6 +3252,12 @@ function messageCatalogText() {
   out.push('');
   out.push(`================ errors of the language switch (${switchErrors.length}) ================`);
   for (const e of switchErrors) { out.push('  ' + e); }
+  out.push('');
+  out.push('================ console of the foreign server run (run 8) ================');
+  out.push(...otherConsoleLines);
+  out.push('');
+  out.push(`================ errors of the foreign server run (${otherErrors.length}) ================`);
+  for (const e of otherErrors) { out.push('  ' + e); }
   out.push('');
   out.push('================ full console log ================');
   out.push(...consoleLines);

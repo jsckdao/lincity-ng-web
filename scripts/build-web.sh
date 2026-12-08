@@ -10,13 +10,14 @@
 #
 # The result is written to web/lincity-ng.js and web/lincity-ng.wasm.
 #
-# NOTE about the preload:  the fonts, the GUI XML, the help documents and the
-# images of the GUI are fetched from the web server while the game is running
-# (that is the whole point of the asset layer, see src/util/AssetManager.hpp).
-# The parts that have not been moved to the fetch path yet -- the tile images,
-# the sounds, the music and the scenarios -- are still read from the wasm
-# file system, so they are preloaded into the wasm data file
-# (web/lincity-ng.data) and mounted at /assets.
+# NOTE about the preload:  the fonts, the GUI XML, the help documents, the
+# images of the GUI, the tile images and the sound effects are fetched from
+# the web server while the game is running (that is the whole point of the
+# asset layer, see src/util/AssetManager.hpp).
+# The parts that have not been moved to the fetch path yet -- the music and
+# the scenarios -- are still read from the wasm file system, so they are
+# preloaded into the wasm data file (web/lincity-ng.data) and mounted at
+# /assets.
 #
 # This "partial preload" is a TEMPORARY state of the P2 series: P2-b moves
 # the remaining resources to the fetch path as well and then the preload has
@@ -40,7 +41,7 @@ CLEAN=0
 PRELOAD=ON
 # The directories that are still read from the wasm file system (temporary,
 # removed in P2-b).  The other resources are fetched from the web server.
-PRELOAD_DIRS="sounds;music;opening"
+PRELOAD_DIRS="music;opening"
 
 while [ $# -gt 0 ]; do
   case "$1" in

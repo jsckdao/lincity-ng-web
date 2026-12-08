@@ -850,9 +850,14 @@ int Construction::equilibrate_stuff(int *rem_lvl, CommodityRule rem_rule, int ra
 
 void Construction::playSound()
 {
+    Sound* sound = getSound();
+    if(!sound)
+        return;
+    // The sounds of the group are fetched on demand.
+    sound->requestGroupSounds(soundGroup);
     int s = soundGroup->chunks.size();
     if(soundGroup->sounds_loaded && s)
-    {   getSound()->playASound( soundGroup->chunks[ rand()%s ] );}
+    {   sound->playASound( soundGroup->chunks[ rand()%s ] );}
 }
 
 

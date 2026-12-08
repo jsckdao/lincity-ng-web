@@ -162,6 +162,13 @@ bootstrap() {
         "error: the font {} could not be loaded", fontPath);
     }
 
+    // The sound effects are fetched on demand.  The manifest of the sounds
+    // is fetched now (it is small), the sound files themselves when they
+    // are needed.
+    if(Sound* sound = getSound()) {
+      sound->loadAssets();
+    }
+
     assets::loadTree("gui/mainmenu.xml", []() {
       theMenu = new MainMenu(window);
       theMenu->loadGui();

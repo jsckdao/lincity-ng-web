@@ -339,6 +339,12 @@ void Transport::report(Mps& mps, bool production) const {
 
 void Transport::playSound()
 {
+    Sound* sound = getSound();
+    if(!sound)
+        return;
+    // The sounds of the group are fetched on demand.
+    sound->requestGroupSounds(soundGroup);
+
     if(soundGroup->sounds_loaded)
     {
         unsigned short g = constructionGroup->group;
@@ -355,15 +361,23 @@ void Transport::playSound()
             if(avg > 0) //equiv to size > 0
             {   avg /= size;}
             int num_sounds = soundGroup->chunks.size()/2;
+            // The first half of the sounds are the sounds of a busy road,
+            // the second half the sounds of a quiet one.  A group without
+            // enough sounds has no sound at all (this would be a division
+            // by zero below).
+            if(num_sounds <= 0)
+                return;
             if(avg > 5)
-            {   getSound()->playASound(soundGroup->chunks[rand()%num_sounds]);}
+            {   sound->playASound(soundGroup->chunks[rand()%num_sounds]);}
             else
-            {   getSound()->playASound(soundGroup->chunks[num_sounds+rand()%num_sounds]);}
+            {   sound->playASound(soundGroup->chunks[num_sounds+rand()%num_sounds]);}
         }
         else
         {
             int s = soundGroup->chunks.size();
-            getSound()->playASound(soundGroup->chunks[rand()%s]);
+            if(s <= 0)
+                return;
+            sound->playASound(soundGroup->chunks[rand()%s]);
         }
     }
 }

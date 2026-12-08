@@ -5,7 +5,8 @@
 // the eight acceptance items of the P2 task:
 //
 //   1. the network panel evidence: only the assets that are really needed are
-//      fetched (no tiles/sounds/music/opening, no 404)
+//      fetched (no tiles/music/opening, only the sound manifest and the
+//      global sounds during the boot, no 404)
 //   2. the main menu renders and "New Game" opens the sub menu
 //   3. the help window shows the help document (F1) and its links work
 //   4. a runtime dialog opens (the statistics dialog of the game)
@@ -113,6 +114,29 @@ const hash = (buf) => crypto.createHash('sha1').update(buf).digest('hex').slice(
 // running game.
 // ---------------------------------------------------------------------------
 const W = 1024, H = 768;
+
+// ---------------------------------------------------------------------------
+// The sounds of the game.
+//
+// The sound effects are fetched from the web server on demand (P2-b2-1).
+// The manifest of the sounds ("sounds/sounds.xml") is fetched during the
+// boot, and with it the eight sound files of the global scope: they are
+// needed for the click sound of the menu.  The sounds of a resource group
+// (the sound of a road, of a farm, ...) are fetched when the group is used
+// for the first time.
+// ---------------------------------------------------------------------------
+const GLOBAL_SOUNDS = [
+  'assets/sounds/sounds.xml',
+  'assets/sounds/Click.wav',
+  'assets/sounds/Build1.wav',
+  'assets/sounds/Build2.wav',
+  'assets/sounds/Raze1.wav',
+  'assets/sounds/Raze2.wav',
+  'assets/sounds/Raze3.wav',
+  'assets/sounds/RocketTakeoff1.wav',
+  'assets/sounds/RocketExplosion1.wav',
+];
+
 function mainMenuButtonCenter(row) {
   const colWidth = [W / 2.5, W / 5, W / 2.5];
   const rowHeight = [H * 2.5 / 9.5, ...Array(7).fill(H / 9.5)];
@@ -190,6 +214,18 @@ async function clickAt(page, cx, cy) {
   await page.mouse.up();
   await sleep(500);
   return { x, y };
+}
+
+// Wait until all the given URLs have been requested.  Returns false when the
+// timeout is over.
+async function waitForRequests(requests, urls, timeoutMs) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const seen = new Set(requests.map((u) => u.replace(`http://127.0.0.1:${PORT}/`, '')));
+    if (urls.every((u) => seen.has(u))) { return true; }
+    await sleep(250);
+  }
+  return false;
 }
 
 // The frame counter: it is installed before the page scripts run, so it also
@@ -330,21 +366,35 @@ async function overlayVisible(page) {
     if (shot) { fs.writeFileSync(path.join(OUT, 'shot-menu-canvas.png'), shot); }
     results.pass.push('main menu rendered (canvas screenshot taken)');
 
+    // The sound manifest and the sounds of the global scope are fetched
+    // during the boot: the menu needs the click sound.
+    await waitForRequests(allRequests, GLOBAL_SOUNDS, 20000);
+
     // --- 1. the network evidence -------------------------------------------
     const relative = allRequests.map((u) => u.replace(`http://127.0.0.1:${PORT}/`, ''));
     fs.writeFileSync(path.join(OUT, 'network-requests.txt'), relative.join('\n') + '\n');
     console.log('--- the requests of the boot phase ---');
     for (const u of relative) { console.log('  ' + u); }
 
+    // The tiles, the music and the scenarios are still preloaded, so they
+    // must not be fetched.  The sounds are fetched on demand, but only the
+    // manifest and the eight sounds of the global scope belong to the boot.
     const forbidden = relative.filter((u) =>
       u.startsWith('assets/images/tiles/') ||
-      u.startsWith('assets/sounds/') ||
+      (u.startsWith('assets/sounds/') && !GLOBAL_SOUNDS.includes(u)) ||
       u.startsWith('assets/music/') ||
       u.startsWith('assets/opening/'));
     if (forbidden.length) {
       results.fail.push('the boot phase fetched the preloaded resources: ' + forbidden.join(', '));
     } else {
-      results.pass.push('the boot phase did not fetch any tile/sound/music/scenario resource');
+      results.pass.push('the boot phase did not fetch any tile/music/scenario resource and only the sound manifest and the global sounds');
+    }
+
+    const missingSounds = GLOBAL_SOUNDS.filter((u) => !relative.includes(u));
+    if (missingSounds.length) {
+      results.fail.push('the boot phase did NOT fetch: ' + missingSounds.join(', '));
+    } else {
+      results.pass.push(`the boot phase fetched the sound manifest and the ${GLOBAL_SOUNDS.length - 1} sounds of the global scope`);
     }
 
     const notFound = httpErrors.filter((e) => !e.includes('favicon.ico'));
@@ -435,15 +485,59 @@ async function overlayVisible(page) {
     } else {
       results.pass.push('fetching the tile images produced no HTTP error');
     }
-    // The sounds, the music and the scenarios are still preloaded (P2-b2).
+    // The same for the sounds: every file of the manifest exists, so none of
+    // the requests may fail.
+    const soundErrors = httpErrors.filter((e) =>
+      e.includes('/assets/sounds/') && !e.includes('favicon.ico'));
+    if (soundErrors.length) {
+      results.fail.push('fetching the sounds produced HTTP errors: ' + soundErrors.join(', '));
+    } else {
+      results.pass.push('fetching the sounds produced no HTTP error');
+    }
+    // The music and the scenarios are still preloaded (P2-b2-2/3), the
+    // sounds are fetched on demand.
     const forbidden2 = relative2.filter((u) =>
-      u.startsWith('assets/sounds/') ||
       u.startsWith('assets/music/') ||
       u.startsWith('assets/opening/'));
     if (forbidden2.length) {
       results.fail.push('entering the game fetched the preloaded resources: ' + forbidden2.join(', '));
     } else {
-      results.pass.push('entering the game did not fetch any sound/music/scenario resource');
+      results.pass.push('entering the game did not fetch any music/scenario resource');
+    }
+
+    // --- the sounds of a resource group are fetched on demand --------------
+    // A click on the map asks for the sound of the tile that was clicked.
+    // The click is harmless: the pointer tool (the default) only queries
+    // the tile.
+    const groupSoundUrls = [];
+    for (const pos of [[400, 300], [520, 380], [300, 260], [700, 500], [600, 300]]) {
+      await clickAt(page, pos[0], pos[1]);
+      // The fetch of the sound happens in the game loop, so give it a
+      // moment before the requests are looked at.
+      await sleep(1500);
+      const now = allRequests
+        .map((u) => u.replace(`http://127.0.0.1:${PORT}/`, ''))
+        .filter((u) => u.startsWith('assets/sounds/') && !GLOBAL_SOUNDS.includes(u));
+      if (now.length) {
+        groupSoundUrls.push(...now);
+        break;
+      }
+    }
+    const uniqueGroupSounds = [...new Set(groupSoundUrls)];
+    if (uniqueGroupSounds.length) {
+      results.pass.push(`the game fetched ${uniqueGroupSounds.length} sound(s) of a resource group on demand: ${uniqueGroupSounds.join(', ')}`);
+    } else {
+      results.fail.push('the game did NOT fetch any sound of a resource group on demand');
+    }
+    // Every fetched sound has to be decoded as well (the mixer has to be
+    // able to read the WAV files).
+    const decodeErrors = consoleLines.filter((l) =>
+      l.includes('failed to decode the sound') ||
+      l.includes('could not be loaded') && l.includes('sound'));
+    if (decodeErrors.length) {
+      results.fail.push('a sound could not be decoded: ' + decodeErrors.join(', '));
+    } else {
+      results.pass.push('every sound that was fetched was decoded by the mixer');
     }
 
     // is the simulation running?

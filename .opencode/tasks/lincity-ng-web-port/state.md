@@ -80,7 +80,7 @@
   closeio=true)`，返回后立刻 `assets::release(key)`（SDL_mixer 已把文件拷进
   `audio->precache`）。
 - 没解码好就**跳过本次播放**，不做延迟补播（模拟里会一次爆出一串）。
-- **修掉 5 个上游缺陷**（详见 §3 C 组 28-33）。
+- **修掉 5 个上游缺陷**（详见 §3 C 组 28-32）。
 
 ### P2-b1 瓦片流式加载（`6c0bca6`，33/33 浏览器实测 PASS）
 - 进游戏时按需 fetch `assets/images/tiles/images.xml` + **恰好 343 张瓦片**
@@ -270,98 +270,98 @@
     现在是在页面里每 25ms 采样 `#loading-overlay` 的可见性与文案。
 
 ### D. API 事实（以实测为准）
-34. `SDL_Surface *IMG_Load_IO(SDL_IOStream *src, bool closeio)`
-35. `TTF_Font *TTF_OpenFontIO(SDL_IOStream *src, bool closeio, float ptsize)`
-36. `MIX_Audio *MIX_LoadAudio_IO(MIX_Mixer *mixer, SDL_IOStream *io, bool predecode,
+47. `SDL_Surface *IMG_Load_IO(SDL_IOStream *src, bool closeio)`
+48. `TTF_Font *TTF_OpenFontIO(SDL_IOStream *src, bool closeio, float ptsize)`
+49. `MIX_Audio *MIX_LoadAudio_IO(MIX_Mixer *mixer, SDL_IOStream *io, bool predecode,
     bool closeio)` / `MIX_LoadAudio(mixer, path, predecode)` /
     `MIX_LoadAudioNoCopy(mixer, data, len, free_when_done)`
-37. `SDL_IOStream *SDL_IOFromConstMem(const void *mem, size_t size)`
-38. `bool TTF_AddFallbackFont(TTF_Font *font, TTF_Font *fallback)` ✅ 中文回退可行
-39. `TTF_FontHasGlyph(font, cp)` 会跟随 fallback 链 —— "中文有没有字形"最省事的程序化
+50. `SDL_IOStream *SDL_IOFromConstMem(const void *mem, size_t size)`
+51. `bool TTF_AddFallbackFont(TTF_Font *font, TTF_Font *fallback)` ✅ 中文回退可行
+52. `TTF_FontHasGlyph(font, cp)` 会跟随 fallback 链 —— "中文有没有字形"最省事的程序化
     判据（P4 做成回归检查）。
-40. `SDL_FillSurface` 在 SDL 3.4.22 **不存在** → 用 `SDL_FillSurfaceRect(surface,
+53. `SDL_FillSurface` 在 SDL 3.4.22 **不存在** → 用 `SDL_FillSurfaceRect(surface,
     nullptr, 0)`。
-41. SDL_image 3.x 已移除 `IMG_Init`/`IMG_Quit`/`IMG_GetError`（用 `SDL_GetError()`）；
+54. SDL_image 3.x 已移除 `IMG_Init`/`IMG_Quit`/`IMG_GetError`（用 `SDL_GetError()`）；
     字体是 `TTF_CloseFont`；必须先 `TTF_Init()` / `MIX_Init()`。
-42. **`MIX_LoadAudioWithProperties()` 在 `ondemand=false`（默认）时，无论 `predecode`
+55. **`MIX_LoadAudioWithProperties()` 在 `ondemand=false`（默认）时，无论 `predecode`
     真假都会 `SDL_LoadFile_IO()` 把整个压缩文件拷进 `audio->precache`，然后
     `closeio` 为真就 `SDL_CloseIO(origio)`**（`wasm-deps/src/SDL3_mixer/src/
     SDL_mixer.c:1023-1183`）。→ `closeio=true` 对流式安全；**`MIX_LoadAudio_IO` 返回后
     即可 `assets::release(key)`**，无生命周期耦合。
-43. 🔴 **`MIX_Audio` 是引用计数的**（`RefAudio`/`UnrefAudio`）：`MIX_SetTrackAudio()`
+56. 🔴 **`MIX_Audio` 是引用计数的**（`RefAudio`/`UnrefAudio`）：`MIX_SetTrackAudio()`
     会 ref 新对象、unref 旧对象 → **同一个 `MIX_Audio` 可以安全地被多个
     ResourceGroup 共享，但必须只 `MIX_DestroyAudio` 一次**。P2-b2-1 用 `decoded`
     （key → audio）map 保证这一点。
-44. 🔴 **libxml2 TextReader 会为 `</group>` 产生 `EndElement` 节点**；`get_depth()`
+57. 🔴 **libxml2 TextReader 会为 `</group>` 产生 `EndElement` 节点**；`get_depth()`
     根元素为 0（`<resources>`=0、`<group>`=1、组内 `<resourceID>`/`<sound>`=2）；
     **注释节点被跳过**（所以 `sounds.xml` 里注释掉的 `WindowClose/WindowOpen.wav`
     不会被请求）。依赖深度做作用域判定时必须同时处理 EndElement。
-45. 🔴 **同一文件被多处引用时必须"按 key 只解码一次 + 共享"**（B-20 的推广）：
+58. 🔴 **同一文件被多处引用时必须"按 key 只解码一次 + 共享"**（B-20 的推广）：
     `sounds.xml` 里 `Seagulls.wav` / `ElectricityNoise.wav` / `TruckEngine.wav` 各被
     两个组引用。需要一张 `key → 所有 slot` 的反查表 + 一张 `key → MIX_Audio` 的
     已解码表，否则会重复下载/解码，且第一次 `release` 后第二次拿不到字节。
-46. `images.xml` 用第三个属性名 `file`（382 条 / 376 唯一 / 34 悬空），6 个文件被引用
+59. `images.xml` 用第三个属性名 `file`（382 条 / 376 唯一 / 34 悬空），6 个文件被引用
     两次；`loadTree` 扫描器只处理 `src`/`background`，瓦片走专用管线。
-47. `sounds.xml`：141 条 `<sound>` / 138 唯一 / **零悬空**；`<group>` 里**没有**
+60. `sounds.xml`：141 条 `<sound>` / 138 唯一 / **零悬空**；`<group>` 里**没有**
     `<resourceID>` 的进全局作用域；`WindowClose.wav`/`WindowOpen.wav` 在注释里。
     全局作用域 8 个文件：`Click` `Build1-2` `Raze1-3` `RocketTakeoff1`
     `RocketExplosion1`。
-48. `Sound::getIdName()` 用 `find_first_of(".0123456789")` 截断：`Click.wav`→`Click`、
+61. `Sound::getIdName()` 用 `find_first_of(".0123456789")` 截断：`Click.wav`→`Click`、
     `Build1.wav`→`Build`、`RocketTakeoff1.wav`→`RocketTakeoff`。
-49. 🔴 **`MIX_PlayTrack(MIX_Track*, SDL_PropertiesID options)` 的第二个参数是属性 ID，
+62. 🔴 **`MIX_PlayTrack(MIX_Track*, SDL_PropertiesID options)` 的第二个参数是属性 ID，
     不是循环次数**（SDL2 的 `Mix_PlayMusic(m, 0)` 语义已变）。`0` = 无属性 = **只播
     一遍**，播完触发 stopped callback → 上游的自动换曲逻辑因此保留。
-50. 🔴 **`MIX_SetTrackAudio()` 内部 `SDL_assert((audio->precache != NULL) ||
+63. 🔴 **`MIX_SetTrackAudio()` 内部 `SDL_assert((audio->precache != NULL) ||
     (audio->decoder == &MIX_Decoder_SINEWAVE))`**
     （`wasm-deps/src/SDL3_mixer/src/SDL_mixer.c:1699`）→ 只有 `ondemand=false`（默认）
     路径才满足。**不要用 ondemand 加载路径**。这同时再次确认 `MIX_LoadAudio_IO` 返回后
     `assets::release(key)` 是安全的。
-51. 🔴 **被作废（stale）的音乐请求不能无条件 `assets::release(key)`** —— 同一个 key
+64. 🔴 **被作废（stale）的音乐请求不能无条件 `assets::release(key)`** —— 同一个 key
     可能正被更新的一代等待，无条件 release 会让新回调拿不到字节。必须先判断当前代
     是否还要这个文件（实现里用 `musicKey != key`）。
-52. 🔴 **SDL3 的 `SDL_AudioStream` 用的 mutex 是递归的**
+65. 🔴 **SDL3 的 `SDL_AudioStream` 用的 mutex 是递归的**
     （`wasm-deps/src/SDL3/src/thread/pthread/SDL_sysmutex.c:38` →
     `PTHREAD_MUTEX_RECURSIVE`）→ SDL_mixer 在 `TrackGetCallback`（持
     `track->output_stream` 锁）里调 `TrackStopped` → 用户的 stopped callback →
     `MIX_SetTrackAudio`（再锁同一把锁）**不会死锁**。
-53. 🔴 **SDL3 的 emscripten 音频后端用 `ScriptProcessorNode`**
+66. 🔴 **SDL3 的 emscripten 音频后端用 `ScriptProcessorNode`**
     （`wasm-deps/src/SDL3/src/audio/emscripten/SDL_emscriptenaudio.c:260`），
     `onaudioprocess` 在**主线程**执行 → mixer 的 stopped callback 也在主线程 →
     在里面调 `assets::request()`（EM_JS → `fetch()`）是安全的。但**不要**在那个回调里
     做重活或阻塞 I/O。
-54. 🔴 **`.data` 不是 gzip**：`--preload-file` 产出的 `.data` 是各 payload 文件的
+67. 🔴 **`.data` 不是 gzip**：`--preload-file` 产出的 `.data` 是各 payload 文件的
     **裸顺序拼接**（manifest 在 `lincity-ng.js` 里，不在 `.data` 里）。
     ⚠️ 子代理曾误判为"`.data` 是 gzip 压缩的" —— 那是因为第一个 payload
     `Beach.scn.gz` 本身就是 gzip，开头魔数 `1f8b0800` 有迷惑性；`gzip.decompress()`
     会把 6 个 gzip member 全部解开得到 22MB 的 XML，更容易误判。
     **正确的验证方法**：把源文件按顺序拼接后与 `.data` **逐字节比较**。
-55. `data/gui/*.xml` 与 `data/gui/dialogs/*.xml` 需经 `xsltproc`（`identity.xsl` /
+68. `data/gui/*.xml` 与 `data/gui/dialogs/*.xml` 需经 `xsltproc`（`identity.xsl` /
     `dialogs.xsl` + `--stringparam NLS enabled|disabled`）处理 `<if-NLS>` 块（目前只有
     `options.xml` 用了）。`scripts/prepare-assets.sh` 默认 `NLS=disabled`。
-56. `data/fonts/sans.ttf` 覆盖全部运行期字体需求（`Style.cpp` 唯一字体族 `sans`），但
+69. `data/fonts/sans.ttf` 覆盖全部运行期字体需求（`Style.cpp` 唯一字体族 `sans`），但
     **CJK 字形为 0** → P4 必须加 OFL 中文字体。
-57. `web/assets/` 即运行期 `appDataDir`（`/assets`）根，内部相对路径与 `data/` 一致。
+70. `web/assets/` 即运行期 `appDataDir`（`/assets`）根，内部相对路径与 `data/` 一致。
 
 ### E. 仓库 / 构建 / 验证
-58. 构建：`source ~/.emsdk/emsdk_env.sh && bash scripts/build-web.sh`（~30s）。
-59. 验证：`node scripts/verify-web.js --out <dir>`（puppeteer-core 在
+71. 构建：`source ~/.emsdk/emsdk_env.sh && bash scripts/build-web.sh`（~30s）。
+72. 验证：`node scripts/verify-web.js --out <dir>`（puppeteer-core 在
     `wasm-deps/spike/node_modules`）。产出 `verify-report.txt`、
     `network-requests.txt`、`shot-*.png`。
-60. 提交身份：`git -c user.name="LinCity-NG Web Port" -c user.email="webport@localhost"
+73. 提交身份：`git -c user.name="LinCity-NG Web Port" -c user.email="webport@localhost"
     commit`；**由主负责人统一提交，子代理不 commit**。
-61. `web/`、`wasm-deps/`、`build-web/`（`build/web`）、`.codegraph/` 已 gitignore；
+74. `web/`、`wasm-deps/`、`build-web/`（`build/web`）、`.codegraph/` 已 gitignore；
     `web/` 是构建产物，HTML 源文件在 `scripts/web/index.html`。
-62. emsdk 被改造过（保留 3.1.51）：`~/.emsdk/upstream` 是 symlink，快照在
+75. emsdk 被改造过（保留 3.1.51）：`~/.emsdk/upstream` 是 symlink，快照在
     `~/.emsdk/upstream-3.1.51/` 与 `~/.emsdk/upstream-7.0.1/`；`emsdk.py` 打了本地补丁
     （`~/.emsdk/multirelease-support.patch`）；`~/.emsdk/emsdk-use.sh <版本>` 可切换。
     **以后 `emsdk install` 其它版本前必须先 `rm ~/.emsdk/upstream && mkdir
     ~/.emsdk/upstream`。**
-63. `emsdk_env.sh` 不会把 emsdk 自带 node 加进 PATH（`node` 仍是系统 v23.6.0）。
-64. 验证脚本里过期的预期会误报 FAIL —— 改了资源加载方式就要同步改
+76. `emsdk_env.sh` 不会把 emsdk 自带 node 加进 PATH（`node` 仍是系统 v23.6.0）。
+77. 验证脚本里过期的预期会误报 FAIL —— 改了资源加载方式就要同步改
     `scripts/verify-web.js`。
-65. 孤儿文件（不再参与构建，仍在树里）：`lib/`、
+78. 孤儿文件（不再参与构建，仍在树里）：`lib/`、
     `mk/cmake/modules/{FindLibXml++-5.0,TranslateTarget}.cmake`、`data/`、`doc/`。
-66. 无头 Chrome 只有 SwiftShader 软件 WebGL；真实 GPU 性能未测。无头环境无音频设备，
+79. 无头 Chrome 只有 SwiftShader 软件 WebGL；真实 GPU 性能未测。无头环境无音频设备，
     "是否真听到"无法客观验证（环境限制）。
 
 ## 四、下一步
@@ -421,4 +421,4 @@
 - P2-b2-2 由 `executor` 完成（46/46 PASS），主负责人复核通过后提交为 `e155634`。
   复核时**主负责人自己补了一个栈溢出守卫**（`playMusic()` 在"没有任何曲目匹配科技
   等级"时会无限递归）。子代理关于"`.data` 是 gzip 压缩"的说法是**误判**，已纠正
-  （见 §3 D-54）。
+  （见 §3 D-67）。

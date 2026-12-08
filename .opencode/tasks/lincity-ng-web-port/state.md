@@ -500,6 +500,25 @@
 105. ℹ️ `zh_CN.json` 里 6 条 msgstr 与 msgid 相同（`$`、`<dir>`、`<file>`、
      `<width>x<height>` 等占位符），校对时保持原样。
 
+### H. P5 预检（已核实）
+106. ✅ **P5 不需要做「点击开始」音频手势门控** —— SDL3 的 emscripten 音频后端已经
+     处理了 autoplay 限制（`wasm-deps/src/SDL3/src/audio/emscripten/
+     SDL_emscriptenaudio.c`）：
+     - `navigator.userActivation` 存在（所有现代浏览器）时**不装**手势监听，而是在
+       context 处于 `suspended` 时起一个 `setInterval` 的 `silence_callback`（:274-296），
+       每隔一个 buffer 周期检查 `navigator.userActivation.hasBeenActive`，一旦用户
+       交互过就 `audioContext.resume()`；在此之前喂静音 buffer，**所以 app 不会因为
+       队列被灌满而出问题**。
+     - `navigator.userActivation` 不存在时走 emscripten 的 `autoResumeAudioContext`
+       （`src/lib/libcore.js:1773-1781`），在 `document` 与 `#canvas` 上装一次性的
+       `keydown`/`mousedown`/`touchstart` 监听。
+     → 玩家点「New Game」时音频就会自己起来。**自己再加一层门控是多余的**，
+     而且会挡住本来能自动恢复的路径。
+107. ℹ️ 这也解释了为什么无头验证里「每个被 fetch 的音效都被 mixer 解码了」可以断言、
+     却无法断言「真的听得到」：suspended 期间 SDL3 喂的是静音 buffer。
+108. ℹ️ `ScriptProcessorNode is deprecated` 警告就来自这个后端（它用
+     `createScriptProcessor`），是已知无害噪声。
+
 ## 四、下一步
 
 ### P3（需求 2）—— 进行中

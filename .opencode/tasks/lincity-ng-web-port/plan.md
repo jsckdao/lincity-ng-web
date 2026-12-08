@@ -105,7 +105,7 @@ C++ AssetManager ──request(path)──▶ asset_bridge.js ──fetch()─�
 | **P2 按需 fetch** | `AssetManager` + JS bridge、各 loader 内存化、占位纹理与进度条、`assets.json` 清单、移除线程 | Network 面板可见按需请求；慢网有占位与进度；首屏只拉主菜单所需资源 |
 | **P3 存档与配置** | IDBFS 挂载与 syncfs 时机、导出/导入、自动存档 | 刷新后存档仍在；导出的 `.scn.gz` 可被桌面版读取 |
 | **P4 多语言** | po→JSON、catalog、`ngettext`、语言切换重建 GUI、中文字体子集、`zh_CN.po` 更新补译 | 中文无方块；不刷新切换 en/zh 生效；帮助正确回退 |
-| **P5 打磨验收** | 性能（纹理上传预算、帧率）、HiDPI/缩放/全屏、音频自动播放策略（用户手势）、内存、构建脚本 + 静态服务器、README | 完整一局可玩；Chrome/Safari/Firefox 通过 |
+| **P5 打磨验收** | 性能（纹理上传预算、帧率）、HiDPI/缩放/全屏、内存、构建脚本 + 静态服务器、README | 完整一局可玩；Chrome/Safari/Firefox 通过。✅ **音频手势门控不用做**（SDL3 后端已处理，见 `state.md` H-106） |
 
 产物：`web/index.html`、`web/lincity.js`、`web/lincity.wasm`、`web/assets/**`。
 
@@ -536,7 +536,7 @@ python3 wasm-deps/p4/check_dump.py wasm-deps/p4/zh_CN.json wasm-deps/p4/dump.txt
 | libxml2 wasm 构建/体积 | 只开必要特性；极端情况自写极简 pull parser（~800 行）替代 |
 | 异步化引发"资源未到就解析"崩溃 | 占位纹理 + 显式 ready 回调；解析路径统一预取 |
 | 382 张瓦片纹理上传卡顿 | 每帧上传预算 + 进度条；必要时纹理图集（可选） |
-| 浏览器音频自动播放限制 | 首屏"点击开始"手势门控 |
+| 浏览器音频自动播放限制 | ✅ 已由 SDL3 的 emscripten 音频后端处理（`state.md` H-106）：`suspended` 期间 `setInterval` 喂静音 + 检查 `navigator.userActivation.hasBeenActive`，交互后自动 `resume()`；老浏览器走 emscripten 的 `autoResumeAudioContext`。**不需要额外门控** |
 | emsdk 升级可能需从源码编译 LLVM（很慢） | 先探测是否有 darwin-arm64 预编译包；无则停下报告 |
 | 无 git、无测试 | 开工前 `git init` + 基线提交，便于回滚 |
 

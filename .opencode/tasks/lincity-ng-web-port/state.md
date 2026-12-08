@@ -518,6 +518,18 @@
      却无法断言「真的听得到」：suspended 期间 SDL3 喂的是静音 buffer。
 108. ℹ️ `ScriptProcessorNode is deprecated` 警告就来自这个后端（它用
      `createScriptProcessor`），是已知无害噪声。
+109. ⚠️ **资源桥用了 `fetch(url, { cache: 'no-store' })`**
+     （`src/util/AssetManager.cpp` 的 `js_assets_init` → `fetchOne`）→ **每次打开页面
+     都会重新下载全部资源**（343 张瓦片 + 音效 + 音乐），浏览器缓存完全用不上。
+     开发期这样最好（Network 面板里每个请求都看得见），但**上线前必须改**：
+     改成 `cache: 'default'` + 给资源加版本（`assets.idx` 的内容哈希 / 目录名带版本），
+     或者 `no-cache` + 依赖静态服务器的 `ETag`/`Last-Modified`。
+     ⚠️ 改完要重新核对 `scripts/verify-web.js` 里所有「请求数」类断言 —— 命中缓存的
+     资源不会再产生网络请求（memory cache 连 request 事件都不发）。
+     桥本身只用了 `fetch` / `Response.ok` / `arrayBuffer()` / `Uint8Array` /
+     `Module._malloc` / `HEAPU8.set` / `stringToNewUTF8`，都是 ES2015 级别的 API，
+     Chrome/Safari/Firefox 都没有兼容性风险；`baseUrl` 是相对路径
+     （`assets::init("assets/")`），所以放在任意子目录下都能托管。
 
 ## 四、下一步
 

@@ -115,6 +115,18 @@ rsync -a "$DATA_DIR/fonts/NotoSansSC-Regular.otf" "$OUT_DIR/fonts/"
 # 许可文本必须随字体一起分发（OFL 1.1）
 rsync -a "$DATA_DIR/fonts/OFL-NotoSansSC.txt" "$OUT_DIR/fonts/"
 
+# 中文字体的垂直度量必须和 sans.ttf 一致。
+#
+# SDL3_ttf 用「字形自己那个字体的 ascent」定位基线（CollectGlyphs() 里的
+# pos->y = y + F26Dot6(pos->font->ascent)），而 src/gui/Paragraph.cpp 用主字体
+# （sans）的行高来合成每一行。Noto Sans SC 的 ascent 是 1.16em、DejaVu Sans
+# 只有 0.93em，于是中文整体下沉并且下半部分被裁掉。这里把输出目录里的中文字体
+# 的 hhea / OS/2 垂直度量改成 sans.ttf 的（字形、cmap、name 都不动），只改
+# web/assets 里的副本，不改 data/ 里的源文件。幂等，重复执行结果一致。
+python3 "$SCRIPT_DIR/match-font-metrics.py" \
+  "$OUT_DIR/fonts/NotoSansSC-Regular.otf" "$OUT_DIR/fonts/sans.ttf" \
+  || die "对齐中文字体的垂直度量失败（见上面的输出）"
+
 # 消息目录（po -> json）。运行期由 i18n::loadCatalog() 读入内存。
 mkdir -p "$OUT_DIR/locale"
 python3 "$SCRIPT_DIR/po2json.py" \

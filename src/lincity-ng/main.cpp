@@ -49,6 +49,9 @@
 #include "Video.hpp"             // for deinitVideo, initVideo, window
 #include "config.h"              // for HAVE_NL_MSG_CAT_CNTR, PACKAGE_NAME, ...
 #include "gui/FontManager.hpp"   // for fontManager
+#include "gui/Event.hpp"         // for eventRightButtonDowns
+#include "gui/Style.hpp"         // for Style
+#include "gui/Vector2.hpp"       // for Vector2
 #include "util/AssetManager.hpp"  // for assets::init, assets::loadTree, ...
 #include "util/UserData.hpp"      // for userdata::scan
 #include "util/gettextutil.hpp"  // for _, i18n::loadCatalog
@@ -447,6 +450,56 @@ font_missing_glyphs(const char* utf8) {
     return -1;
   return static_cast<int>(
     fontManager->missingGlyphs(std::string(utf8)));
+}
+
+/*
+ * The number of rows by which the surface that TTF_RenderText_Blended()
+ * produces for a UTF-8 string is taller than the line height of its font.
+ *
+ * src/gui/Paragraph.cpp composes the lines of a paragraph into a surface
+ * that is TTF_GetFontHeight() of the font high, so a span surface that is
+ * taller than that is clipped at the bottom.  That happened with the Chinese
+ * text: SDL3_ttf positions every glyph with the ascent of its own font, and
+ * the ascent of the fallback font was larger than the one of "sans", so the
+ * characters hung below the line box and their lower strokes were cut off
+ * (the metrics of the two fonts are matched by
+ * scripts/match-font-metrics.py).
+ *
+ * 0 or a negative number means the string fits, -1 that it could not be
+ * rendered at all.  The verification script calls this for every message of
+ * the catalogue.
+ */
+extern "C" EMSCRIPTEN_KEEPALIVE int
+font_span_overflow(const char* utf8) {
+  if(!utf8 || !fontManager)
+    return -1;
+  Style style;
+  TTF_Font* font = fontManager->getFont(style, Vector2(1, 1));
+  if(!font)
+    return -1;
+  SDL_Surface* surface = TTF_RenderText_Blended(font, utf8, 0,
+    SDL_Color{255, 255, 255, 255});
+  if(!surface)
+    return -1;
+  const int overflow = surface->h - TTF_GetFontHeight(font);
+  SDL_DestroySurface(surface);
+  return overflow;
+}
+
+/*
+ * The number of right mouse button presses/releases that reached the game.
+ * The verification script uses them to check that the browser delivers the
+ * right button to the game and that the context menu of the page does not
+ * swallow the release.
+ */
+extern "C" EMSCRIPTEN_KEEPALIVE unsigned long
+event_right_button_downs() {
+  return eventRightButtonDowns();
+}
+
+extern "C" EMSCRIPTEN_KEEPALIVE unsigned long
+event_right_button_ups() {
+  return eventRightButtonUps();
 }
 
 int

@@ -21,6 +21,12 @@ character set is built from
 The output keeps the name table (copyright, licence, licence URL), so the
 font stays properly attributed; ship the OFL text next to it.
 
+Note that the font this script produces is not the one the game loads:
+scripts/prepare-assets.sh gives the copy in web/assets the vertical metrics of
+the primary font (scripts/match-font-metrics.py), because SDL3_ttf positions
+every glyph with the ascent of its own font and the Chinese text would
+otherwise hang below the line box of "sans" and be clipped at the bottom.
+
 The script needs fontTools (pip install fonttools).  It has no other
 dependency.
 """

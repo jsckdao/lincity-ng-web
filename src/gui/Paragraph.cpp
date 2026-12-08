@@ -26,6 +26,7 @@
 #include <SDL3/SDL.h>                     // for SDL_Surface, SDL_DestroySurface
 #include <SDL3_ttf/SDL_ttf.h>             // for TTF_FontHeight, TTF_FontAscent
 #include <assert.h>                       // for assert
+#include <cmath>                          // for ceil
 #include <fmt/base.h>                     // for println
 #include <libxml++/parsers/textreader.h>  // for TextReader
 #include <libxml++/ustring.h>             // for ustring
@@ -298,6 +299,14 @@ Paragraph::resize(float width, float height) {
                 std::stringstream msg;
                 msg << "Error rendering text: " << SDL_GetError();
                 throw std::runtime_error(msg.str());
+            }
+            // The line box of the font is not always tall enough for what
+            // TTF_RenderText_Blended() returned: a glyph of the fallback font
+            // (or of the font itself) can reach below the descent of the
+            // font.  The lines are composed into a surface that is lineheight
+            // high, so a taller span would be clipped at the bottom.
+            if(spansurface->h > lineheight * scale.y) {
+                lineheight = static_cast<int>(std::ceil(spansurface->h / scale.y));
             }
             SDL_SetSurfaceAlphaMod(spansurface, 255); // is this needed?
             //remember individual margins of spans

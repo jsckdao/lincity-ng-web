@@ -806,6 +806,23 @@ document.addEventListener('visibilitychange', function () {
 });
 window.addEventListener('pagehide', window.__lincityFlush);
 window.addEventListener('beforeunload', window.__lincityFlush);
+
+// ---------------------------------------------------------------------------
+// The right mouse button belongs to the game.
+//
+// LinCity-NG uses the right button (in the game view it shows the
+// information about the tile under the cursor).  The browser opens its
+// context menu on the very same event and then grabs the mouse: the release
+// of the button never reaches the page, so the game sees a press that is
+// never released and no complete click.
+//
+// Suppressing the menu does not swallow the click: "contextmenu" is a
+// separate event, the pointerdown/pointerup that SDL3 listens to are still
+// delivered.  Only the canvas is affected; the savegame toolbar below the
+// game keeps the normal context menu of the browser.
+document.getElementById('canvas').addEventListener('contextmenu', function (ev) {
+  ev.preventDefault();
+});
 </script>
 </body>
 </html>

@@ -37,6 +37,11 @@
 //  14. the game also works when it is served by a foreign static server
 //      (python3 -m http.server): no COOP/COEP, no cache headers, whatever
 //      MIME type it picks for .wasm (run 8, skipped without python3)
+//  15. the right mouse button reaches the game: the page suppresses the
+//      context menu of the canvas, the press and the release arrive in the
+//      game and a right click in the game shows the tile information (run 9)
+//  16. no string of the message catalogue is taller than the line height of
+//      the font, so no Chinese text is clipped at the bottom (run 6)
 //
 //   node scripts/verify-web.js [--out DIR] [--port N] [--wait SECONDS]
 //                               [--skip-slow] [--skip-fail]
@@ -716,6 +721,25 @@ function messageCatalogText() {
   return text;
 }
 
+// Every single string of the catalogue (the translations and the original
+// English texts).  They are rendered one by one to check that none of them is
+// taller than the line height of the font, which would clip it at the bottom.
+function messageCatalogStrings() {
+  const file = path.join(ROOT, 'web', 'assets', 'locale', 'zh_CN.json');
+  const catalog = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const out = [];
+  for (const k of Object.keys(catalog.messages)) {
+    out.push(k);
+    out.push(catalog.messages[k]);
+  }
+  for (const k of Object.keys(catalog.plurals)) {
+    out.push(k);
+    out.push(catalog.plurals[k].plural);
+    for (const f of catalog.plurals[k].forms) { out.push(f); }
+  }
+  return out.filter((s) => typeof s === 'string' && s.length > 0);
+}
+
 // ---------------------------------------------------------------------------
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
@@ -764,6 +788,9 @@ function messageCatalogText() {
   // The console of the run that uses a foreign static server (run 8).
   let otherConsoleLines = [];
   let otherErrors = [];
+  // The console of the right mouse button test (run 9).
+  let rightConsoleLines = [];
+  let rightErrors = [];
 
   // --- the artefacts: there is no preload any more ------------------------
   // A data file of an earlier build would still be served to the browser, so
@@ -2331,6 +2358,45 @@ function messageCatalogText() {
         results.fail.push(`${missing.missing} characters of the catalogue have no glyph in the font of the game`);
       }
 
+      // --- the text of the catalogue is not clipped -------------------------
+      // Paragraph::resize() composes the lines of a paragraph into a surface
+      // that is TTF_GetFontHeight() of the font high, so a rendered string
+      // that is taller than that is clipped at the bottom.  That happened
+      // with the Chinese text as long as the vertical metrics of the
+      // fallback font did not match the ones of "sans" (see
+      // scripts/match-font-metrics.py).
+      const catalogStrings = messageCatalogStrings();
+      const overflow = await zhPage.evaluate((list) => {
+        if (typeof Module === 'undefined' || !Module.stringToNewUTF8 ||
+            !Module._font_span_overflow) {
+          return { error: 'the module is not ready' };
+        }
+        let worst = -1;
+        let worstText = '';
+        let tooTall = 0;
+        let failed = 0;
+        for (const text of list) {
+          const ptr = Module.stringToNewUTF8(text);
+          const n = Module._font_span_overflow(ptr);
+          Module._free(ptr);
+          if (n < 0) { failed++; continue; }
+          if (n > 0) { tooTall++; }
+          if (n > worst) { worst = n; worstText = text; }
+        }
+        return { worst, worstText, tooTall, failed, count: list.length };
+      }, catalogStrings);
+      console.log('--- the height of the rendered catalogue strings ---');
+      console.log(JSON.stringify(overflow));
+      if (overflow.error) {
+        results.fail.push('the clipping check could not run: ' + overflow.error);
+      } else if (overflow.failed > 0) {
+        results.fail.push(`${overflow.failed} of the ${overflow.count} catalogue strings could not be rendered`);
+      } else if (overflow.tooTall === 0) {
+        results.pass.push(`all ${overflow.count} strings of the catalogue fit into the line height of the font (nothing is clipped at the bottom)`);
+      } else {
+        results.fail.push(`${overflow.tooTall} of the ${overflow.count} catalogue strings are taller than the line height of the font (clipped at the bottom), the worst is "${overflow.worstText}" with ${overflow.worst} rows`);
+      }
+
       // --- the main menu is in Chinese --------------------------------------
       if (zhMenuHash !== enMenuHash) {
         results.pass.push(`the main menu of the Chinese start differs from the English one (${enMenuHash} vs ${zhMenuHash})`);
@@ -3215,6 +3281,164 @@ function messageCatalogText() {
     results.pass.push('the scenarios produced no HTTP error');
   }
 
+  // =========================================================================
+  // Run 9: the right mouse button
+  //
+  // The game uses the right button (in the game view it shows the
+  // information about the tile under the cursor).  The browser opens its
+  // context menu on the very same event and then grabs the mouse, so the page
+  // has to suppress the menu over the canvas; without that the release of the
+  // button never reaches the game and a click is never complete.
+  // =========================================================================
+  console.log('\n=== run 9: the right mouse button reaches the game ===');
+  {
+    const sink9 = { consoleLines: [], errors: [], warnings: [], requests: [], httpErrors: [] };
+    let server9 = null;
+    // The port may still be held by the server of an earlier run.
+    for (let i = 0; i < 10 && !server9; i++) {
+      try { server9 = await startServer(0); }
+      catch (e) { await sleep(500); }
+    }
+    if (!server9) {
+      results.fail.push('the right button test could not start the server');
+    } else {
+      try {
+        const page = await newPage('run 9 (right button)', sink9, browser, false);
+        const hashOf = (buf) => (buf ? hash(buf) : 'none');
+        await page.goto(URL, { waitUntil: 'domcontentloaded', timeout: 120000 });
+        await waitForStableCanvas(page, WAIT * 1000);
+
+        // Record what the page does with the context menu of the canvas.
+        await page.evaluate(() => {
+          window.__contextMenu = { seen: 0, prevented: 0 };
+          document.getElementById('canvas').addEventListener('contextmenu', (ev) => {
+            window.__contextMenu.seen++;
+            if (ev.defaultPrevented) { window.__contextMenu.prevented++; }
+          });
+        });
+
+        const counters = () => page.evaluate(() => ({
+          downs: Module._event_right_button_downs(),
+          ups: Module._event_right_button_ups(),
+        }));
+
+        const rightClickAt = async (cx, cy) => {
+          const el = await page.$('#canvas');
+          const box = await el.boundingBox();
+          await page.mouse.move(box.x + cx, box.y + cy);
+          await sleep(150);
+          await page.mouse.down({ button: 'right' });
+          await sleep(150);
+          await page.mouse.up({ button: 'right' });
+          await sleep(700);
+        };
+
+        // --- the main menu --------------------------------------------------
+        const before = await counters();
+        const menuPos = mainMenuButtonCenter(1);
+        await rightClickAt(menuPos.x, menuPos.y);
+        const after = await counters();
+        const menu = await page.evaluate(() => window.__contextMenu);
+        console.log('--- the right click on the main menu ---');
+        console.log(JSON.stringify({ before, after, menu }));
+
+        if (after.downs === before.downs + 1) {
+          results.pass.push('the press of the right mouse button reached the game');
+        } else {
+          results.fail.push(`the press of the right mouse button did not reach the game (${before.downs} -> ${after.downs})`);
+        }
+        if (after.ups === before.ups + 1) {
+          results.pass.push('the release of the right mouse button reached the game (the context menu did not swallow it)');
+        } else {
+          results.fail.push(`the release of the right mouse button did not reach the game (${before.ups} -> ${after.ups})`);
+        }
+        if (menu.seen > 0 && menu.prevented === menu.seen) {
+          results.pass.push(`the browser fired ${menu.seen} contextmenu event(s) for the right click and the page suppressed all of them`);
+        } else if (menu.seen === 0) {
+          // Some headless configurations do not open a context menu at all.
+          // The handler is then checked with a synthetic event.
+          const synthetic = await page.evaluate(() => {
+            const ev = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+            document.getElementById('canvas').dispatchEvent(ev);
+            return ev.defaultPrevented;
+          });
+          if (synthetic) {
+            results.pass.push('the page suppresses the context menu of the canvas (checked with a synthetic event: this browser fired none for the right click)');
+          } else {
+            results.fail.push('the page does not suppress the context menu of the canvas');
+          }
+        } else {
+          results.fail.push(`the page suppressed only ${menu.prevented} of the ${menu.seen} contextmenu events of the canvas`);
+        }
+
+        // --- in the game ----------------------------------------------------
+        // The right button shows the information about the tile under the
+        // cursor, which switches the minimap panel to the "MapMPS" view: the
+        // screen has to change.
+        const newGamePos = mainMenuButtonCenter(3);
+        await clickAt(page, newGamePos.x, newGamePos.y);
+        const scenarioPos = newGameTerrainButtonCenter(7);
+        await clickAt(page, scenarioPos.x, scenarioPos.y);
+        const startPos = newGameStartButtonCenter();
+        await clickAt(page, startPos.x, startPos.y);
+        const deadline9 = Date.now() + 120000;
+        while (Date.now() < deadline9) {
+          if (!(await overlayVisible(page))) { break; }
+          await sleep(500);
+        }
+        await sleep(4000);
+
+        const gameBefore = await counters();
+        let changed = false;
+        let changedAt = null;
+        for (const [x, y] of [[512, 384], [400, 300], [300, 450], [620, 300]]) {
+          const h0 = hashOf(await canvasShot(page));
+          await rightClickAt(x, y);
+          const h1 = hashOf(await canvasShot(page));
+          if (h1 !== h0) { changed = true; changedAt = [x, y]; break; }
+        }
+        const gameAfter = await counters();
+        const shot9 = await canvasShot(page);
+        if (shot9) { fs.writeFileSync(path.join(OUT, 'shot-right-click.png'), shot9); }
+        console.log('--- the right click in the game ---');
+        console.log(JSON.stringify({ gameBefore, gameAfter, changed, changedAt }));
+
+        if (changed) {
+          results.pass.push(`the right click in the game changed the screen (the information about the tile at ${changedAt.join(',')} is shown)`);
+        } else {
+          results.fail.push('the right click in the game did not change the screen');
+        }
+        if (gameAfter.downs > gameBefore.downs && gameAfter.ups > gameBefore.ups) {
+          results.pass.push('the right clicks in the game reached the game (press and release)');
+        } else {
+          results.fail.push(`the right clicks in the game did not reach the game (${JSON.stringify(gameBefore)} -> ${JSON.stringify(gameAfter)})`);
+        }
+
+        const unexpected9 = sink9.errors.filter((e) =>
+          !KNOWN_NOISE.some((n) => e.includes(n)));
+        if (unexpected9.length) {
+          results.fail.push('the right button test produced unexpected errors: ' + unexpected9.join(', '));
+        } else {
+          results.pass.push('the right button test produced no unexpected error');
+        }
+        const http9 = sink9.httpErrors.filter((e) => !e.includes('favicon.ico'));
+        if (http9.length) {
+          results.fail.push('the right button test produced HTTP errors: ' + http9.join(', '));
+        } else {
+          results.pass.push('the right button test produced no HTTP error (except the favicon of the browser)');
+        }
+
+        await page.close();
+      } finally {
+        server9.kill();
+      }
+      console.log('--- the console of run 9 ---');
+      for (const l of sink9.consoleLines) { console.log('  ' + l); }
+      rightConsoleLines = sink9.consoleLines;
+      rightErrors = sink9.errors;
+    }
+  }
+
   await browser.close();
 
   // --- report --------------------------------------------------------------
@@ -3258,6 +3482,12 @@ function messageCatalogText() {
   out.push('');
   out.push(`================ errors of the foreign server run (${otherErrors.length}) ================`);
   for (const e of otherErrors) { out.push('  ' + e); }
+  out.push('');
+  out.push('================ console of the right button test (run 9) ================');
+  out.push(...rightConsoleLines);
+  out.push('');
+  out.push(`================ errors of the right button test (${rightErrors.length}) ================`);
+  for (const e of rightErrors) { out.push('  ' + e); }
   out.push('');
   out.push('================ full console log ================');
   out.push(...consoleLines);

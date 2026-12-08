@@ -91,6 +91,18 @@ public:
   void applyScale(const Vector2& scale);
 };
 
+/**
+ * The number of right mouse button presses/releases that reached the game.
+ *
+ * The web build uses them to check that the browser delivers the right
+ * button: the context menu of the page opens on the very same event and then
+ * swallows the release of the button, so the game would never see a complete
+ * click (the page suppresses the menu over the canvas, see
+ * scripts/web/index.html).
+ */
+unsigned long eventRightButtonDowns();
+unsigned long eventRightButtonUps();
+
 // TODO: Some day, I want to implement a decent mouse-/keyboard-focus system.
 // This would change the WINDOWLEAVE event type into a MOUSELEAVE type and void
 // the need for the 'inside' member. Such a system would direct events only

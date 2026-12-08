@@ -22,6 +22,15 @@ Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 #include <SDL3/SDL.h>// for SDL_Event, SDL_KEYDOWN, SDL_KEYUP, SDL_MOUSEBUTT...
 #include <assert.h>  // for assert
 
+// The number of right mouse button presses and releases that reached the
+// game.  The web build uses them to check that the browser really delivers
+// the right button (see eventRightButtonDowns() in Event.hpp).
+static unsigned long rightButtonDowns = 0;
+static unsigned long rightButtonUps = 0;
+
+unsigned long eventRightButtonDowns() { return rightButtonDowns; }
+unsigned long eventRightButtonUps() { return rightButtonUps; }
+
 Event::Event(SDL_Event& event)
     : inside(true)
 {
@@ -48,11 +57,15 @@ Event::Event(SDL_Event& event)
             type = MOUSEBUTTONUP;
             mousepos = Vector2(event.button.x, event.button.y);
             mousebutton = event.button.button;
+            if(event.button.button == SDL_BUTTON_RIGHT)
+                ++rightButtonUps;
             break;
         case SDL_EVENT_MOUSE_BUTTON_DOWN:
             type = MOUSEBUTTONDOWN;
             mousepos = Vector2(event.button.x, event.button.y);
             mousebutton = event.button.button;
+            if(event.button.button == SDL_BUTTON_RIGHT)
+                ++rightButtonDowns;
             break;
         case SDL_EVENT_MOUSE_WHEEL:
             type = MOUSEWHEEL;

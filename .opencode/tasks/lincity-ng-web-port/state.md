@@ -6,7 +6,8 @@
 ## 一、当前阶段
 
 **P2 按需 fetch 资源层 —— ✅ 已全部完成**（`--preload-file` 彻底移除）。
-下一步是 **P3 IndexedDB 存档与配置**。
+**P3-1 IndexedDB 挂载 + 自动持久化 —— ✅ 完成**（需求 2 的核心）。
+下一步是 **P3-2 存档导出/导入**，然后 P4 多语言。
 
 | 子阶段 | 状态 | 提交 |
 |---|---|---|
@@ -18,7 +19,8 @@
 | P2-b2-1 音效按需 | ✅ 完成（37/37 PASS） | `e626bf2` |
 | P2-b2-2 音乐按需 | ✅ 完成（46/46 PASS） | `e155634` |
 | **P2-b2-3 剧本按需 + 彻底移除 preload** | ✅ 完成（59/59 PASS） | `dac8b17` |
-| **P3 IndexedDB 存档与配置** | ⬜ 待派发 | — |
+| **P3-1 IDBFS 挂载 + 自动持久化 + 卸载自动存档** | ✅ 完成（76/76 PASS） | 本次提交 |
+| **P3-2 存档导出/导入（HTML 工具条）** | ⬜ 待派发 | — |
 | P4 多语言（en + zh） | ⬜ 构件已备好（见 §2） | — |
 | P5 打磨验收 | ⬜ | — |
 
@@ -31,6 +33,38 @@
 → 0.7MB（去 music）→ **0（去 opening）**。
 
 ## 二、已完成（摘要）
+
+### P3-1 IDBFS 挂载 + 自动持久化 + 卸载自动存档（76/76 浏览器实测 PASS）
+- `scripts/web/index.html`：
+  1. 内联 `<script>` 末尾（`lincity-ng.js` **之前**）加 `window.Module = { preRun: [...] }`
+     —— `FS.mkdir('/userdata')` → `FS.mount(Module.IDBFS, {root:'/userdata',
+     autoPersist:true}, '/userdata')` → `Module.addRunDependency('idbfs')` →
+     `FS.syncfs(true, cb)` → `Module.removeRunDependency('idbfs')`。
+     全链路 try/catch，**失败路径也必定 `removeRunDependency`**（否则 `main()` 永不跑、
+     页面黑屏）。
+  2. `lincity-ng.js` **之后**的独立 `<script>`：`window.__lincityFlush()` =
+     `Module._persist_flush()` → 取消 autoPersist 待发的定时器 → **直接**
+     `Module.IDBFS.syncfs(mount.mount, false, cb)`；注册 `visibilitychange`
+     （`document.hidden` 时）/ `pagehide` / `beforeunload`。
+- `src/util/UserData.{hpp,cpp}`（新）：`userdata::scan()` 扫 `configPtr->userDataDir`
+  的普通文件（name/bytes/mtime，排序），签名变了才通过一个 `EM_JS` 把**整个清单当
+  一个 JSON 字符串**推给 JS（`globalThis.__lincityUserData` + 可选
+  `__lincityUserDataUpdate(list)`）。`app_frame()` 每帧调一次。
+- `MainMenu::hasGame()` / `MainMenu::autosave()`（新，public）：有正在跑的游戏就
+  `saveCityNG(game->getWorld(), userDataDir/"9_currentGameNG.scn.gz")`，try/catch 包住。
+- `main.cpp`：新增 `extern "C" EMSCRIPTEN_KEEPALIVE void persist_flush()`
+  （`theMenu` / `configPtr` **都判空**），`CMakeLists.txt` 的
+  `EXPORTED_FUNCTIONS` 加 `_persist_flush`。
+- **需求 2 的核心已成立**：刷新页面后存档与配置都还在（存档 mtime 逐毫秒不变 = 同一份
+  文件从 IndexedDB 读回）。**`Config::save()` / `saveCityNG()` / `backToMainMenu()` /
+  `quickSave()` / 6 个存档槽一处都没改** —— 全靠 `autoPersist`。
+- 主负责人复核时**额外实测了存档格式**：从浏览器里 `FS.readFile` 抓出
+  `9_currentGameNG.scn.gz` → `gzip -t` 通过（105KB → 3.83MB XML）、`xmllint` 通过、
+  根元素 `<lc-game>`，与 `data/opening/*.scn.gz` 同构 → **桌面版可读**。
+  `lincityconfig.xml` 也是合法 XML。
+- `scripts/verify-web.js` 新增 **run 4**（17 项断言，独立浏览器实例 → IndexedDB 天然
+  为空；console/请求单独收集，不污染既有 59 项）+ `OPTIONS_OK_BUTTON` 坐标
+  （890,727，看截图读的）+ 6 个辅助函数。
 
 ### P2-b2-3 剧本按需 + 彻底移除 preload（`dac8b17`，59/59 浏览器实测 PASS）
 - `MainMenu::loadScenario()`：fetch `opening/<name>.scn.gz` → 写 **MEMFS `/tmp`**
@@ -364,34 +398,82 @@
 79. 无头 Chrome 只有 SwiftShader 软件 WebGL；真实 GPU 性能未测。无头环境无音频设备，
     "是否真听到"无法客观验证（环境限制）。
 
+### F. IDBFS / 持久化（P3-1 实测）
+80. 🔴 **`Module.addRunDependency` / `removeRunDependency` 不是自动导出的**。派发 P3-1
+    的 prompt 里我写"已被 emscripten 自动导出、不要改 `EXPORTED_RUNTIME_METHODS`"
+    —— **这是错的**：它们是 `lib/libcore.js` 的库符号 `$addRunDependency`，不写进
+    `-sEXPORTED_RUNTIME_METHODS` 产物里就没有 `Module["addRunDependency"]`。已加进去
+    （合法，不会触发 `undefined exported symbol`），`index.html` 里另有 `typeof` 兜底。
+81. 🔴 **`FS.syncfs(populate, callback)` 只有 2 个参数**；3 个参数的是
+    `IDBFS.syncfs(mount, populate, callback)`，而且 `mount` 必须是
+    `FS.mount()` 返回值的 **`.mount`** —— `FS.mount()` 返回的是 **MEMFS 根节点**，
+    不是 mount 对象（带 `mountpoint` / `opts` / `idbPersistState` 的那个在 `.mount`）。
+    照我 prompt 里写的 `FS.syncfs(mount, false, cb)` 会把 `mount` 当成 populate
+    （真值 → 变成"读回"而不是"写出"）、把 `false` 当 callback → TypeError。
+82. 🔴 **`FS.syncfs` 在有并发 sync 时会 `console.error("N FS.syncfs operations in
+    flight at once")`** → 卸载路径直接调 `IDBFS.syncfs(mount.mount, false, cb)`，
+    既不刷 console error，也不受 `setTimeout` 影响。
+83. 🔴 **`simulate_infinite_loop=1` → `setMainLoop` 结尾 `throw "unwind"` → C 的
+    `main()` 永不返回 → `Module.postRun` 永不执行**。想在 wasm 就绪后挂钩子只能用
+    `lincity-ng.js` **之后**的独立 `<script>`，或 `Module.onRuntimeInitialized`。
+84. ℹ️ `FS.staticInit()`（把 MEMFS 挂到 `/`）在模块顶层执行，**早于 `preRun()`** →
+    `preRun` 里 `FS.mkdir` / `FS.mount` / `FS.syncfs` 都可用；但 `FS.init()`（标准流）
+    在 `initRuntime()` 里，**晚于 `preRun`**。
+85. ℹ️ **`autoPersist` 的 `idbPersistState` 取值**：`0`（空闲）/ 定时器 id（number，
+    待发）/ `'idb'`（sync 在飞）/ `'again'`（sync 在飞且又排了一个）。
+    卸载路径只在它是 **number** 时 `clearTimeout` + 归零，然后直接同步；
+    `'idb'` / `'again'` 时不碰（并发 reconcile 落在同一 object store 上，由 IndexedDB
+    按创建顺序串行化，安全）。
+86. ℹ️ MEMFS 的 mtime 是 `Date.now()`（毫秒），emscripten 用 WASMFS 风格 `struct stat`
+    的 `st_mtim` 暴露 → 毫秒精度可用。但
+    **`std::filesystem::file_time_type` 的 epoch 不是 Unix epoch**（libstdc++ 的
+    `__file_clock`），要靠"与 `clock::now()` 的差值"换算成 Unix 毫秒。
+87. ℹ️ 游戏自己的 `fmt::println(stderr, ...)` 在浏览器里表现为 **`[error]`**
+    （emscripten 的 `err = console.error.bind(console)`）→ 任何"无新 `[error]`"类断言
+    都必须先把这些行白名单掉（`there is no app data directory`、`starting LinCity-NG`、
+    `the main menu is ready`、`The assets are fetched from the web server`）。
+88. ℹ️ `theMenu` 只在 `bootstrap()` 里创建，而 `bootstrap()` 在 `main()` 的
+    `new Config()` + `Config::init()` 之后 → **`theMenu != nullptr` 蕴含
+    `configPtr != nullptr`**，所以 `persist_flush()` 里先调
+    `theMenu->autosave()`（内部用带 assert 的 `getConfig()`）再判 `configPtr` 是安全的。
+89. ℹ️ `userdata::scan()` 每帧做一次目录遍历（`directory_iterator` + 每文件 3 次
+    stat 类调用）。目录里只有几个文件时开销可忽略；P5 若在 profile 里看到它冒头，
+    改成"写文件后标脏 + 每 N 帧扫一次"。
+90. ℹ️ 浏览器里**每个 puppeteer launch 都是临时 profile → IndexedDB 天然为空**，所以
+    持久化测试用独立浏览器实例即可拿到"首次启动"状态，不必手动清库；测试结束再
+    `FS.unlink` + `IDBFS.syncfs` 做双保险清理。
+
 ## 四、下一步
 
-### P2-b2（详见 `plan.md` 第四节"四·补"）
-1. ✅ **P2-b2-1 音效按需** —— 已完成并提交 `e626bf2`。
-2. ✅ **P2-b2-2 音乐按需** —— 已完成并提交 `e155634`。
-3. **P2-b2-3 剧本按需 + 移除 preload**：`opening/*.scn.gz` fetch → 写 **MEMFS `/tmp`
-   临时文件**（不要写 `userDataDir`，P3 那里是 IDBFS）→ 复用现有 `World::load()`
-   （它用 `gzopen`，改造面最小）；`newGameStartButtonClicked()` 变异步 +
-   `assets::notifyUiBusy()` + 失败回退到菜单；彻底删
-   `LINCITYNG_WEB_PRELOAD_ASSETS`/`LINCITYNG_WEB_PRELOAD_DIRS`/`--preload-file` 与
-   `build-web.sh` 的三个开关，`web/lincity-ng.data` 消失；更新
-   `scripts/verify-web.js`。
-   ⚠️ 现在 `web/lincity-ng.data`（716,045 字节）与 6 个 `opening/*.scn.gz` 的顺序
-   拼接**逐字节相同** —— 删掉 preload 后必须确认 `web/` 里不再有 `.data`，
-   且 `lincity-ng.js` 里不再有 `loadPackage` / `addRunDependency("datafile_...")`。
+### P3（需求 2）—— 进行中
+1. ✅ **P3-1 IDBFS 挂载 + 自动持久化 + 卸载自动存档** —— 已完成（76/76 PASS），
+   见 §2 与 §3 F 组（80-90）。
+2. **P3-2 存档导出/导入**（下一个要派发的子任务）：
+   - **导出**：读 `/userdata/*.scn.gz` → `Blob` → `<a download>`。复用 P3-1 已经推给
+     JS 的 `globalThis.__lincityUserData` 清单（`[{name,bytes,mtime}]`）。
+   - **导入**：`<input type=file>` → 写进 `/userdata`（`autoPersist` 自动持久化）→
+     刷新存档菜单（`MainMenu::updateLoadSaveMenus()`）。
+   - **UI 放 `scripts/web/index.html` 的 canvas 外工具条**，不改 `data/gui/*.xml`
+     （侵入性小得多，且不受 P4 的 GUI 重解析影响）。
+   - **验收**：`gunzip` + `xmllint` 通过（桌面版可读）—— P3-1 已经证明存盘本身格式
+     正确（§3 F-88），P3-2 只需证明"导出到磁盘的那一份"仍然正确，以及导入的
+     `.scn.gz` 能被游戏读出来。
+   - ⚠️ 导入时**校验**：必须是 gzip（`1f8b` 魔数）且根元素是 `<lc-game>`，否则拒绝并
+     提示，否则一个坏文件会进 IndexedDB 并让存档菜单坏掉。
 
 ### 之后
-4. **P3 存档与配置**（需求 2）：IDBFS 挂载（**必须在 `Config::init()` 之前**，因为
-   `Config::save()` 用 `xmlNewTextWriterFilename` 直接写文件）、`syncfs` 时机（异步，
-   唯一完成信号是 callback）、导出/导入 `.scn.gz`、`visibilitychange`/`beforeunload`
-   自动存档。
-5. **P4 多语言**（需求 3）：`po → JSON`、内存 catalog 替换 i18n 桩、`ngettext` 复数、
-   `navigator.language` 自动检测、运行时切换重建 GUI、`prepare-assets.sh` 的 NLS 改
-   `enabled` + `ENABLE_NLS=1`、OFL 中文字体子集化、`zh_CN.po` 用 `msgmerge` 更新补译、
-   帮助文档回退英文。
-6. **P5 打磨验收**：性能、HiDPI/响应式/全屏、音频「点击开始」手势门控（默认
+3. **P4 多语言**（需求 3）：`po → JSON`、内存 catalog 替换 i18n 桩、`ngettext` 复数
+   （`src/util/PluralExpression.hpp` 已就绪但**未接入构建**）、
+   `navigator.language` 自动检测、运行时切换重建 GUI（`Paragraph::commit_changes`
+   在解析时过 `_()`；上游 `MainMenu.cpp:770` 留了 TODO）、`prepare-assets.sh` 的 NLS
+   改 `enabled` + `ENABLE_NLS=1`、OFL 中文字体子集化、`zh_CN.po` 用 `msgmerge` 更新
+   补译、帮助文档回退英文。`plan.md` 里有 `prepare-assets.sh` 的逐行改动清单。
+4. **P5 打磨验收**：性能、HiDPI/响应式/全屏、音频「点击开始」手势门控（默认
    `AudioContext=suspended`）、内存、静态服务器与缓存头、README、
    Chrome/Safari/Firefox。
+5. **可选清理**：229 条 `#. MT:` 机器译文 + `plan.md` 里列的 11 个可疑旧译文
+   （`Parks`→停车场、`Coal`→矿山、`Credits`→积分、`Unemp.`→不空的、`Net`→网 等）
+   一起做一次人工校对。
 
 ## 五、改动记录
 
@@ -406,6 +488,8 @@
 | `a68d00e` | **P4 预备** —— `data/locale/zh_CN.po` 重新生成 POT + msgmerge + 机器翻译补齐 229 条 → 417/417 全译 |
 | `1ceb2b3` | 文档：记录 zh_CN 目录刷新与 11 个可疑旧译文 |
 | `e155634` | **P2-b2-2** —— 音乐清单化 + OGG 按需 fetch/解码 + 修 6 个上游缺陷。`.data` 9.0MB → 716KB（只剩剧本） |
+| `dac8b17` | **P2-b2-3** —— 剧本按需 fetch → `/tmp` → `World::load()`；**彻底移除 `--preload-file`**，`web/lincity-ng.data` 消失。**需求 1 完成** |
+| `a68d00e` / `4176c01` / `ed06d35` / `bbbc4cf` | **P4 预备** —— `zh_CN.po` 417/417 全译；`po2json.py` + `subset-font.py`；`PluralExpression.hpp`；OFL 许可文本 |
 
 ## 六、执行方式说明
 
@@ -422,3 +506,8 @@
   复核时**主负责人自己补了一个栈溢出守卫**（`playMusic()` 在"没有任何曲目匹配科技
   等级"时会无限递归）。子代理关于"`.data` 是 gzip 压缩"的说法是**误判**，已纠正
   （见 §3 D-67）。
+- **P3-1** 由 `executor` 完成（76/76 PASS），主负责人复核通过后提交。
+  复核时主负责人**实测了存档格式**（从 IDBFS 抓出 `9_currentGameNG.scn.gz` →
+  `gzip -t` + `xmllint` + 根元素 `<lc-game>`，与 `data/opening/*.scn.gz` 同构），
+  并纠正了派发 prompt 里两处**我自己写错的事实**（`addRunDependency` 不自动导出、
+  `FS.syncfs` 只有 2 个参数），已记入 §3 F-80 / F-81。

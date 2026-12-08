@@ -141,7 +141,18 @@ window.__lincityAssetsReady = function () {
   var overlay = document.getElementById('loading-overlay');
   if (!overlay) { return; }
   overlay.classList.add('hidden');
-  setTimeout(function () { overlay.style.display = 'none'; }, 400);
+  // The overlay is taken out of the layout after the fade-out.  The timer
+  // has to be cancellable: __lincityAssetsBusy() may show the overlay again
+  // before it has fired (the game starts loading the map graphics right
+  // after the menu became ready), and a stale timer would hide the overlay
+  // while the assets are still being fetched.
+  if (window.__lincityAssetsHideTimer) {
+    clearTimeout(window.__lincityAssetsHideTimer);
+  }
+  window.__lincityAssetsHideTimer = setTimeout(function () {
+    window.__lincityAssetsHideTimer = null;
+    overlay.style.display = 'none';
+  }, 400);
 };
 
 // The game calls this when it starts loading more data after the overlay was
@@ -150,6 +161,10 @@ window.__lincityAssetsBusy = function (label) {
   if (label) { window.__lincityAssetsLabel = label; }
   var overlay = document.getElementById('loading-overlay');
   if (!overlay) { return; }
+  if (window.__lincityAssetsHideTimer) {
+    clearTimeout(window.__lincityAssetsHideTimer);
+    window.__lincityAssetsHideTimer = null;
+  }
   overlay.style.display = 'flex';
   overlay.classList.remove('hidden');
 };

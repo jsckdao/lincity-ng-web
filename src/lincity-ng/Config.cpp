@@ -49,8 +49,8 @@
  * There is no cfgpath and no XDG configuration directory in the browser.
  * The paths are fixed:
  *
- *   appDataDir   /assets           read-only game data (P1: --preload-file,
- *                                  P2: fetched on demand)
+ *   appDataDir   /assets           read-only game data (fetched on demand,
+ *                                  there is no preload any more)
  *   userDataDir  /userdata         persistent data (IDBFS, see P3)
  *   configFile   /userdata/lincityconfig.xml
  */
@@ -365,11 +365,12 @@ Config::init(int argc, char** argv) {
             << "user data dir: " << userDataDir.get() << std::endl;
 #endif
 
-  // The app data directory is provided by the host (preloaded or fetched),
-  // so a missing directory is not fatal.
+  // The app data directory is provided by the host (fetched from the web
+  // server), so a missing directory is not an error: in the web build there
+  // is no directory at all, the assets are fetched.
   if(!std::filesystem::is_directory(appDataDir.get())) {
-    fmt::println(stderr, "warning: app data location is not a directory: {}"
-      "\n  Use `--app-data` to set the correct app data location.",
+    fmt::println(stderr, "info: there is no app data directory: {}"
+      "\n  The assets are fetched from the web server.",
       appDataDir.get()
     );
   }

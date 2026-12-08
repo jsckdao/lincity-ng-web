@@ -126,6 +126,16 @@ private:
     void newGameBackButtonClicked(Button* );
     void newGameStartButtonClicked(Button* );
 
+    /**
+     * Fetch a scenario from the web server and start it.
+     *
+     * The scenarios (opening/*.scn.gz) are not in the wasm file system any
+     * more: they are fetched while the game is running.  World::load() reads
+     * them with gzopen(), so the bytes have to be written into a temporary
+     * file first (see loadScenario()).
+     */
+    void loadScenario(const std::filesystem::path& path);
+
     void loadGameBackButtonClicked(Button* );
     void loadGameLoadButtonClicked(Button* );
     void loadGameSaveButtonClicked(Button* );
@@ -156,6 +166,23 @@ private:
     RadioButtonGroup loadGameSelection;
     RadioButtonGroup saveGameSelection;
     std::unordered_map<CheckButton *, std::filesystem::path> loadFiles;
+
+    /**
+     * True while a scenario is being fetched.
+     *
+     * The scenario is loaded asynchronously, so the user has to be protected
+     * against starting the same download twice (the File buttons are
+     * double click buttons).
+     */
+    bool scenarioLoading = false;
+
+    /**
+     * Guard for the asynchronous callbacks.
+     *
+     * It is set to false when the main menu is destroyed, so that a
+     * callback that arrives late does not touch the object any more.
+     */
+    std::shared_ptr<bool> alive = std::make_shared<bool>(true);
 
     enum class State {
       BOOT, LOADING, MENU, GAME, QUIT, RESTART

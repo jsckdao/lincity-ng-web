@@ -5,23 +5,16 @@
 #   bash scripts/build-web.sh              # configure + build
 #   bash scripts/build-web.sh --clean      # wipe the build directory first
 #   bash scripts/build-web.sh --jobs 4     # limit the number of parallel jobs
-#   bash scripts/build-web.sh --preload    # preload the fallback directories
-#   bash scripts/build-web.sh --no-preload # do not embed any assets in the wasm
 #
 # The result is written to web/lincity-ng.js and web/lincity-ng.wasm.
 #
-# NOTE about the preload:  the fonts, the GUI XML, the help documents, the
-# images of the GUI, the tile images, the sound effects and the music are
-# fetched from the web server while the game is running (that is the whole
-# point of the asset layer, see src/util/AssetManager.hpp).
-# The parts that have not been moved to the fetch path yet -- the scenarios
-# -- are still read from the wasm file system, so they are preloaded into
-# the wasm data file (web/lincity-ng.data) and mounted at /assets.
-#
-# This "partial preload" is a TEMPORARY state of the P2 series: P2-b moves
-# the remaining resources to the fetch path as well and then the preload has
-# to be switched off completely (--no-preload /
-# -DLINCITYNG_WEB_PRELOAD_ASSETS=OFF).
+# NOTE about the assets:  there is no preload any more.  Every runtime
+# resource -- the fonts, the GUI XML, the help documents, the images of the
+# GUI, the tile images, the sound effects, the music and the scenarios -- is
+# fetched from the web server while the game is running (see
+# src/util/AssetManager.hpp).  The build produces no data file, and the wasm
+# file system contains nothing but the savegames of the user (which are
+# mounted from IndexedDB).
 #
 # Requirements:
 #   * emsdk (https://emscripten.org) on PATH, or ~/.emsdk/emsdk_env.sh
@@ -37,22 +30,14 @@ BUILD="$ROOT/build/web"
 WEB="$ROOT/web"
 JOBS="$(sysctl -n hw.ncpu 2>/dev/null || echo 4)"
 CLEAN=0
-PRELOAD=ON
-# The directories that are still read from the wasm file system (temporary,
-# removed in P2-b).  The other resources are fetched from the web server.
-PRELOAD_DIRS="opening"
 
 while [ $# -gt 0 ]; do
   case "$1" in
     --clean) CLEAN=1; shift ;;
     --jobs) JOBS="$2"; shift 2 ;;
     --jobs=*) JOBS="${1#--jobs=}"; shift ;;
-    --preload) PRELOAD=ON; shift ;;
-    --no-preload) PRELOAD=OFF; shift ;;
-    --preload-dirs) PRELOAD_DIRS="$2"; shift 2 ;;
-    --preload-dirs=*) PRELOAD_DIRS="${1#--preload-dirs=}"; shift ;;
     -h|--help)
-      sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'
+      sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//'
       exit 0 ;;
     *)
       echo "error: unknown argument: $1" >&2
@@ -110,8 +95,6 @@ emcmake cmake \
   -DCMAKE_TOOLCHAIN_FILE="$ROOT/cmake/emscripten-toolchain.cmake" \
   -DCMAKE_BUILD_TYPE=Release \
   -DWASM_DEPS_DIR="$DEPS" \
-  -DLINCITYNG_WEB_PRELOAD_ASSETS="$PRELOAD" \
-  -DLINCITYNG_WEB_PRELOAD_DIRS="$PRELOAD_DIRS" \
   "$@"
 
 # ---------------------------------------------------------------------------
@@ -120,8 +103,12 @@ emcmake cmake \
 echo ">>> building with $JOBS jobs"
 cmake --build "$BUILD" --parallel "$JOBS"
 
-if [ "$PRELOAD" = "OFF" ] && [ -f "$WEB/lincity-ng.data" ]; then
-  echo ">>> removing the stale data file (the asset preload is disabled)"
+# The assets are fetched from the web server; there is no data file.  A file
+# of an earlier build (with the preload) must not stay behind: it would be
+# served to the browser and would make the verification believe that the
+# assets are still preloaded.
+if [ -f "$WEB/lincity-ng.data" ]; then
+  echo ">>> removing the stale data file (there is no preload any more)"
   rm -f "$WEB/lincity-ng.data"
 fi
 
@@ -136,8 +123,5 @@ cp "$HERE/web/index.html" "$WEB/index.html"
 echo
 echo ">>> artefacts:"
 ls -la "$WEB/lincity-ng.js" "$WEB/lincity-ng.wasm" "$WEB/index.html"
-if [ "$PRELOAD" = "ON" ] && [ -f "$WEB/lincity-ng.data" ]; then
-  ls -la "$WEB/lincity-ng.data"
-fi
 echo
 echo "Serve the 'web' directory with any static file server to play."

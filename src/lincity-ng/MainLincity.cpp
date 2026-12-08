@@ -67,18 +67,24 @@ void saveCityNG(const World& world, const std::filesystem::path& filename) {
 /*
  * Load City and do setup for Lincity NG.
  */
-std::unique_ptr<World> loadCityNG(const std::filesystem::path& filename) {
+std::unique_ptr<World> loadCityNG(const std::filesystem::path& filename,
+                                   const std::string& displayName) {
   std::unique_ptr<World> world;
+  // The name that is shown to the user.  It is the file name, except for the
+  // scenarios of the web build: those are loaded from a temporary file, but
+  // the user wants to see the name of the scenario.
+  const std::string shownName =
+    displayName.empty() ? filename.string() : displayName;
   try {
     world = World::load(filename);
-    std::cout << "loaded game from " << filename << std::endl;
+    std::cout << "loaded game from " << shownName << std::endl;
   } catch(std::runtime_error& err) {
-    std::cerr << "error: failed to load game from " << filename
+    std::cerr << "error: failed to load game from " << shownName
       << ": " << err.what() << std::endl;
     DialogBuilder()
       .titleText(_("Error"))
       .messageAddTextBold(_("Error: Failed to load game."))
-      .messageAddText(fmt::format(_("Could not load {}."), filename))
+      .messageAddText(fmt::format(_("Could not load {}."), shownName))
       .messageAddText(err.what())
       .imageFile("images/gui/dialogs/error.png")
       .buttonSet(DialogBuilder::ButtonSet::OK)

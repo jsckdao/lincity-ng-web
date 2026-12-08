@@ -32,6 +32,7 @@
 #include <cstdio>                   // for size_t, fprintf, stderr
 #include <cstdlib>                  // for abs
 #include <functional>               // for _Placeholder, function, _1, bind, _2
+#include <fstream>                  // for ofstream
 #include <initializer_list>         // for initializer_list
 #include <iomanip>                  // for operator<<, setfill, setw
 #include <iostream>                 // for basic_ostream, operator<<, basic_...
@@ -84,6 +85,10 @@ MainMenu::MainMenu(SDL_Window* _window)
 
 MainMenu::~MainMenu()
 {
+  // Tell the asynchronous callbacks that the main menu is gone.
+  if(alive) {
+    *alive = false;
+  }
 }
 
 /*
@@ -792,6 +797,10 @@ MainMenu::newGameStartButtonClicked(Button *) {
   CheckButton *sel = newGameSelection.getSelection();
   if(!sel) return;
 
+  // A scenario is fetched asynchronously: a second click (the File buttons
+  // are double click buttons) must not start a second download.
+  if(scenarioLoading) return;
+
   getSound()->playSound("Click");
 
   std::unique_ptr<World> world;
@@ -815,12 +824,127 @@ MainMenu::newGameStartButtonClicked(Button *) {
     assert(world);
   }
   else {
-    world = loadCityNG(fileIt->second);
+    // The scenario is not in the wasm file system any more: it is fetched
+    // from the web server and the game starts when it has arrived.
+    loadScenario(fileIt->second);
+    return;
   }
 
   if(world) {
     startGame(std::move(world));
   }
+}
+
+/*
+ * Fetch a scenario from the web server and start it.
+ *
+ * The scenarios are not preloaded into the wasm file system any more.  They
+ * are fetched like every other resource (see src/util/AssetManager.hpp) and
+ * are written into a temporary file, because World::load() reads them with
+ * gzopen().
+ *
+ * The temporary file is written to /tmp, which is the memory file system of
+ * the wasm module.  It must NOT be written to the user data directory: that
+ * one is mounted from IndexedDB, and a 120 kB scenario would end up in the
+ * browser's storage (and would have to be synchronised with every change).
+ */
+void
+MainMenu::loadScenario(const std::filesystem::path& path) {
+  const std::string key = assets::toKey(path);
+
+  // Do not send a request that is bound to fail: the manifest knows which
+  // scenarios exist.
+  if(!assets::exists(key)) {
+    fmt::println(stderr,
+      "warning: the scenario {} is not available", key);
+    return;
+  }
+
+  scenarioLoading = true;
+  assets::notifyUiBusy("Loading the scenario...");
+
+  std::shared_ptr<bool> alive = this->alive;
+  assets::request(key);
+  assets::whenSettled(key, [this, key, alive]() {
+    if(!alive || !*alive) return;
+    scenarioLoading = false;
+
+    // The menu may have moved on while the scenario was on its way (the
+    // loading overlay covers the menu, but a game can already be running
+    // again).  The scenario is dropped in that case: the game that is
+    // running has its own world, and startGame() would replace it.
+    if(state != State::MENU) {
+      fmt::println(stderr,
+        "warning: the scenario {} was dropped (the menu is not in the menu "
+        "state any more)", key);
+      return;
+    }
+
+    const std::vector<uint8_t>* bytes = assets::get(key);
+    if(!bytes) {
+      fmt::println(stderr,
+        "error: the scenario {} could not be fetched", key);
+      assets::notifyUiReady();
+      return;
+    }
+
+    // World::load() needs a file.  The temporary file lives in the memory
+    // file system of the wasm module, not in the (persistent) user data
+    // directory.
+    const std::filesystem::path tmpDir("/tmp");
+    std::error_code errorCode;
+    std::filesystem::create_directories(tmpDir, errorCode);
+    if(errorCode) {
+      fmt::println(stderr, "error: could not create the temporary"
+        " directory {}: {}", tmpDir.string(), errorCode.message());
+      assets::notifyUiReady();
+      return;
+    }
+    const std::filesystem::path tmpFile =
+      tmpDir / "lincity-ng-scenario.scn.gz";
+
+    {
+      std::ofstream out(tmpFile, std::ios::binary | std::ios::trunc);
+      if(!out) {
+        fmt::println(stderr, "error: could not write the temporary file {}",
+          tmpFile.string());
+        assets::notifyUiReady();
+        return;
+      }
+      out.write(reinterpret_cast<const char*>(bytes->data()),
+        static_cast<std::streamsize>(bytes->size()));
+      out.flush();
+      if(!out.good()) {
+        fmt::println(stderr, "error: could not write the temporary file {}",
+          tmpFile.string());
+        assets::notifyUiReady();
+        return;
+      }
+    }
+
+    // The bytes are in the file now; the copy in memory is not needed any
+    // more.
+    assets::release(key);
+
+    std::unique_ptr<World> world = loadCityNG(tmpFile, key);
+
+    // The world has been read into the memory, the temporary file can go.
+    std::filesystem::remove(tmpFile, errorCode);
+    if(errorCode) {
+      fmt::println(stderr,
+        "warning: could not remove the temporary file {}: {}",
+        tmpFile.string(), errorCode.message());
+    }
+
+    if(world) {
+      startGame(std::move(world));
+    }
+    else {
+      // The scenario could not be loaded: go back to the menu instead of
+      // leaving the loading overlay on the screen.
+      assets::notifyUiReady();
+    }
+  });
 }
 
 void

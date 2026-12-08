@@ -2,7 +2,7 @@
 // ---------------------------------------------------------------------------
 // P2 verification of the LinCity-NG web build: run it in a real (headless)
 // Chrome, collect every console line and every network request, and check
-// the eight acceptance items of the P2 task:
+// the acceptance items of the P2 task:
 //
 //   1. the network panel evidence: only the assets that are really needed are
 //      fetched (no tiles/scenarios during the boot, only the sound manifest
@@ -11,11 +11,14 @@
 //   2. the main menu renders and "New Game" opens the sub menu
 //   3. the help window shows the help document (F1) and its links work
 //   4. a runtime dialog opens (the statistics dialog of the game)
-//   5. the game is still playable (the tiles come from the preload)
+//   5. the game is still playable (the tiles are fetched on demand)
 //   6. with a slow server the main loop keeps running and the loading
 //      overlay shows the progress
 //   7. a missing asset ends up in the error callback and does not crash
 //   8. screenshots
+//   9. there is no preload any more: web/lincity-ng.data does not exist and
+//      the js file does not contain a data package; the scenarios are
+//      fetched from the web server when the user starts one of them
 //
 //   node scripts/verify-web.js [--out DIR] [--port N] [--wait SECONDS]
 //                               [--skip-slow] [--skip-fail]
@@ -24,6 +27,7 @@
 //   <out>/shot-menu.png       the main menu
 //   <out>/shot-newgame.png    the new game sub menu
 //   <out>/shot-game.png       the running game
+//   <out>/shot-scenario.png   the game that was started from a scenario
 //   <out>/shot-help.png       the help window
 //   <out>/shot-dialog.png     the statistics dialog
 //   <out>/shot-loading.png    the loading overlay (slow server)
@@ -147,6 +151,15 @@ const GLOBAL_SOUNDS = [
 // ---------------------------------------------------------------------------
 const MUSIC_MANIFEST = 'assets/music/default/default.xml';
 const MUSIC_PREFIX = 'assets/music/';
+
+// ---------------------------------------------------------------------------
+// The scenarios of the game.
+//
+// The scenarios (opening/*.scn.gz) are fetched from the web server when the
+// user starts one of them (P2-b2-3).  There is no preload any more.
+// ---------------------------------------------------------------------------
+const SCENARIO_PREFIX = 'assets/opening/';
+const GOOD_TIMES = 'assets/opening/good_times.scn.gz';
 
 function mainMenuButtonCenter(row) {
   const colWidth = [W / 2.5, W / 5, W / 2.5];
@@ -289,6 +302,35 @@ async function overlayVisible(page) {
   });
 }
 
+// The loading overlay can be visible for a very short time (the scenario of
+// a local server arrives in a few milliseconds), so its state is sampled
+// instead of being polled once.  A sample is kept for every tick of the
+// visible period (with the label that the game has set) and for every
+// change of the state.
+async function installOverlayWatcher(page) {
+  await page.evaluateOnNewDocument(() => {
+    window.__overlaySamples = [];
+    setInterval(() => {
+      const o = document.getElementById('loading-overlay');
+      if (!o) { return; }
+      const visible = getComputedStyle(o).display !== 'none' &&
+        !o.classList.contains('hidden');
+      const samples = window.__overlaySamples;
+      const last = samples[samples.length - 1];
+      if (!visible && last && last.visible === false) { return; }
+      samples.push({
+        visible: visible,
+        label: window.__lincityAssetsLabel || '',
+        t: Math.round(performance.now()),
+      });
+    }, 25);
+  });
+}
+
+async function overlaySamples(page) {
+  return await page.evaluate(() => window.__overlaySamples || []);
+}
+
 // ---------------------------------------------------------------------------
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
@@ -321,6 +363,25 @@ async function overlayVisible(page) {
   const warnings = [];
   const results = { pass: [], fail: [] };
   const allRequests = [];
+
+  // --- the artefacts: there is no preload any more ------------------------
+  // A data file of an earlier build would still be served to the browser, so
+  // its absence has to be checked before the game is started.  The js file
+  // must not contain a data package either.
+  const dataFile = path.join(ROOT, 'web', 'lincity-ng.data');
+  if (fs.existsSync(dataFile)) {
+    results.fail.push('web/lincity-ng.data still exists (the assets would be preloaded)');
+  } else {
+    results.pass.push('web/lincity-ng.data does not exist (there is no preload any more)');
+  }
+  const jsFile = path.join(ROOT, 'web', 'lincity-ng.js');
+  const jsSource = fs.existsSync(jsFile) ? fs.readFileSync(jsFile, 'utf8') : '';
+  const preloadHits = (jsSource.match(/loadPackage|datafile_/g) || []).length;
+  if (preloadHits) {
+    results.fail.push(`web/lincity-ng.js contains ${preloadHits} preload references (loadPackage/datafile_)`);
+  } else {
+    results.pass.push('web/lincity-ng.js contains no preload package (no loadPackage, no datafile_)');
+  }
   // The number of the music requests of every page load (the verification
   // runs the game three times, in three different pages).
   const perPageMusic = {};
@@ -331,6 +392,7 @@ async function overlayVisible(page) {
   const newPage = async (name) => {
     const page = await browser.newPage();
     await installFrameCounter(page);
+    await installOverlayWatcher(page);
     page.on('console', (msg) => {
       const t = msg.type();
       const text = msg.text();
@@ -425,18 +487,19 @@ async function overlayVisible(page) {
     console.log('--- the requests of the boot phase ---');
     for (const u of relative) { console.log('  ' + u); }
 
-    // The tiles and the scenarios are still preloaded, so they must not be
-    // fetched.  The sounds are fetched on demand, but only the manifest
-    // and the eight sounds of the global scope belong to the boot.  The
-    // music is fetched on demand too: the manifest of the theme and the
-    // track that is played at the moment.
+    // Nothing is preloaded any more: every resource is fetched on demand.
+    // The tiles and the scenarios must not be fetched during the boot.  The
+    // sounds are fetched on demand, but only the manifest and the eight
+    // sounds of the global scope belong to the boot.  The music is fetched
+    // on demand too: the manifest of the theme and the track that is played
+    // at the moment.
     const forbidden = relative.filter((u) =>
       u.startsWith('assets/images/tiles/') ||
       (u.startsWith('assets/sounds/') && !GLOBAL_SOUNDS.includes(u)) ||
       (u.startsWith(MUSIC_PREFIX) && u !== MUSIC_MANIFEST && !bootMusicOggs.includes(u)) ||
-      u.startsWith('assets/opening/'));
+      u.startsWith(SCENARIO_PREFIX));
     if (forbidden.length) {
-      results.fail.push('the boot phase fetched the preloaded resources: ' + forbidden.join(', '));
+      results.fail.push('the boot phase fetched resources that it does not need: ' + forbidden.join(', '));
     } else {
       results.pass.push('the boot phase did not fetch any tile/scenario resource and only the sound manifest, the global sounds and the current music track');
     }
@@ -557,14 +620,14 @@ async function overlayVisible(page) {
     } else {
       results.pass.push('fetching the sounds produced no HTTP error');
     }
-    // The scenarios are still preloaded (P2-b2-3); the sounds and the
-    // music are fetched on demand.
+    // The scenarios are fetched on demand as well (P2-b2-3).  The random
+    // terrain does not need one, so nothing of opening/ may be fetched here.
     const forbidden2 = relative2.filter((u) =>
-      u.startsWith('assets/opening/'));
+      u.startsWith(SCENARIO_PREFIX));
     if (forbidden2.length) {
-      results.fail.push('entering the game fetched the preloaded scenarios: ' + forbidden2.join(', '));
+      results.fail.push('entering the game with the random terrain fetched a scenario: ' + forbidden2.join(', '));
     } else {
-      results.pass.push('entering the game did not fetch any scenario resource');
+      results.pass.push('entering the game with the random terrain did not fetch any scenario');
     }
 
     // --- the sounds of a resource group are fetched on demand --------------
@@ -702,6 +765,102 @@ async function overlayVisible(page) {
       results.pass.push('clicking "Game Menu" changed the screen');
     }
     await page.screenshot({ path: path.join(OUT, 'shot-back-to-menu.png') });
+
+    // --- the scenario is fetched on demand (P2-b2-3) ------------------------
+    // The scenarios are not preloaded any more.  The user goes to the new
+    // game menu again, picks one of the six scenarios ("Good Times" is the
+    // first one, in the 7th row of the list) and starts the game.  The
+    // scenario has to be fetched from the web server exactly once.
+    console.log('clicking "New Game" at', newGamePos);
+    await clickAt(page, newGamePos.x, newGamePos.y);
+    await sleep(1000);
+    const file0Pos = newGameTerrainButtonCenter(7);
+    console.log('clicking the "Good Times" scenario button at', file0Pos);
+    await clickAt(page, file0Pos.x, file0Pos.y);
+    await sleep(1000);
+    await page.screenshot({ path: path.join(OUT, 'shot-newgame-scenario.png') });
+
+    const scenarioBefore = hash(await canvasShot(page));
+    console.log('clicking "Start" at', startPos);
+    await clickAt(page, startPos.x, startPos.y);
+    // The scenario is fetched and loaded now; the loading overlay is shown
+    // while that happens.  It can be visible for a very short time only, so
+    // the samples of the watcher are used to find it.
+    const requested = await waitForRequests(allRequests, [GOOD_TIMES], 30000);
+    if (!requested) {
+      results.fail.push(`the scenario was not fetched from the web server: ${GOOD_TIMES}`);
+    }
+    const samples = await overlaySamples(page);
+    const scenarioOverlay = samples.find((s) => s.visible && /scenario/i.test(s.label));
+    if (scenarioOverlay) {
+      results.pass.push(`the loading overlay was shown while the scenario was fetched ("${scenarioOverlay.label}")`);
+    } else {
+      results.fail.push('the loading overlay was NOT shown while the scenario was fetched: ' + JSON.stringify(samples));
+    }
+    // The game is entered when the overlay is hidden again.
+    let overlayGone = false;
+    const overlayDeadline = Date.now() + 90000;
+    while (Date.now() < overlayDeadline) {
+      if (!(await overlayVisible(page))) { overlayGone = true; break; }
+      await sleep(500);
+    }
+    if (overlayGone) {
+      results.pass.push('the loading overlay was hidden again after the scenario was loaded');
+    } else {
+      results.fail.push('the loading overlay stayed visible after the scenario was loaded');
+    }
+    await sleep(3000);
+    const scenarioAfter = hash(await canvasShot(page));
+    await page.screenshot({ path: path.join(OUT, 'shot-scenario.png') });
+    const scShot = await canvasShot(page);
+    if (scShot) { fs.writeFileSync(path.join(OUT, 'shot-scenario-canvas.png'), scShot); }
+    if (scenarioAfter !== scenarioBefore) {
+      results.pass.push('the game was started from the fetched scenario');
+    } else {
+      results.fail.push('the game did not start after the scenario was fetched');
+    }
+    // The simulation has to be running (the screen keeps changing).
+    const sim1 = hash(await canvasShot(page));
+    await sleep(5000);
+    const sim2 = hash(await canvasShot(page));
+    if (sim1 !== sim2) {
+      results.pass.push('the simulation is running after the scenario was loaded');
+    } else {
+      results.fail.push('the simulation is not running after the scenario was loaded');
+    }
+    const relative5 = allRequests.map((u) => u.replace(`http://127.0.0.1:${PORT}/`, ''));
+    const goodTimesRequests = relative5.filter((u) => u === GOOD_TIMES);
+    if (goodTimesRequests.length === 1) {
+      results.pass.push(`the scenario was fetched from the web server exactly once: ${GOOD_TIMES}`);
+    } else {
+      results.fail.push(`the scenario was fetched ${goodTimesRequests.length} times, expected exactly once: ${GOOD_TIMES}`);
+    }
+    const scenarioErrors = httpErrors.filter((e) => e.includes('/assets/opening/'));
+    if (scenarioErrors.length) {
+      results.fail.push('fetching the scenario produced HTTP errors: ' + scenarioErrors.join(', '));
+    } else {
+      results.pass.push('fetching the scenario produced no HTTP error');
+    }
+    // The scenario has to be loaded, not only downloaded.
+    const loadErrors = consoleLines.filter((l) =>
+      l.includes('failed to load game') || l.includes('failed to open file'));
+    if (loadErrors.length) {
+      results.fail.push('the scenario could not be loaded: ' + loadErrors.join(', '));
+    } else {
+      results.pass.push('the fetched scenario was loaded without an error');
+    }
+
+    // --- back to the main menu again ---------------------------------------
+    console.log('clicking the "Game Menu" button at', gameMenuPos);
+    await clickAt(page, gameMenuPos.x, gameMenuPos.y);
+    await sleep(4000);
+    const afterScenarioMenu = hash(await canvasShot(page));
+    if (afterScenarioMenu === scenarioAfter) {
+      results.fail.push('clicking "Game Menu" did not leave the scenario game');
+    } else {
+      results.pass.push('clicking "Game Menu" left the scenario game');
+    }
+    await page.screenshot({ path: path.join(OUT, 'shot-back-to-menu-2.png') });
 
     // --- 7. a missing asset goes into the error callback --------------------
     const framesBefore = (await frameStats(page)).frames;
@@ -918,6 +1077,32 @@ async function overlayVisible(page) {
     results.fail.push('a music file could not be decoded: ' + musicDecodeErrors.join(', '));
   } else {
     results.pass.push('every music file that was fetched was decoded by the mixer');
+  }
+
+  // --- the scenarios of the whole session ---------------------------------
+  // There are six scenarios; the session starts one of them ("Good Times"),
+  // and it has to be fetched exactly once.
+  const allSession = allRequests.map((u) => u.replace(`http://127.0.0.1:${PORT}/`, ''));
+  const scenarioRequests = allSession.filter((u) => u.startsWith(SCENARIO_PREFIX));
+  const distinctScenarios = [...new Set(scenarioRequests)];
+  fs.writeFileSync(path.join(OUT, 'scenario-requests.txt'), scenarioRequests.join('\n') + '\n');
+  console.log('--- the scenario requests of the whole session ---');
+  for (const u of scenarioRequests) { console.log('  ' + u); }
+  if (distinctScenarios.length <= 6) {
+    results.pass.push(`the whole session fetched ${distinctScenarios.length} of the 6 scenarios: ${distinctScenarios.join(', ') || '(none)'}`);
+  } else {
+    results.fail.push(`${distinctScenarios.length} scenarios were fetched, but the game only has 6: ${distinctScenarios.join(', ')}`);
+  }
+  if (scenarioRequests.length <= 6) {
+    results.pass.push(`the whole session sent ${scenarioRequests.length} scenario request(s), at most the 6 scenarios of the game`);
+  } else {
+    results.fail.push(`the whole session sent ${scenarioRequests.length} scenario requests, at most the 6 scenarios of the game are allowed`);
+  }
+  const scenarioHttpErrors = httpErrors.filter((e) => e.includes('/assets/opening/'));
+  if (scenarioHttpErrors.length) {
+    results.fail.push('the scenarios produced HTTP errors: ' + scenarioHttpErrors.join(', '));
+  } else {
+    results.pass.push('the scenarios produced no HTTP error');
   }
 
   await browser.close();

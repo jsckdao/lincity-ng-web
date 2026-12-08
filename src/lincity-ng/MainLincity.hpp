@@ -25,6 +25,7 @@
 
 #include <filesystem>  // for path
 #include <memory>
+#include <string>      // for string
 
 class World;
 
@@ -42,7 +43,11 @@ void setSimulationDelay( int speed );
 void saveCityNG(const World& world, const std::filesystem::path& newFilename);
 
 //Load City and do setup for Lincity NG.
-std::unique_ptr<World> loadCityNG(const std::filesystem::path& filename);
+// displayName is the name of the game in the error messages; it defaults to
+// the file name.  The web build loads the scenarios from a temporary file,
+// but the user should see the name of the scenario, not the temporary name.
+std::unique_ptr<World> loadCityNG(const std::filesystem::path& filename,
+                                   const std::string& displayName = "");
 
 #endif
 

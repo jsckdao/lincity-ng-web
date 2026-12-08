@@ -28,6 +28,7 @@ Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 #include <libxml++/parsers/textreader.h>  // for TextReader
 #include <libxml++/ustring.h>             // for ustring
 #include <exception>                      // for exception
+#include <filesystem>                     // for path
 #include <map>                            // for operator==
 #include <memory>                         // for unique_ptr, allocator
 #include <sstream>                        // for basic_stringstream, basic_o...
@@ -40,7 +41,6 @@ Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 #include "ComponentFactory.hpp"           // for component_factories, Compon...
 #include "Desktop.hpp"                    // for Desktop
 #include "Style.hpp"                      // for parseStyleDef
-#include "lincity-ng/Config.hpp"          // for getConfig, Config
 #include "util/AssetManager.hpp"          // for assets::get, assets::request
 #include "util/xmlutil.hpp"               // for unexpectedXmlElement
 
@@ -58,9 +58,9 @@ createComponent(const std::string& type, xmlpp::TextReader& reader) {
  * Open an XML document that belongs to the assets.
  *
  * The web build keeps the documents in memory: they were fetched from the
- * web server (see assets::loadTree()).  The fallback to the file system is
- * only there for the documents that are still preloaded into the wasm file
- * system.
+ * web server (see assets::loadTree()).  There is no fallback to the file
+ * system: everything the game shows is fetched from the web server, and a
+ * document that is not in memory has to be requested first.
  */
 std::unique_ptr<xmlpp::TextReader>
 openAssetDocument(const std::filesystem::path& filename) {
@@ -69,14 +69,6 @@ openAssetDocument(const std::filesystem::path& filename) {
   if(bytes) {
     return std::unique_ptr<xmlpp::TextReader>(new xmlpp::TextReader(
       reinterpret_cast<const char*>(bytes->data()), bytes->size()));
-  }
-
-  std::filesystem::path fullpath = getConfig()->appDataDir.get() / key;
-  if(std::filesystem::exists(fullpath)) {
-    fmt::println(stderr,
-      "warning: the document {} was read from the file system", key);
-    return std::unique_ptr<xmlpp::TextReader>(
-      new xmlpp::TextReader(fullpath.string()));
   }
 
   assets::request(key);

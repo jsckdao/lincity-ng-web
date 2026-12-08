@@ -40,7 +40,7 @@ CLEAN=0
 PRELOAD=ON
 # The directories that are still read from the wasm file system (temporary,
 # removed in P2-b).  The other resources are fetched from the web server.
-PRELOAD_DIRS="images/tiles;sounds;music;opening"
+PRELOAD_DIRS="sounds;music;opening"
 
 while [ $# -gt 0 ]; do
   case "$1" in

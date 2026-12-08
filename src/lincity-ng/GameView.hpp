@@ -24,9 +24,11 @@
 #define __GAMEVIEW_HPP__
 
 #include <SDL3/SDL.h>             // for Uint32, SDL_Surface
-#include <filesystem>             // for path
-#include <memory>                 // for unique_ptr
-#include <string>                 // for string, basic_string
+#include <deque>                 // for deque
+#include <filesystem>            // for path
+#include <map>                   // for map
+#include <memory>                // for unique_ptr, shared_ptr
+#include <string>                // for string, basic_string
 
 #include "gui/Component.hpp"      // for Component
 #include "gui/Vector2.hpp"        // for Vector2
@@ -82,8 +84,11 @@ public:
 
     void printStatusMessage( std::string message );
 
-    void fetchTextures(void);
-    //convert all remaining images in ConstructionGroup::reourceMap to textures
+    void pumpTilePipeline(void);
+    //decode and upload a few tile graphics per frame (budgeted, main thread)
+
+    /** True once every tile graphic has been fetched, decoded and uploaded. */
+    bool tilesReady() const;
 
     //check if tile is in city
     bool inCity( MapPoint tile );
@@ -108,9 +113,33 @@ private:
     void setZoom(float newzoom);
     void zoomMouse(float factor, Vector2 mousepos);
     bool constrainViewportPosition(bool useScrollCorrection);
-    SDL_Surface* readImage(const std::filesystem::path& filename);
-    void preReadImages(void);
-    Texture* readTexture(const std::filesystem::path& filename);
+    void buildTileTable(void);
+    void requestTile(ResourceGroup* group, size_t index,
+      const std::string& file, bool hasX, bool hasY, bool isBlank);
+    void uploadTile(GraphicsInfo& graphicsInfo);
+
+    /** A tile graphic that still has to be decoded and uploaded. */
+    struct PendingTile {
+      ResourceGroup* group;
+      size_t index;
+      std::string key;      ///< asset key, e.g. "images/tiles/green.png"
+      bool hasX, hasY;
+      bool isBlank;         ///< the "blank.png" used outside of the city
+    };
+    std::deque<PendingTile> tileDecodeQueue;
+    std::deque<PendingTile> tileUploadQueue;
+    /** How many <image> entries still have to read each asset key. */
+    std::map<std::string, int> tileKeyRefs;
+    size_t tilesRequested = 0;
+    size_t tilesSettled = 0;
+    size_t tilesFinished = 0;   ///< uploaded, or dropped because they failed
+    size_t tilesMissing = 0;    ///< referenced by images.xml but not in the manifest
+
+    static constexpr int tileDecodeBudget = 8;
+    static constexpr int tileUploadBudget = 8;
+
+    /** Set to false in the destructor: pending fetch callbacks check it. */
+    std::shared_ptr<bool> tilePipelineAlive = std::make_shared<bool>(true);
 
     float tileWidth, tileHeight, zoom;
 

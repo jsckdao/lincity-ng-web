@@ -207,7 +207,7 @@ add_link_options(
 # This is the tile images, the sounds, the music and the scenarios; they are
 # read from the file system by the (unchanged) desktop code.  P2-b moves them
 # to the fetch path as well and removes the preload completely.
-set(LINCITYNG_WEB_PRELOAD_DIRS "images/tiles;sounds;music;opening"
+set(LINCITYNG_WEB_PRELOAD_DIRS "sounds;music;opening"
   CACHE STRING
   "The directories of web/assets that are preloaded into the wasm data file (temporary, removed in P2-b)")
 if(LINCITYNG_WEB_PRELOAD_ASSETS)

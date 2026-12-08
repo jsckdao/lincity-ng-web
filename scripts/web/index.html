@@ -123,6 +123,8 @@
 // keeps the request queue and calls __lincityAssetsUpdate() with its state.
 // The game calls __lincityAssetsReady() when the main menu is interactive.
 // ---------------------------------------------------------------------------
+window.__lincityAssetsLabel = 'Loading the game data...';
+
 window.__lincityAssetsUpdate = function (stats) {
   var fill = document.getElementById('loading-bar-fill');
   var text = document.getElementById('loading-text');
@@ -131,7 +133,7 @@ window.__lincityAssetsUpdate = function (stats) {
   var total = done + stats.pending;
   var percent = total > 0 ? Math.round(done * 100 / total) : 0;
   fill.style.width = percent + '%';
-  text.textContent = 'Loading the game data... ' + done + ' / ' + total +
+  text.textContent = window.__lincityAssetsLabel + ' ' + done + ' / ' + total +
     (stats.failed ? ' (' + stats.failed + ' failed)' : '');
 };
 
@@ -140,6 +142,16 @@ window.__lincityAssetsReady = function () {
   if (!overlay) { return; }
   overlay.classList.add('hidden');
   setTimeout(function () { overlay.style.display = 'none'; }, 400);
+};
+
+// The game calls this when it starts loading more data after the overlay was
+// already hidden (for example the map graphics when a game is started).
+window.__lincityAssetsBusy = function (label) {
+  if (label) { window.__lincityAssetsLabel = label; }
+  var overlay = document.getElementById('loading-overlay');
+  if (!overlay) { return; }
+  overlay.style.display = 'flex';
+  overlay.classList.remove('hidden');
 };
 </script>
 <script src="lincity-ng.js"></script>

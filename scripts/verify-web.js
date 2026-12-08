@@ -404,15 +404,46 @@ async function overlayVisible(page) {
         results.fail.push(`entering the game did NOT fetch ${needed}`);
       }
     }
+    // The map graphics are fetched on demand now (P2-b1): the tile list and
+    // every tile image that the manifest knows about, and nothing that is
+    // bound to fail.
+    const tileList = relative2.filter((u) => u === 'assets/images/tiles/images.xml');
+    const tilePngs = relative2.filter((u) => /^assets\/images\/tiles\/.*\.png$/.test(u));
+    if (tileList.length === 1) {
+      results.pass.push('entering the game fetched assets/images/tiles/images.xml');
+    } else {
+      results.fail.push('entering the game did NOT fetch assets/images/tiles/images.xml');
+    }
+    // images.xml references 376 distinct files, 34 of which do not exist any
+    // more (the old Railbridge/Roadbridge/Trackbridge names), plus blank.png
+    // which is not listed at all: 342 + 1 = 343 requests, none of them a 404.
+    if (tilePngs.length === 343) {
+      results.pass.push(`entering the game fetched ${tilePngs.length} tile images (342 referenced + blank.png)`);
+    } else {
+      results.fail.push(`entering the game fetched ${tilePngs.length} tile images, expected 343`);
+    }
+    const dangling = relative2.filter((u) => /(Railbridge|Roadbridge|Trackbridge)/.test(u));
+    if (dangling.length) {
+      results.fail.push('entering the game requested tile images that do not exist: ' + dangling.join(', '));
+    } else {
+      results.pass.push('entering the game did not request any of the 34 dangling tile references');
+    }
+    const tileErrors = httpErrors.filter((e) =>
+      e.includes('/assets/images/tiles/') && !e.includes('favicon.ico'));
+    if (tileErrors.length) {
+      results.fail.push('fetching the tile images produced HTTP errors: ' + tileErrors.join(', '));
+    } else {
+      results.pass.push('fetching the tile images produced no HTTP error');
+    }
+    // The sounds, the music and the scenarios are still preloaded (P2-b2).
     const forbidden2 = relative2.filter((u) =>
-      u.startsWith('assets/images/tiles/') ||
       u.startsWith('assets/sounds/') ||
       u.startsWith('assets/music/') ||
       u.startsWith('assets/opening/'));
     if (forbidden2.length) {
       results.fail.push('entering the game fetched the preloaded resources: ' + forbidden2.join(', '));
     } else {
-      results.pass.push('entering the game did not fetch any tile/sound/music/scenario resource');
+      results.pass.push('entering the game did not fetch any sound/music/scenario resource');
     }
 
     // is the simulation running?

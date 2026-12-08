@@ -692,10 +692,9 @@ Game::frame() {
     if(tick >= next_animate) { // game animation
       // animate
       world->do_animate(tick);
-      // TODO: see if texture fetching can be done in initialization
-      //fetch remaining textures in order loader thread can exit
-      if(getGameView().textures_ready && getGameView().remaining_images)
-        getGameView().fetchTextures();
+      // The tile graphics are fetched from the web server and are decoded and
+      // uploaded a few per frame, so that the main loop never blocks.
+      getGameView().pumpTilePipeline();
       getGameView().setDirty();
       getGameView().setMapDirty();
 

@@ -71,6 +71,7 @@
 #include "lincity/modules/tile.hpp"       // for TileConstructionGroup, bare...
 #include "lincity/transport.hpp"          // for BRIDGE_FACTOR
 #include "lincity/world.hpp"              // for Map, World, MapTile, Ground
+#include "util/AssetManager.hpp"         // for assets::get, assets::request
 #include "util/gettextutil.hpp"           // for _
 #include "util/xmlutil.hpp"               // for xmlParse, unexpectedXmlAttr...
 #include "lincity/modules/track_road_rail.hpp"
@@ -92,6 +93,8 @@ GameView::GameView() {
 }
 
 GameView::~GameView() {
+    // Pending fetch callbacks check this flag before they touch the queues.
+    *tilePipelineAlive = false;
 }
 
 void
@@ -105,9 +108,9 @@ GameView::parse(xmlpp::TextReader& reader) {
   }
   reader.move_to_element();
 
-  blankGraphicsInfo.texture = readTexture( "blank.png" );
-  blankGraphicsInfo.x = blankGraphicsInfo.texture->getWidth() / 2;
-  blankGraphicsInfo.y = blankGraphicsInfo.texture->getHeight();
+  // "blank.png" (the tile that is drawn outside of the city) is fetched and
+  // uploaded by the tile pipeline below, so blankGraphicsInfo stays empty
+  // until it arrives.  drawTexture() simply skips a tile without a texture.
 
   //GameView is resizable
   setFlags(FLAG_RESIZABLE);
@@ -130,11 +133,11 @@ GameView::parse(xmlpp::TextReader& reader) {
   refreshMap = true;
   refreshMapSize = true;
 
-  // The web build has no threads: the tile images are read synchronously.
-  // (P2 turns this into an incremental, asynchronous load that does not
-  // block the main loop.)
-  preReadImages();
-  textures_ready = true;
+  // The web build has no threads: the tile graphics are fetched from the web
+  // server and are decoded and uploaded incrementally by pumpTilePipeline(),
+  // which the main loop calls once per frame.  This only builds the table and
+  // registers the requests; nothing blocks here.
+  buildTileTable();
 }
 
 void
@@ -320,66 +323,68 @@ void GameView::show( MapPoint map , bool redraw /* = true */ )
 }
 
 /*
- * Loads Texture from filename, Returns Pointer to Texture
- * or Null if no file found. NOT THREADSAFE
+ * The tile graphics.
+ *
+ * images.xml lists every tile graphic together with the anchor point of the
+ * image.  The web build fetches those images from the web server while the
+ * game is running:
+ *
+ *   1. buildTileTable() parses images.xml (which has to be in memory already)
+ *      and creates one GraphicsInfo per <image> entry.  Every image that the
+ *      asset manifest knows about is requested.  The few entries that are not
+ *      in the manifest are skipped: images.xml still references the old
+ *      bridge names (Railbridge*, Roadbridge*, Trackbridge*), and requesting
+ *      them would only produce 404s.
+ *   2. When an image arrives it is put into tileDecodeQueue.
+ *   3. pumpTilePipeline() decodes a few images and uploads a few textures per
+ *      frame.  Both steps have to happen on the main thread
+ *      (SDL_CreateTextureFromSurface is not thread safe) and are budgeted so
+ *      that the browser stays responsive while the map graphics load.
  */
-
-Texture* GameView::readTexture(const std::filesystem::path& filename) {
-  Texture* currentTexture;
-  try {
-    currentTexture = texture_manager->load(
-      std::filesystem::path("images") / "tiles" / filename);
-  } catch(std::exception& err) {
-    std::cerr << filename << " GameView::readTexture# missing: "
-      << err.what() << "\n";
-    return 0;
-  }
-  return currentTexture;
-}
-
-/*
- * Loads Image from filename, Returns Pointer to Image
- * or Null if no file found. IS THREADSAFE
- */
-SDL_Surface* GameView::readImage(const std::filesystem::path& filename) {
-  SDL_Surface* currentImage = IMG_Load((getConfig()->appDataDir.get() / "images" /
-    "tiles" / filename).string().c_str());
-  if( !currentImage ) {
-    std::cerr << "GameView::readImage# Could not load image " << filename << "\n";
-  }
-  return currentImage;
-}
-
-/**
- * preload all images and with X and Y offsets.
- * from data/images/tiles/images.xml
- *
- *images and offsets are appended to ConstructionGroup::graphicVectorInfo see lintypes.h
- *the resourceID strings are hard coded in all_modules.cpp and match the names of the sounds
- *
- * some images contain the x-Coordinate of the
- * middle of the Building in Case the Image is asymetric,
- * eg. a high tower with a long shadow to the right
- *
- *  Some of the Image to Texture Conversion seems not to be threadsave
- *  in OpenGL, so load just Images and convert them to Textures on
- *  demand in the main Tread.
-**/
 
 void
-GameView::preReadImages(void) {
+GameView::requestTile(ResourceGroup* group, size_t index,
+  const std::string& file, bool hasX, bool hasY, bool isBlank
+) {
+  const std::string key = "images/tiles/" + file;
+  if(!assets::exists(key)) {
+    // Not in the manifest: the file does not exist (any more).
+    ++tilesMissing;
+    return;
+  }
+
+  PendingTile tile{group, index, key, hasX, hasY, isBlank};
+  ++tilesRequested;
+  ++tileKeyRefs[key];
+  assets::request(key);
+
+  std::shared_ptr<bool> alive = tilePipelineAlive;
+  assets::whenSettled(key, [this, alive, tile]() {
+    if(!*alive) return;   // the game view was destroyed in the meantime
+    ++tilesSettled;
+    tileDecodeQueue.push_back(tile);
+  });
+}
+
+void
+GameView::buildTileTable(void) {
   // TODO: Improve the format of images.xml so it doesn't rely on the order of
   //       elements.
 
-  std::filesystem::path fullpath = getConfig()->appDataDir.get() /
-    "images" / "tiles" / "images.xml";
-  xmlpp::TextReader reader(fullpath.string());
+  const std::string manifestKey = "images/tiles/images.xml";
+  const std::vector<uint8_t>* bytes = assets::get(manifestKey);
+  if(!bytes)
+    throw std::runtime_error(fmt::format(
+      "the tile list {} has not been fetched yet", manifestKey));
+
+  xmlpp::TextReader reader(
+    reinterpret_cast<const char*>(bytes->data()), bytes->size());
   if(!reader.read())
-    throw std::runtime_error(fmt::format("file is empty: {}", fullpath));
+    throw std::runtime_error(fmt::format("file is empty: {}", manifestKey));
   while(reader.get_node_type() != xmlpp::TextReader::NodeType::Element) {
     if(!reader.next())
       throw std::runtime_error(
-        fmt::format("file doesn't contain XML data: {}", fullpath));
+        fmt::format("file doesn't contain XML data: {}", manifestKey));
   }
 
   ResourceGroup *resourceGroup = 0;
@@ -459,26 +464,13 @@ GameView::preReadImages(void) {
 
       if(resourceID_level && resourceGroup) {
         resourceGroup->growGraphicsInfoVector();
-        GraphicsInfo *graphicsInfo = &(resourceGroup->graphicsInfoVector.back());
-        graphicsInfo->image = readImage( key );
-        if(!graphicsInfo->image) {
-          // The image is missing.  images.xml contains a few dangling
-          // references (old bridge names that have been replaced), so this
-          // is not a fatal error: the tile is simply not drawn.  The
-          // default anchor point is used, and the image is not counted in
-          // remaining_images (there is no surface to convert).
-          fmt::println(stderr, "error: failed to read image {}", key);
-          graphicsInfo->x = xmlX;
-          graphicsInfo->y = xmlY;
-        }
-        else {
-          assert(hasX && hasY);
-          if(!hasX) xmlX = int(graphicsInfo->image->w/2);
-          if(!hasY) xmlY = int(graphicsInfo->image->h);
-          graphicsInfo->x = xmlX;
-          graphicsInfo->y = xmlY;
-          ++remaining_images;
-        }
+        size_t index = resourceGroup->graphicsInfoVector.size() - 1;
+        GraphicsInfo *graphicsInfo = &(resourceGroup->graphicsInfoVector[index]);
+        // The anchor point may be derived from the size of the image, which is
+        // not known yet; pumpTilePipeline() fixes it up after decoding.
+        graphicsInfo->x = xmlX;
+        graphicsInfo->y = xmlY;
+        requestTile(resourceGroup, index, key, hasX, hasY, false);
       }
       key.clear();
     }
@@ -495,6 +487,96 @@ GameView::preReadImages(void) {
       resourceGroup->images_loaded = true;
       resourceGroup = 0;
   }
+
+  // The tile that is drawn outside of the city is not listed in images.xml.
+  requestTile(nullptr, 0, "blank.png", false, false, true);
+
+  if(tilesMissing)
+    fmt::println(stderr, "warning: {} tile images referenced by images.xml do "
+      "not exist and will be skipped", tilesMissing);
+}
+
+void
+GameView::uploadTile(GraphicsInfo& graphicsInfo) {
+  if(graphicsInfo.texture || !graphicsInfo.image)
+    return;
+  graphicsInfo.texture = texture_manager->create(graphicsInfo.image);
+  // The texture owns a copy of the pixels, the surface is not needed any more.
+  // (The original code just dropped the pointer, which leaked the surface.)
+  SDL_DestroySurface(graphicsInfo.image);
+  graphicsInfo.image = nullptr;
+  if(graphicsInfo.texture)
+    graphicsInfo.texture->setScaleMode(Texture::ScaleMode::NEAREST);
+  if(remaining_images > 0)
+    --remaining_images;
+}
+
+void
+GameView::pumpTilePipeline(void) {
+  // Decode a few of the images that have arrived.
+  for(int budget = tileDecodeBudget; budget > 0 && !tileDecodeQueue.empty();
+    --budget
+  ) {
+    PendingTile tile = tileDecodeQueue.front();
+    tileDecodeQueue.pop_front();
+
+    const std::vector<uint8_t>* bytes = assets::get(tile.key);
+    SDL_Surface* surface = nullptr;
+    if(bytes && !bytes->empty()) {
+      SDL_IOStream* io = SDL_IOFromConstMem(bytes->data(), bytes->size());
+      // IMG_Load_IO with closeio = true closes the stream for us.
+      if(io) surface = IMG_Load_IO(io, true);
+    }
+    // The decoded pixels are all that is needed; drop the encoded bytes once
+    // the last <image> entry that refers to this file has read them (a few
+    // files are referenced twice in images.xml).
+    std::map<std::string, int>::iterator ref = tileKeyRefs.find(tile.key);
+    if(ref != tileKeyRefs.end() && --ref->second == 0) {
+      tileKeyRefs.erase(ref);
+      assets::release(tile.key);
+    }
+    if(!surface) {
+      fmt::println(stderr, "error: failed to read image {}", tile.key);
+      ++tilesFinished;
+      continue;
+    }
+
+    if(tile.isBlank) {
+      blankGraphicsInfo.image = surface;
+      blankGraphicsInfo.x = surface->w / 2;
+      blankGraphicsInfo.y = surface->h;
+    }
+    else {
+      GraphicsInfo& graphicsInfo =
+        tile.group->graphicsInfoVector[tile.index];
+      graphicsInfo.image = surface;
+      if(!tile.hasX) graphicsInfo.x = surface->w / 2;
+      if(!tile.hasY) graphicsInfo.y = surface->h;
+      ++remaining_images;
+    }
+    tileUploadQueue.push_back(tile);
+  }
+
+  // Upload a few textures.
+  for(int budget = tileUploadBudget; budget > 0 && !tileUploadQueue.empty();
+    --budget
+  ) {
+    PendingTile tile = tileUploadQueue.front();
+    tileUploadQueue.pop_front();
+    uploadTile(tile.isBlank ? blankGraphicsInfo
+      : tile.group->graphicsInfoVector[tile.index]);
+    ++tilesFinished;
+  }
+
+  textures_ready = tilesReady();
+}
+
+bool
+GameView::tilesReady() const {
+  return tilesSettled == tilesRequested
+    && tileDecodeQueue.empty()
+    && tileUploadQueue.empty()
+    && tilesFinished == tilesRequested;
 }
 
 
@@ -1039,42 +1121,13 @@ MapPoint GameView::realTile(MapPoint point) {
     return point;
 }
 
-void GameView::fetchTextures() {
-  std::map<std::string, ResourceGroup*>::iterator it;
-  for(it= ResourceGroup::resMap.begin(); it != ResourceGroup::resMap.end(); ++it) {
-    for(size_t i = 0; i < it->second->graphicsInfoVector.size(); ++i) {
-      auto& gfx = it->second->graphicsInfoVector[i];
-      if(!gfx.texture && gfx.image) {
-        gfx.texture = texture_manager->create(gfx.image);
-        if(gfx.texture) { //Image was erased by texture_manager->create.
-          gfx.texture->setScaleMode(Texture::ScaleMode::NEAREST);
-          gfx.image = 0;
-        }
-        --remaining_images;
-      }
-    }
-  }
-}
-
-
-
 void
 GameView::drawTexture(Painter& painter, const MapPoint &tile,
   GraphicsInfo *graphicsInfo
 ) {
     // Test if we have to convert Preloaded Image to Texture
     if( !graphicsInfo->texture ) //&& !economyGraph_open
-    {
-        if(graphicsInfo->image)
-        {
-            graphicsInfo->texture = texture_manager->create( graphicsInfo->image );
-            if(graphicsInfo->texture) { //Image was erased by texture_manager->create.
-              graphicsInfo->texture->setScaleMode(Texture::ScaleMode::NEAREST);
-              graphicsInfo->image = 0;
-            }
-            --remaining_images;
-        }
-    }
+        uploadTile(*graphicsInfo);
     if(graphicsInfo->texture) {
         Rect2D tilerect(0, 0, tileWidth, tileHeight);
         Vector2 tileOnScreenPoint = getScreenPoint( tile );

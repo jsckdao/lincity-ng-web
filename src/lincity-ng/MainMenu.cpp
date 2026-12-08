@@ -44,6 +44,7 @@
 
 #include "Config.hpp"               // for Config, getConfig
 #include "Game.hpp"                 // for Game
+#include "GameView.hpp"             // for GameView (tile pipeline)
 #include "MainLincity.hpp"          // for loadCityNG, saveCityNG
 #include "Sound.hpp"                // for Sound, getSound, MusicTransport, song
 #include "Util.hpp"                 // for getCheckButton, getButton, getPar...
@@ -692,16 +693,33 @@ MainMenu::startGame(std::unique_ptr<World> world) {
     return;   // a game is already being started
   pendingWorld = std::move(world);
   state = State::LOADING;
-  assets::loadTree("gui/app.xml", [this]() { enterGame(); });
+  assets::notifyUiBusy("Loading the game data...");
+  assets::loadTree("gui/app.xml", [this]() {
+    // The tile list has to be in memory before the Game (and with it the
+    // GameView) is constructed.
+    assets::whenAll({"images/tiles/images.xml"}, [this]() { enterGame(); });
+  });
 }
 
 void
 MainMenu::enterGame() {
-  if(!game)
-    game.reset(new Game(window));
+  try {
+    if(!game)
+      game.reset(new Game(window));   // builds the tile table and requests the tiles
+  }
+  catch(std::exception& err) {
+    // Without the GUI or the tile list there is no game to start.
+    fmt::println(stderr, "error: could not start the game: {}", err.what());
+    game.reset();
+    state = State::MENU;
+    assets::notifyUiReady();
+    return;
+  }
   game->setWorld(std::move(pendingWorld));
   gameInitialized = false;
-  state = State::GAME;
+  assets::notifyUiBusy("Loading the map graphics...");
+  // Stay in LOADING: frame() pumps the tile pipeline and switches to GAME
+  // once every tile graphic has been fetched, decoded and uploaded.
 }
 
 void
@@ -909,10 +927,22 @@ void
 MainMenu::frame() {
     switch(state) {
     case State::BOOT:
+      menuFrame();
+      break;
     case State::LOADING:
-      // The GUI of the game is being fetched from the web server.  The
-      // menu stays on the screen and the events are still pumped, so the
-      // browser stays responsive.
+      // The GUI of the game and the map graphics are being fetched from the
+      // web server.  The menu stays on the screen and the events are still
+      // pumped, so the browser stays responsive.  The game is only entered
+      // once every tile graphic is ready, so that a half drawn map is never
+      // shown.
+      if(game) {
+        game->getGameView().pumpTilePipeline();
+        if(game->getGameView().tilesReady()) {
+          state = State::GAME;
+          assets::notifyUiReady();
+          break;
+        }
+      }
       menuFrame();
       break;
     case State::MENU:

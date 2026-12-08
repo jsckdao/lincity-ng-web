@@ -140,28 +140,6 @@ TextureManager::load(const std::filesystem::path& filename, Filter filter)
             std::cerr << "warning: could not decode the image " << key << ": "
                       << SDL_GetError() << "\n";
     }
-    else {
-        // TEMPORARY (P2-a): the tile images, the sounds, the music and the
-        // scenarios are still preloaded into the wasm file system.  P2-b
-        // moves them to the fetch path as well and this fallback goes away.
-        std::filesystem::path fsPath = getConfig()->appDataDir.get() / key;
-        if(std::filesystem::exists(fsPath)) {
-            image = IMG_Load(fsPath.string().c_str());
-            if(image) {
-                switch(filter) {
-                    case FILTER_GREY:
-                        color2Grey(image);
-                        break;
-                    case NO_FILTER:
-                        break;
-                    default:
-                        std::cerr << "Unknown filter specified for image.\n";
-                        assert(false);
-                        break;
-                }
-            }
-        }
-    }
 
     if(!image) {
         // The image is not available yet.  Return a 1x1 transparent

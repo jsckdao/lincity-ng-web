@@ -154,6 +154,15 @@ void loadTree(const std::string& rootXmlPath,
 void notifyUiReady();
 
 /**
+ * Tell the browser that more data is being loaded.
+ *
+ * Shows the loading overlay again (it was hidden by notifyUiReady()) and
+ * replaces its caption with the given label, e.g. when the map graphics
+ * are fetched after the menu was already interactive.
+ */
+void notifyUiBusy(const std::string& label);
+
+/**
  * Convert a path into an asset key: a path relative to the assets root,
  * with forward slashes.
  */

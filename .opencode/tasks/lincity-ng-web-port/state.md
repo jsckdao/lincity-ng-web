@@ -1,7 +1,49 @@
 # 状态：LinCity-NG → 浏览器
 
 ## 当前阶段
-**P2 按需 fetch 资源层（进行中）** — P1 已完成并提交（`2eb511c` P1-a、`d534bb7` P1-b）。
+**P2 按需 fetch 资源层（进行中）** — P2-a 已完成并提交（`c0ee7bd`），P2-b1 瓦片流式加载进行中。
+
+## 已完成（补充 7）
+- **P2-a 资源层核心**：✅ 已提交 `c0ee7bd`。**30/30 项浏览器实测 PASS**。
+  - 启动阶段 Network 实测（173 请求，**0 错误 0 404**）：只有 `assets.idx`、`fonts/sans.ttf`、`gui/mainmenu.xml` + Import 树（`newgame/loadgame/savegame/credits/creditslist/options.xml`）+ 141 张 GUI 图片。**没有** tiles/sounds/music/opening 的任何 fetch。
+  - 帮助窗口 + 点链接翻页、运行时对话框（StatButton → `gui/dialogs/gamestats.xml`）、进游戏（瓦片/声音仍 preload）全部正常；游戏内 **60.0 fps**。
+  - **慢网（600ms/响应）**：启动 9.8s 期间主循环跑了 **516 帧**（未阻塞），覆盖层显示进度条 `Loading the game data... 3 / 30`。
+  - **fetch 失败注入**：404 → error 回调 → 页面无 pageerror，主循环继续 180 帧。
+  - 构建：clean build 30s，0 error/0 warning；`web/lincity-ng.wasm` 4.64MB + `.js` 247KB + `.data` 45.7MB（**只剩 tiles/sounds/music/opening**）。
+  - `AssetManager`（`src/util/AssetManager.{hpp,cpp}`，新静态库 `assets`）：`init/setFsRoot/request/isReady/get/exists/release/pendingCount/stats/tick/whenAll/whenSettled/loadTree(×2)/notifyUiReady/toKey/list`。
+  - EM_JS 桥：JS 侧队列（并发 6）**状态必须放 `globalThis`**、模块作用域 `HEAPU8`、`stringToNewUTF8` marshal path、导出 `_asset_on_ready`/`_asset_on_error`。
+  - `assets.idx`（`path<TAB>bytes`，760 行，由 `prepare-assets.sh` 新增生成）→ `assets::exists()`；`assets.json` 保留给 JS/调试。
+  - `loadTree` 文本级扫描 `src=` / `background=`（`.png/.jpg/.gif` 当图片、`.xml` 递归、带祖先集合防导入环）；`loadTree(root, extraAssets, done)` 重载用于非 XML 属性来源的引用。
+  - 内存加载：`FontManager` 进程级持有字体字节 + **每次 `getFont` 新建 IO 流**（`SDL_IOFromConstMem` 是一次性的）；`loadGUIFile`/`ImportFactory`/`Document::parse` 用 shim 的内存构造函数；`TextureManager::load` 用 `IMG_Load_IO`。
+  - 占位兜底：`TextureManager::load` **永不返回 nullptr** —— 未就绪时登记请求 + 返回 1×1 全透明纹理，资源到达后**原地替换**（`TextureSDL::setTexture`，保留 scale mode），`Image`/`DocumentImage`/`Panel` 通过 `addContentListener` 重新布局 + 标脏（构造注册 / 析构注销）。**实测 0 次触发**（`loadTree` 已保证就绪）。
+  - 异步调用点：`main()` BOOT 态（idx+字体 → mainmenu 树 → 才 `new MainMenu` + `loadGui()`）；`MainMenu` 新增 `State::LOADING`，三个开局入口统一走 `startGame()` → `loadTree("gui/app.xml")` → `enterGame()`；`HelpWindow` 两级 `loadTree`（helpwindow.xml → 主题文档），`getHelpFile()` 改用 `assets::exists()`（**顺手修了上游 `exists(filename)` 少写 `filepath` 的 bug**）；`Dialog` 用 `shared_ptr<bool> alive` 守卫异步回调，`DialogBuilder` 状态搬进 `shared_ptr<BuildState>`（builder 是临时对象而 `build()` 已变异步）。
+
+### P2-a 带回的关键坑（P2-b/P3/P4 必须遵守）
+1. 🔴 **`whenAll` 必须用共享计数器**（`shared_ptr<WaitGroup>`）：每个 path 各注册一份回调会让第一个资源到达就触发（实测主菜单被创建了两次）。
+2. 🔴 **EM_JS 的 JS 状态必须放全局**（EM_JS body 是函数，函数内 `var` 不持久）。
+3. 🔴 **字体字节生命周期必须长于 `TTF_Font`**；`SDL_IOFromConstMem` 的流是一次性的，**每次 `getFont` 都要新建 IO 流**。
+4. 🔴 **回调必须回到主循环**：`assets::tick()` 在 `app_frame()` 开头调；`tick()` 内有 try/catch，一个回调抛异常不会带走整个游戏。
+5. 🔴 **`images.xml` 用的是第三个属性名 `file`**（382 条引用 / 376 唯一 / **34 条悬空**），P2-a 的扫描器故意不处理 → **P2-b 必须补规则或给瓦片专用接口**，且**发请求前用 `assets::exists()` 过滤掉那 34 条**（避免必 404）。
+6. `ImportFactory` / `Document::parse` 原来把 `appDataDir` 拼在 `src` 前面，现在必须用**相对 asset key**，否则 fetch 404。
+7. `SDL_FillSurface` 在 SDL 3.4.22 **不存在** → 用 `SDL_FillSurfaceRect(surface, nullptr, 0)`。
+8. `TextureManager::load()` 保留了 `TEMPORARY (P2-a)` 的文件系统兜底（瓦片还在 preload 里）→ P2-b 删 preload 后一并删。
+9. **资源目前永不释放**（`release()` 无人调用）→ P2-b 要做释放策略（图片字节在纹理创建后即可释放；字体必须常驻）。
+10. `DialogBuilder` 被重构（新增私有 `BuildState`）是本轮唯一非局部改动；`scripts/verify-web.js` 已重写（含 Network 记录/帮助/对话框/慢网/失败注入/帧计数）。
+
+## 进行中
+- **P2-b1 瓦片流式加载**：`images.xml` 纳入资源体系 + `file` 属性规则；发请求前用 `assets::exists()` 过滤 34 个悬空引用（目标**零 404**）；`preReadImages()` 拆成"建表 / 填图"两步，解码与纹理上传**每帧限量**（主线程，`SDL_CreateTextureFromSurface` 非线程安全）；`State::LOADING` 门控到 `textures_ready`（不出现半张地图）+ 覆盖层显示瓦片进度；preload 去掉 `images/tiles`；删 `TextureManager` 文件兜底；图片字节在纹理创建后 `release`。
+
+## 下一步
+1. **P2-b2**：音效按需（`loadWaves()` 不再一次性加载 139 个 WAV；⚠️ `Transport::playSound()` 里 `rand()%num_sounds` 在 `num_sounds==0` 时是 UB，必须防）、音乐按需（`music/default/default.xml` + OGG 走 `MIX_LoadAudio_IO`）、剧本按需（fetch → 写 MEMFS 临时文件 → 复用现有 `World::load`）、**彻底移除 `--preload-file`**（删 `LINCITYNG_WEB_PRELOAD_DIRS`，`web/lincity-ng.data` 消失）。
+2. **P3 存档与配置**（需求 2）：IDBFS 挂载（**必须在 `Config::init()` 之前**）、`syncfs` 时机、导出/导入 `.scn.gz`、`visibilitychange`/`beforeunload` 自动存档。
+3. **P4 多语言**（需求 3）：`po → JSON`、内存 catalog 替换 i18n 桩、`ngettext` 复数、`navigator.language` 自动检测、运行时切换重建 GUI、`prepare-assets.sh` 的 NLS 改 `enabled` + `ENABLE_NLS=1`、**OFL 中文字体子集化**（`TTF_AddFallbackFont` 已验证）、`zh_CN.po` 用 `msgmerge` 更新补译、帮助文档回退英文。
+4. **P5 打磨验收**：性能（纹理上传预算已部分落地）、HiDPI/响应式/全屏、音频「点击开始」手势门控（默认 `AudioContext=suspended`）、内存、静态服务器与缓存头、README、Chrome/Safari/Firefox。
+
+## 改动记录
+- `a9ad4ab`：git 基线（仅 `.gitignore` 变更）。
+- `2eb511c`：**P1-a** —— emscripten 构建骨架 + `xmlpp` 兼容层 + i18n/cfgpath 桩 + `scripts/prepare-assets.sh`。
+- `d534bb7`：**P1-b** —— 帧驱动主循环 + 拆线程 + WebGL 窗口。**游戏首次在浏览器里可玩**。
+- `c0ee7bd`：**P2-a** —— `AssetManager` + fetch 桥 + 字体/界面 XML/图片改内存加载 + 异步调用点 + 占位纹理兜底 + 加载覆盖层。**需求 1 的界面部分完成**。
 
 ## 已完成（补充 6）
 - **P1-b 运行时骨架**：✅ 已提交 `d534bb7`。**游戏已能在浏览器里完整跑起来**（无头 Chrome 实测：主菜单、模拟点击切换子菜单、进入新游戏后瓦片/小地图/Mps/声音全部正常，**60.3 fps**，0 pageerror）。截图已人工确认（`wasm-deps/p1b/shot-menu.png`、`shot-game.png`）。

@@ -164,6 +164,12 @@ EM_JS(void, js_assets_bootstrap_done, (void), {
   }
 });
 
+EM_JS(void, js_assets_busy, (const char* label), {
+  if (typeof globalThis.__lincityAssetsBusy === 'function') {
+    try { globalThis.__lincityAssetsBusy(UTF8ToString(label)); } catch (e) { }
+  }
+});
+
 namespace assets {
 namespace {
 
@@ -630,6 +636,10 @@ void loadTree(const std::string& rootXmlPath,
 
 void notifyUiReady() {
   js_assets_bootstrap_done();
+}
+
+void notifyUiBusy(const std::string& label) {
+  js_assets_busy(label.c_str());
 }
 
 std::string toKey(const std::filesystem::path& path) {  std::string s = path.generic_string();

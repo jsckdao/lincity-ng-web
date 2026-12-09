@@ -165,6 +165,22 @@ options menu of the game while it is running.
 `base` is only needed when the game files are not next to
 `game-lincity-ng.js`; it may be an absolute URL.
 
+The size of the game can be changed while it is running -- with
+`setSize(w, h)` or by changing the `width` and the `height` attributes.
+The game resizes the canvas of the page and lays its interface out again:
+
+```js
+game.setSize(1280, 720);
+```
+
+Two things to know about it: the canvas must not have a fixed CSS size
+(SDL3 measures the canvas with `getBoundingClientRect()` to find out
+whether the page or SDL controls the size -- when the page controls it,
+only the buffer behind the canvas changes), and the menu of the game needs
+a reasonable minimum size (the buttons of the main menu are 64 pixels
+high, seven of them do not fit into a canvas that is much lower than 500
+pixels).
+
 The canvas is a normal element of the page (the component does not use a
 shadow root, because SDL3 finds the canvas with `document.querySelector()`).
 It has the class `game-lincity-ng-canvas`; give it **no** border, padding or
@@ -177,6 +193,7 @@ element `game-lincity-ng-frame` instead.
 | Member | Meaning |
 |---|---|
 | `whenReady` | a promise that is resolved when the main menu is interactive |
+| `setSize(w, h)` | change the size of the game while it is running |
 | `listSaves()` | the files of the user data directory: `[{name, bytes, mtime}]` |
 | `exportSave(name)` | the file as a `Blob`, byte for byte (the desktop version can read it) |
 | `downloadSave(name)` | downloads the file |

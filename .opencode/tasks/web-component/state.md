@@ -14,7 +14,7 @@
 | S-4 验证脚本新增 run 11 | ✅ 完成（主负责人自己写） |
 | S-5 复核 + 重跑构建与全部验证 + 提交 | ✅ 完成 |
 
-**验收：211/211 PASS**（原 196，新增 15 项）。
+**验收：213/213 PASS**（原 196，新增 17 项）。
 
 ## 调研得到的事实（都核实过，不是猜的）
 
@@ -140,3 +140,28 @@
     和元素上的 `error` 属性。
 33. ⚠️ **executor 会在 `scripts/web/` 里留下临时测试文件**（`.test-*.js`）→
     复核时删掉（`scripts/web/*` 里的点文件不会被构建脚本复制，但不该入库）。
+
+## 追加需求：运行期改尺寸（2026-12-09）
+
+34. ℹ️ **游戏内部早就能改尺寸**：`SDL_SetWindowSize()` → SDL3 的 emscripten 后端
+    把画布元素改成那个大小（`emscripten_set_canvas_element_size`）→
+    `SDL_OnWindowResized()` → `SDL_CheckWindowPixelSizeChanged()` →
+    **`SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED`** → 游戏在 `MainMenu::menuFrame()`
+    和 `Game::frame()` 里都处理这个事件（`videoSizeChanged()` + `menu->resize()`）
+    → **界面会重新排版**。缺的只是一个「JS 能调用」的入口。
+35. 🔑 **web 版里选项菜单的分辨率是「只存不生效」的**：`MainMenu.cpp` 的
+    `optionsBackButtonClicked()` 里有 `#ifdef __EMSCRIPTEN__` 分支，明确写着
+    「canvas 的逻辑尺寸是固定的（页面决定它多大）…… 让 canvas 响应式是 P5 的活」。
+    → 组件要能改尺寸，就得把这个分支放开（或者走另一条路：`SDL_SetWindowSize`）。
+36. ⚠️ **`SDL_SetWindowSize` 只会改画布的「后备缓冲区」**，如果宿主页给画布
+    设了 CSS 尺寸（`external_size`），可见尺寸仍然由页面决定 → 文档里要写清楚。
+37. ⚠️ **改尺寸会让游戏把新尺寸写进配置**（`SDL_EVENT_WINDOW_RESIZED` 的处理
+    里有 `sessionToConfig()`）→ 下次启动会用它（组件的 `--size` 是 session 值，
+    优先级更高，所以不影响组件）。
+38. ⚠️ **一次改两个属性会触发两次改尺寸**（`width` 先改、`height` 后改）→
+    中间会闪一下 640x768 → 组件里用 `requestAnimationFrame` 把两次改动**合并**
+    成一次。
+39. ℹ️ **菜单的按钮是 64 像素高**，画布太矮（< 约 500 像素）时菜单会溢出
+    （游戏自身的布局问题，桌面版的小窗口也一样）。
+40. ℹ️ `EMSCRIPTEN_KEEPALIVE` 的函数会挂在 Module 上（`Module["_persist_flush"]`），
+    → JS 里直接 `module._video_set_size(w, h)` 即可。

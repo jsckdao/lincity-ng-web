@@ -713,6 +713,38 @@ event_right_button_ups() {
   return eventRightButtonUps();
 }
 
+/**
+ * Change the size of the game while it is running.
+ *
+ * The embedding page (or the web component) can change the size of the
+ * game: SDL resizes the canvas of the page and the game lays its interface
+ * out again (the events SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED and
+ * SDL_EVENT_WINDOW_RESIZED are handled in MainMenu.cpp and in Game.cpp).
+ *
+ * The new size is stored in the configuration, like a resolution that the
+ * user has chosen in the options menu of the game.
+ *
+ * NOTE: the canvas of the page must not have a fixed CSS size.  SDL3
+ * measures the canvas with getBoundingClientRect() to find out whether the
+ * page or SDL controls the size: when the page controls it (a canvas with a
+ * CSS width or height), the size of the drawing surface follows the page
+ * and this call only changes the buffer behind it.
+ */
+extern "C" EMSCRIPTEN_KEEPALIVE void
+video_set_size(int width, int height) {
+  if(width <= 0 || height <= 0) {
+    fmt::println(stderr,
+      "error: the size of the game must be positive: {}x{}", width, height);
+    return;
+  }
+  if(!window) {
+    fmt::println(stderr, "error: the game has no window yet");
+    return;
+  }
+  SDL_SetWindowSize(window, width, height);
+  fmt::println(stderr, "info: the size of the game is now {}x{}", width, height);
+}
+
 int
 main(int argc, char** argv) {
   // initialize XML parser early because it is needed for parsing the config

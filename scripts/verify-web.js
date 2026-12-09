@@ -322,6 +322,7 @@ const KNOWN_NOISE = [
   'the GUI was rebuilt',
   'total_time',
   'config file does not exist',
+  'the size of the game is now',
   'ScriptProcessorNode is deprecated',
   'GPU stall due to ReadPixels',
 ];
@@ -4037,6 +4038,39 @@ function helpLinks(lang) {
           results.pass.push(`the page has exactly one canvas, and it belongs to the component (${state11.canvasId})`);
         } else {
           results.fail.push(`the page has ${state11.canvasCount} canvases (the component's one is ${state11.canvasId})`);
+        }
+
+        // --- the size of the game can be changed while it is running ---------
+        await page.evaluate(() => {
+          document.getElementById('game').setSize(640, 480);
+        });
+        await sleep(3000);
+        const resized11 = await page.evaluate(() => {
+          const canvas = document.querySelector('game-lincity-ng canvas');
+          const game = document.getElementById('game');
+          const rect = canvas.getBoundingClientRect();
+          return {
+            width: canvas.width,
+            height: canvas.height,
+            cssWidth: Math.round(rect.width),
+            cssHeight: Math.round(rect.height),
+            attr: game.getAttribute('width') + 'x' + game.getAttribute('height'),
+          };
+        });
+        console.log('--- the embedded game after the resize ---');
+        console.log('  ' + JSON.stringify(resized11));
+        if (resized11.width === 640 && resized11.height === 480 &&
+            resized11.cssWidth === 640 && resized11.cssHeight === 480) {
+          results.pass.push('the size of the embedded game can be changed while it is running (640x480)');
+        } else {
+          results.fail.push('the size of the embedded game could not be changed: ' +
+            JSON.stringify(resized11));
+        }
+        if (resized11.attr === '640x480') {
+          results.pass.push('the width and the height attributes follow the new size of the game');
+        } else {
+          results.fail.push('the width and the height attributes are wrong after the resize: ' +
+            resized11.attr);
         }
         if (state11.globalModule === 'undefined') {
           results.pass.push('the embedded game does not define a global "Module" object');

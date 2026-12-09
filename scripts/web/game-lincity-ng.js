@@ -43,11 +43,18 @@
  *            URL or a path relative to the page.  (default: the directory of
  *            this script)
  *
+ * The width and the height can be changed while the game is running (the
+ * attributes or setSize()): the game resizes the canvas of the page and
+ * lays its interface out again.  The canvas must not have a fixed CSS size
+ * in that case -- see the note about the styles below.
+ *
  * Properties and methods:
  *
  *   whenReady          a promise that is resolved when the main menu of the
  *                      game is interactive (and rejected when the game could
  *                      not be started)
+ *   setSize(w, h)      change the size of the game while it is running (the
+ *                      width and the height attributes are changed as well)
  *   listSaves()        the files of /userdata: [{name, bytes, mtime}]
  *   exportSave(name)   the content of a file as a Blob (byte for byte the
  *                      file in /userdata, so the desktop version of
@@ -1022,6 +1029,7 @@
         this._label = 'Loading the game data...';
         this._hideTimer = 0;
         this._unsubscribe = null;
+        this._resizePending = false;
         var self = this;
         this._readyPromise = new Promise(function (resolve, reject) {
           self._resolveReady = resolve;
@@ -1040,8 +1048,9 @@
         if (oldValue === newValue) { return; }
         if (name === 'width' || name === 'height') {
           if (this._started) {
-            console.warn('[game-lincity-ng] the size of the game cannot be changed ' +
-              'after it has been started');
+            // The game is running: it is told about the new size, it resizes
+            // the canvas of the page and lays its interface out again.
+            this._applySize();
             return;
           }
           if (this._canvas) {
@@ -1133,6 +1142,73 @@
 
       getLanguage() {
         return global.__lincityLanguage;
+      }
+
+      /**
+       * Change the size of the game while it is running.
+       *
+       * The game resizes the canvas of the page and lays its interface out
+       * again.  The width and the height attributes are changed as well, so
+       * that the size of the element and the size of the game stay the same.
+       *
+       * NOTE: the canvas must not have a fixed CSS size.  SDL3 measures the
+       * canvas with getBoundingClientRect() to find out whether the page or
+       * SDL controls the size: when the page controls it, the size of the
+       * drawing surface follows the page and only the buffer behind it
+       * changes.
+       */
+      setSize(width, height) {
+        var w = parseInt(width, 10);
+        var h = parseInt(height, 10);
+        if (!w || w <= 0 || !h || h <= 0) {
+          throw new Error('<game-lincity-ng>: the size must be two positive ' +
+            'numbers: ' + width + 'x' + height);
+        }
+        this.setAttribute('width', String(w));
+        this.setAttribute('height', String(h));
+        this._applySize();
+        return this;
+      }
+
+      /**
+       * Tell the game about the size of the width and the height attributes.
+       *
+       * The game does the rest: it resizes the canvas of the page (SDL sets
+       * the width and the height attributes of the canvas itself) and lays
+       * its interface out again.
+       *
+       * The resize is done in the next frame: the two attributes are often
+       * changed one after the other (setSize() does that), and the game
+       * should hear about the new size only once.
+       */
+      _applySize() {
+        var self = this;
+        if (this._resizePending) { return; }
+        this._resizePending = true;
+        var schedule = (typeof requestAnimationFrame === 'function')
+          ? requestAnimationFrame
+          : function (fn) { setTimeout(fn, 0); };
+        schedule(function () {
+          self._resizePending = false;
+          self._resizeNow();
+        });
+      }
+
+      _resizeNow() {
+        var width = this._size('width');
+        var height = this._size('height');
+        var mod = this._module;
+        if (!mod || typeof mod._video_set_size !== 'function') {
+          console.warn('[game-lincity-ng] the game cannot be resized (the ' +
+            'game does not export the function that changes its size)');
+          return;
+        }
+        try {
+          mod._video_set_size(width, height);
+        } catch (e) {
+          console.warn('[game-lincity-ng] the size of the game could not be ' +
+            'changed: ' + e);
+        }
       }
 
       // ---------------------------------------------------------------------

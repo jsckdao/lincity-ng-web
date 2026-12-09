@@ -11,6 +11,7 @@
 #   assets/fonts/NotoSansSC-Regular.otf   (中文字体，回退用)
 #   assets/fonts/OFL-NotoSansSC.txt        (中文字体的许可文本)
 #   assets/gui/mainmenu.xml            (经 xsltproc 变换)
+#   assets/gui/options.xml             (经 xsltproc 变换，并删掉分辨率/语言/全屏三行)
 #   assets/gui/dialogs/portdialog.xml  (经 xsltproc 变换)
 #   assets/images/**                   (.png + .xml)
 #   assets/sounds/*.wav + sounds.xml
@@ -253,6 +254,172 @@ for f in "$DATA_DIR"/gui/dialogs/*.xml; do
   dialog_count=$((dialog_count + 1))
 done
 
+# --------------------------------------- web 版的选项菜单（删掉三行）--------
+#
+# web 版里选项菜单的「分辨率」「语言」「全屏」三行都不显示：这三项只由
+# 外部（宿主页 / 组件属性）决定，见 scripts/web/README.md。
+#
+# 上游的 data/gui/options.xml 不能改（桌面版还要用那三行），所以这里只改
+# web 产物里的那一份。删掉的是
+#
+#   row 5: 分辨率（标题 cell + 控件 cell）
+#   row 7: 全屏（标题 cell + 控件 cell）
+#   row 8: 语言（标题 cell + 控件 cell，在 <if-NLS> 块里）
+#
+# 剩下的行重新编号（6 -> 5，9 -> 6），表格的 rows 也跟着改（9 -> 6）。
+#
+# 这个步骤在 GUI XML 变换之后：它改的是已经变换过的那一份文件。桌面版不走
+# 这个脚本，所以桌面版的选项菜单一个像素都不变。
+#
+# 语言那一行在 NLS=disabled 时已经被 XSLT 剥掉了（<if-NLS> 块），所以两种
+# NLS 设置的结果是一样的：web 产物里永远没有语言选择。
+
+OPTS="$OUT_DIR/gui/options.xml"
+[ -f "$OPTS" ] || die "缺少 $OPTS"
+
+python3 - "$OPTS" <<'PYEOF' || die "改写 web 版的选项菜单失败（见上面的输出）"
+import io, re, sys
+
+path = sys.argv[1]
+
+# The rows of the options menu that the web build does not show.
+DROP_ROWS = (5, 7, 8)
+
+# A tag of the document.  The attribute values are quoted, so a '>' inside a
+# value does not end the tag.
+TAG_RE = re.compile(
+    r'<(?P<close>/)?(?P<name>[A-Za-z_][-\w.]*)'
+    r'(?P<attrs>(?:"[^"]*"|\'[^\']*\'|[^>"\'])*?)'
+    r'(?P<selfclose>/)?>', re.S)
+ROW_RE = re.compile(r'(\brow\s*=\s*")(\d+)(")')
+ROWS_RE = re.compile(r'(\brows\s*=\s*")(\d+)(")')
+
+
+def fail(msg):
+    sys.stderr.write('错误: %s\n' % msg)
+    sys.exit(1)
+
+
+with io.open(path, encoding='utf-8') as f:
+    text = f.read()
+
+tags = list(TAG_RE.finditer(text))
+
+# The table of the options menu: the first TableLayout of the document is the
+# outer one (the nested ones come later).
+outer = None
+for m in tags:
+    if (m.group('name') == 'TableLayout' and not m.group('close')
+            and not m.group('selfclose')):
+        outer = m
+        break
+if outer is None:
+    fail('%s 里没有 TableLayout' % path)
+
+rows_m = ROWS_RE.search(outer.group('attrs'))
+if not rows_m:
+    fail('%s 的 TableLayout 没有 rows 属性' % path)
+old_rows = int(rows_m.group(2))
+
+# The depth of the nested tables: a cell of the outer table is at depth 1.
+table_depth = 0
+depth_at = {}
+for m in tags:
+    name = m.group('name')
+    if m.group('close'):
+        if name == 'TableLayout':
+            table_depth -= 1
+        continue
+    if m.group('selfclose'):
+        continue
+    if name == 'cell':
+        depth_at[m.start()] = table_depth
+    if name == 'TableLayout':
+        table_depth += 1
+
+# The extent of every cell (the nested ones included).
+stack = []
+spans = []
+for m in tags:
+    if m.group('name') != 'cell':
+        continue
+    if m.group('close'):
+        start, row = stack.pop()
+        spans.append((start, m.end(), row, depth_at[start]))
+    elif not m.group('selfclose'):
+        row_m = ROW_RE.search(m.group('attrs'))
+        if not row_m:
+            fail('%s 里有一个没有 row 属性的 cell' % path)
+        stack.append((m.start(), int(row_m.group(2))))
+
+top = [s for s in spans if s[3] == 1]
+if not top:
+    fail('%s 的选项菜单里没有找到 cell' % path)
+
+
+def new_row(old):
+    """The new number of a row: every deleted row before it shifts it up."""
+    return old - len([d for d in DROP_ROWS if d < old])
+
+
+kept = [s for s in top if s[2] not in DROP_ROWS]
+dropped = [s for s in top if s[2] in DROP_ROWS]
+if not dropped:
+    fail('%s 里没有找到要删掉的行（上游的 options.xml 变了？）' % path)
+
+new_rows = max(new_row(s[2]) for s in kept)
+if new_rows != old_rows - len(DROP_ROWS):
+    fail('%s 的表格有 %d 行，删掉 %d 行之后应该是 %d 行，实际是 %d 行'
+         % (path, old_rows, len(DROP_ROWS), old_rows - len(DROP_ROWS),
+            new_rows))
+
+# The comment in front of a deleted cell goes with it.
+cuts = []
+for start, end, row, depth in dropped:
+    head = text[:start].rstrip()
+    if head.endswith('-->'):
+        c = head.rfind('<!--')
+        if c >= 0:
+            start = c
+    cuts.append((start, end))
+
+# The new number of the rows that are kept.
+renumber = []
+for start, end, row, depth in kept:
+    m = TAG_RE.match(text, start)
+    attrs = m.group('attrs')
+    new_attrs = ROW_RE.sub(
+        lambda mm: mm.group(1) + str(new_row(row)) + mm.group(3), attrs, count=1)
+    if new_attrs == attrs and new_row(row) != row:
+        fail('cannot renumber the row %d' % row)
+    renumber.append((m.start(), m.end(), new_attrs))
+
+# Apply the changes from the back to the front, so that the offsets of the
+# changes that are still to come stay valid.
+edits = [(start, end, '') for start, end in cuts]
+for start, end, new_attrs in renumber:
+    tag = TAG_RE.match(text, start)
+    whole = tag.group(0)
+    edits.append((start, end, whole.replace(tag.group('attrs'), new_attrs, 1)))
+
+out = text
+for start, end, replacement in sorted(edits, reverse=True):
+    out = out[:start] + replacement + out[end:]
+
+# The number of the rows of the table.
+new_outer_attrs = ROWS_RE.sub(
+    lambda mm: mm.group(1) + str(new_rows) + mm.group(3), outer.group('attrs'),
+    count=1)
+new_outer_tag = outer.group(0).replace(outer.group('attrs'), new_outer_attrs, 1)
+out = out[:outer.start()] + new_outer_tag + out[outer.end():]
+
+with io.open(path, 'w', encoding='utf-8') as f:
+    f.write(out)
+
+print('  options.xml: %d 行 -> %d 行（删掉了分辨率 / 全屏 / 语言三行，'
+      '共 %d 个 cell）' % (old_rows, new_rows, len(dropped)))
+PYEOF
+
 # ------------------------------------------------------------ XML 校验 -------
 
 # 校验一个 XML 文件。
@@ -303,23 +470,44 @@ done < <(find "$OUT_DIR/gui" "$OUT_DIR/images" "$OUT_DIR/help" \
               "$OUT_DIR/sounds" "$OUT_DIR/music" -type f -name '*.xml' -print0)
 
 # ------------------------------------------- if-NLS 剥离结果校验 -------------
+#
+# web 版的选项菜单没有语言选择那一行：语言只由外部（宿主页 / 组件属性）
+# 决定。所以两种 NLS 设置下 web 产物里都不该有语言选择的组件（桌面版的
+# data/gui/options.xml 里有，web 产物里没有）。
+#
+# NLS=disabled 时还要检查 <if-NLS> 本身：XSLT 把它整个换成了它的内容。
 
-OPTS="$OUT_DIR/gui/options.xml"
 [ -f "$OPTS" ] || die "缺少 $OPTS"
+for marker in 'LanguagePrev' 'LanguageNext' 'languageParagraph'; do
+  if grep -q -- "$marker" "$OPTS"; then
+    die "web 产物的 options.xml 仍含 '$marker'（语言选择那一行已被删除）"
+  fi
+done
 if [ "$NLS_VALUE" = "disabled" ]; then
-  for marker in 'if-NLS' 'LanguagePrev' 'LanguageNext' 'languageParagraph'; do
-    if grep -q -- "$marker" "$OPTS"; then
-      die "NLS=disabled 但 options.xml 仍含 '$marker'（if-NLS 块未按预期剥离）"
-    fi
-  done
-  nls_note="已剥离（未找到语言选择 UI）"
+  if grep -q -- 'if-NLS' "$OPTS"; then
+    die "NLS=disabled 但 options.xml 仍含 'if-NLS'（if-NLS 块未按预期剥离）"
+  fi
+  nls_note="已剥离（web 版没有语言选择 UI）"
 else
-  for marker in 'LanguagePrev' 'LanguageNext' 'languageParagraph'; do
-    if ! grep -q -- "$marker" "$OPTS"; then
-      die "NLS=enabled 但 options.xml 缺少 '$marker'（if-NLS 块未按预期保留）"
-    fi
-  done
-  nls_note="已保留（语言选择 UI 在位）"
+  nls_note="已剥离（web 版没有语言选择 UI，桌面版才有）"
+fi
+
+# ------------------------------- 选项菜单里被删掉的三行（web 版的校验）--------
+#
+# 分辨率 / 语言 / 全屏这三行在 web 版里不存在了，所以它们的组件不许出现在
+# web 产物里（上游的 data/gui/options.xml 里还有，桌面版要用）。
+#
+# Fullscreen 用组件名（name="Fullscreen"）来查：useFullScreen 是配置项的
+# 名字，不是组件，不能误伤。
+
+for marker in 'ResolutionPrev' 'ResolutionNext' 'resolutionParagraph' \
+              'LanguagePrev' 'LanguageNext' 'languageParagraph'; do
+  if grep -q -- "$marker" "$OPTS"; then
+    die "web 产物的 options.xml 仍含 '$marker'（分辨率/语言/全屏三行已被删除）"
+  fi
+done
+if grep -q -- 'name="Fullscreen"' "$OPTS"; then
+  die "web 产物的 options.xml 仍含 'Fullscreen'（分辨率/语言/全屏三行已被删除）"
 fi
 
 # ------------------------------------------------- 字形覆盖检查（fontTools）---
@@ -340,10 +528,10 @@ fi
 # 判定：
 #   * 不加载 CJK 字体的语言：字符必须全部被 sans.ttf 覆盖，否则是硬错误
 #     （那个字符在屏幕上一定是豆腐块，而 sans.ttf 不会重新子集化）。
-#   * 加载 CJK 字体的语言（zh_*/zh/ja_*/ja）：sans.ttf 没有的字符由 CJK
-#     字体补。如果连 CJK 字体也没有 —— 但完整的源字体有 —— 那只是入库的
-#     子集过时了（scripts/subset-font.py 要重新跑），是警告；只有连完整
-#     的源字体都没有的字符才是硬错误。
+#   * 加载 CJK 字体的语言（zh_*/zh/ja_*/ja/ko_*/ko）：sans.ttf 没有的字符
+#     由 CJK 字体补。如果连 CJK 字体也没有 —— 但完整的源字体有 —— 那只是
+#     入库的子集过时了（scripts/subset-font.py 要重新跑），是警告；只有连
+#     完整的源字体都没有的字符才是硬错误。
 
 python3 - "$DATA_DIR" "$OUT_DIR" <<'PYEOF' || die "字形覆盖检查失败（见上面的输出）"
 import glob, io, os, sys
@@ -393,7 +581,8 @@ def needs_cjk(lang):
     src/lincity-ng/main.cpp).  Only they may use it to fill the gaps of the
     primary font."""
     return (lang == 'zh' or lang.startswith('zh_')
-            or lang == 'ja' or lang.startswith('ja_'))
+            or lang == 'ja' or lang.startswith('ja_')
+            or lang == 'ko' or lang.startswith('ko_'))
 
 
 # The characters of the GUI documents: they are shown in every language.
@@ -555,5 +744,6 @@ echo "XML 校验: $xml_checked 个文件全部通过（$( [ -n "$XMLLINT" ] && e
   echo "XML 跳过: $xml_skipped 个帮助文档解析失败（上游的坏翻译，该主题回退英文）"
 echo "消息目录: $locale_count 个 .po 已转换（$locale_failed 个失败）"
 echo "options.xml if-NLS: $nls_note"
+echo "options.xml: 分辨率 / 语言 / 全屏三行已从 web 产物里删除（桌面版不变）"
 [ "$WRITE_MANIFEST" -eq 1 ] && [ "$HAVE_PYTHON" -eq 1 ] && echo "清单: web/assets/assets.json + web/assets/assets.idx"
 echo

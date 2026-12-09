@@ -342,6 +342,49 @@ EM_JS(int, js_asset_base, (char* buffer, int capacity), {
   return n;
 });
 
+/*
+ * The font of the host page.
+ *
+ * The page that embeds the game can set globalThis.__lincityFont to the
+ * bytes of a font (a Uint8Array or an ArrayBuffer) before the game starts.
+ * The font replaces the Chinese font that is shipped with the game: the
+ * built-in one is then not fetched at all.
+ *
+ * The bytes are copied into a buffer of the caller, so the C++ side never
+ * holds a pointer into the memory of JavaScript.
+ */
+
+/* The number of the bytes of the font of the host page (0 when there is none). */
+EM_JS(int, js_host_font_length, (), {
+  try {
+    var font = globalThis.__lincityFont;
+    if (!font) { return 0; }
+    if (font instanceof Uint8Array) { return font.length; }
+    if (font instanceof ArrayBuffer) { return font.byteLength; }
+    return 0;
+  } catch (e) { return 0; }
+});
+
+/* Copy the bytes of the font of the host page into the buffer of the caller. */
+EM_JS(void, js_host_font_copy, (uint8_t* dst, int cap), {
+  if (cap <= 0) { return; }
+  var heap = (typeof HEAPU8 !== 'undefined' && HEAPU8) ? HEAPU8 : Module.HEAPU8;
+  try {
+    var font = globalThis.__lincityFont;
+    var bytes = null;
+    if (font instanceof Uint8Array) {
+      bytes = font;
+    } else if (font instanceof ArrayBuffer) {
+      bytes = new Uint8Array(font);
+    }
+    if (!bytes) { return; }
+    var n = Math.min(bytes.length, cap);
+    for (var i = 0; i < n; i++) {
+      heap[dst + i] = bytes[i];
+    }
+  } catch (e) { }
+});
+
 /**
  * A string that an EM_JS function has written into the heap.
  *
@@ -400,6 +443,31 @@ assetBaseUrl() {
 }
 
 /**
+ * The bytes of the font of the host page.
+ *
+ * The bytes are empty when the host page does not hand over a font (or when
+ * the bytes are not a font that the game can use).  The built-in Chinese
+ * font is fetched in that case.
+ */
+static std::vector<uint8_t>
+hostFontBytes() {
+  std::vector<uint8_t> bytes;
+  const int length = js_host_font_length();
+  if(length <= 0)
+    return bytes;
+  bytes.resize(static_cast<std::size_t>(length));
+  js_host_font_copy(bytes.data(), length);
+  if(bytes.empty() || !fontManager
+    || !fontManager->isUsableFont(bytes.data(), bytes.size())) {
+    fmt::println(stderr,
+      "warning: the font of the host page is not a font that can be used;"
+      " the font of the game is used instead");
+    return std::vector<uint8_t>();
+  }
+  return bytes;
+}
+
+/**
  * The name of the catalogue of a language.
  *
  * "zh-CN" becomes "zh_CN", a codeset ("zh_CN.UTF-8") and a modifier
@@ -411,6 +479,13 @@ catalogName(const std::string& language) {
   std::string name = i18n::normalizeLanguage(language);
   if(name == "zh")
     name = "zh_CN";
+  else if(name == "zh_TW" || name == "zh_HK" || name == "zh_MO"
+    || name == "zh_Hant") {
+    // The browser reports the traditional Chinese of Taiwan, of Hong Kong
+    // and of Macau (and the script itself): they all use the traditional
+    // characters, so they get the traditional Chinese catalogue.
+    name = "zh_TW";
+  }
   // English is the language of the msgids: no catalogue is needed for it.
   if(name == "en" || name.compare(0, 3, "en_") == 0)
     name = "en";
@@ -420,11 +495,12 @@ catalogName(const std::string& language) {
 /** True when the language needs a font that DejaVu Sans does not have. */
 static bool
 needsCjkFont(const std::string& language) {
-  // Chinese and Japanese: DejaVu Sans has neither the hanzi nor the kana.
-  // The CJK font is a fallback of "sans" and is only fetched for these
-  // languages (see loadLanguage below).
+  // Chinese, Japanese and Korean: DejaVu Sans has neither the hanzi, nor the
+  // kana, nor the hangul.  The CJK font is a fallback of "sans" and is only
+  // fetched for these languages (see loadLanguage below).
   return language == "zh" || language.compare(0, 3, "zh_") == 0
-    || language == "ja" || language.compare(0, 3, "ja_") == 0;
+    || language == "ja" || language.compare(0, 3, "ja_") == 0
+    || language == "ko" || language.compare(0, 3, "ko_") == 0;
 }
 
 /**
@@ -491,6 +567,10 @@ detectLanguage() {
  *
  * The catalogue and the fonts it needs are fetched from the web server.
  * done() runs when everything is there (in the main loop).
+ *
+ * The font of the host page replaces the Chinese font that is shipped with
+ * the game: when the host page hands over a font, the built-in one is not
+ * fetched at all.
  */
 static void
 loadLanguage(const std::string& language, std::function<void()> done) {
@@ -501,9 +581,25 @@ loadLanguage(const std::string& language, std::function<void()> done) {
     && assets::exists(localePath);
   const bool wantCjk = wantCatalog && needsCjkFont(catalog);
 
+  // The font of the host page (if it has one) is used instead of the
+  // built-in Chinese font.
+  std::vector<uint8_t> hostFont;
+  if(wantCjk)
+    hostFont = hostFontBytes();
+
   std::vector<std::string> needed;
   if(wantCatalog) needed.push_back(localePath);
-  if(wantCjk) needed.push_back(kCjkFontPath);
+  if(wantCjk && hostFont.empty()) needed.push_back(kCjkFontPath);
+
+  if(!hostFont.empty()) {
+    // The font is a fallback of the font family of the game (not a second
+    // family): SDL_ttf uses it for the glyphs that DejaVu Sans does not
+    // have.
+    fontManager->setFontData(kCjkFontFamily, hostFont.data(), hostFont.size());
+    fontManager->setFallbackFamily(kCjkFontFamily);
+    fmt::println(stderr,
+      "info: the font of the host page is used for the {} catalogue", catalog);
+  }
 
   if(needed.empty()) {
     i18n::clearCatalog();
@@ -511,7 +607,9 @@ loadLanguage(const std::string& language, std::function<void()> done) {
     return;
   }
 
-  assets::whenAll(needed, [needed, wantCatalog, wantCjk, localePath, done]() {
+  const bool useHostFont = !hostFont.empty();
+  assets::whenAll(needed,
+    [needed, wantCatalog, wantCjk, useHostFont, localePath, done]() {
     if(wantCatalog) {
       const std::vector<uint8_t>* bytes = assets::get(localePath);
       if(bytes) {
@@ -530,7 +628,7 @@ loadLanguage(const std::string& language, std::function<void()> done) {
       // The catalogue copied the strings into its own pool.
       assets::release(localePath);
     }
-    if(wantCjk) {
+    if(wantCjk && !useHostFont) {
       const std::vector<uint8_t>* bytes = assets::get(kCjkFontPath);
       if(bytes) {
         fontManager->setFontData(kCjkFontFamily, bytes->data(), bytes->size());
@@ -695,6 +793,85 @@ font_span_overflow(const char* utf8) {
   const int overflow = surface->h - TTF_GetFontHeight(font);
   SDL_DestroySurface(surface);
   return overflow;
+}
+
+/*
+ * Hand over the bytes of a font while the game is running.
+ *
+ * The font is the fallback of the font family of the game (the same role as
+ * the Chinese font that is shipped with the game): SDL_ttf uses it for the
+ * glyphs that DejaVu Sans does not have.  The vertical metrics of the font
+ * are matched with the ones of the primary font (see FontManager), otherwise
+ * the CJK characters would hang below the line of the Latin text.
+ *
+ * The return value is 0 when the font was accepted, -1 when the bytes are
+ * not a font that can be used and -2 when the game has no font manager yet.
+ */
+extern "C" EMSCRIPTEN_KEEPALIVE int
+font_set_cjk(const uint8_t* data, int len) {
+  if(!fontManager)
+    return -2;
+  if(!data || len <= 0) {
+    fmt::println(stderr, "error: the font of the host page is empty");
+    return -1;
+  }
+  const std::size_t length = static_cast<std::size_t>(len);
+  if(!fontManager->isUsableFont(data, length)) {
+    fmt::println(stderr,
+      "error: the bytes of the host page are not a font that can be used");
+    return -1;
+  }
+  try {
+    fontManager->setFontData(kCjkFontFamily, data, length);
+  }
+  catch(const std::exception& err) {
+    fmt::println(stderr,
+      "error: the font of the host page could not be used: {}", err.what());
+    return -1;
+  }
+  // The fonts that are open already get the fallback as well (and the fonts
+  // that were made from the old bytes are closed and opened again).
+  fontManager->setFallbackFamily(kCjkFontFamily);
+  // The text that is on the screen was rendered with the old font: it has
+  // to be rendered again.
+  if(theMenu)
+    theMenu->requestFontRelayout();
+  return 0;
+}
+
+/*
+ * Switch the language of the game while it is running.
+ *
+ * The catalogue of the language is fetched from the web server and swapped
+ * in when it arrives.  The GUI is parsed again afterwards: the text of the
+ * GUI documents is translated while they are parsed (see
+ * src/gui/Paragraph.cpp), so a rebuild is needed to see the new language.
+ *
+ * "autodetect" asks the browser for its language.
+ *
+ * The return value is 0 when the language was accepted and -1 when there was
+ * no language at all.
+ */
+extern "C" EMSCRIPTEN_KEEPALIVE int
+language_set(const char* lang) {
+  if(!lang) {
+    fmt::println(stderr, "error: there is no language to switch to");
+    return -1;
+  }
+  // "autodetect" asks the browser for its language (the same as in the
+  // options menu of the game).
+  const std::string name = (std::string(lang) == "autodetect")
+    ? catalogName(browserLanguage()) : std::string(lang);
+  // The options menu of the game shows the language that is in use.
+  getConfig()->language.trySet(name);
+  setLang(name, []() {
+    // The GUI must not be rebuilt in the middle of the event dispatch of the
+    // menu: the rebuild happens at the beginning of the next frame (see
+    // MainMenu::frame()).
+    if(theMenu)
+      theMenu->requestGuiRebuild();
+  });
+  return 0;
 }
 
 /*

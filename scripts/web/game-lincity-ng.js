@@ -33,6 +33,16 @@
  * The element loads the emscripten script (lincity-ng.js) of the directory of
  * this script itself, starts the game and puts the canvas into the element.
  *
+ * Two things belong to the game and are done by the element, so that an
+ * embedding page does not have to know about them:
+ *
+ *   * the game is saved when the page is hidden or closed (visibilitychange,
+ *     pagehide, beforeunload): the running game is written into the user data
+ *     directory and the directory is synchronised with IndexedDB;
+ *   * the right mouse button belongs to the game: the context menu of the
+ *     browser is suppressed on the canvas (the menu would swallow the release
+ *     of the button), the rest of the page keeps its own context menu.
+ *
  * Attributes:
  *
  *   width    the width of the game in pixels   (default: 1024)
@@ -42,11 +52,20 @@
  *   base     the directory the game is loaded from.  It may be an absolute
  *            URL or a path relative to the page.  (default: the directory of
  *            this script)
+ *   font-locked      when the attribute is set, the font of the game cannot
+ *                    be changed while the game is running (default: not set)
+ *   language-locked  when the attribute is set, the language of the game
+ *                    cannot be changed while the game is running
+ *                    (default: not set)
  *
  * The width and the height can be changed while the game is running (the
  * attributes or setSize()): the game resizes the canvas of the page and
  * lays its interface out again.  The canvas must not have a fixed CSS size
  * in that case -- see the note about the styles below.
+ *
+ * The attributes font-locked and language-locked are the reflections of the
+ * properties fontLocked and languageLocked: the attribute is set to an
+ * empty string when the property is true and removed when it is false.
  *
  * Properties and methods:
  *
@@ -55,6 +74,18 @@
  *                      not be started)
  *   setSize(w, h)      change the size of the game while it is running (the
  *                      width and the height attributes are changed as well)
+ *   setFont(font)      give the game a font of its own (see the section
+ *                      about the font below)
+ *   setLanguage(lang)  change the language of the game (see the section
+ *                      about the language below)
+ *   getModule()        the emscripten module of the game (or null when the
+ *                      game has not been started).  An ordinary page does
+ *                      not need it: it is only for a page that wants to
+ *                      call the exported functions of the module itself.
+ *   fontLocked         when it is true, the font cannot be changed while
+ *                      the game is running (the attribute font-locked)
+ *   languageLocked     when it is true, the language cannot be changed while
+ *                      the game is running (the attribute language-locked)
  *   listSaves()        the files of /userdata: [{name, bytes, mtime}]
  *   exportSave(name)   the content of a file as a Blob (byte for byte the
  *                      file in /userdata, so the desktop version of
@@ -73,17 +104,60 @@
  *
  * Events:
  *
- *   ready           the main menu is interactive (detail: {language})
- *   saves-changed   the list of the savegames changed (detail: the list)
- *   progress        the progress of the asset fetcher
- *                   (detail: {loaded, failed, pending, percent})
- *   error           something went wrong (detail: the error)
+ *   ready             the main menu is interactive (detail: {language})
+ *   saves-changed     the list of the savegames changed (detail: the list)
+ *   progress          the progress of the asset fetcher
+ *                     (detail: {loaded, failed, pending, percent})
+ *   font-changed      the font of the game was replaced (before the start:
+ *                     the font was taken for the start)
+ *                     (detail: {bytes, source})
+ *   language-changed  the language of the game was changed (before the
+ *                     start: the language was taken for the start)
+ *                     (detail: {language})
+ *   lock-changed      one of the two locks was changed
+ *                     (detail: {fontLocked, languageLocked})
+ *   error             something went wrong (detail: the error)
  *
  * When the game cannot be started, the promise "whenReady" is rejected and
  * the property "error" of the element holds the error.  Those two are the
  * reliable ways to notice the failure: the "error" event is only for a page
  * that has already installed its listener (the error can happen while the
  * element is upgraded, that is: while the script of this file is loaded).
+ *
+ * ---------------------------------------------------------------------------
+ * The font and the language
+ * ---------------------------------------------------------------------------
+ *
+ * The game needs a CJK font for the Chinese and the Japanese text.  The
+ * built-in font is a part of the assets and is fetched when the game starts
+ * (about one megabyte).  A page that has its own font (a web font of the
+ * page, a font of the system) can hand that font to the game instead:
+ *
+ *   game.setFont(font)  the font of the game.  The font can be an
+ *                       ArrayBuffer, a TypedArray, a Blob or a File.  Before
+ *                       the game is started the font is used when the game
+ *                       starts (the built-in font is then not fetched at
+ *                       all); while the game is running the font is
+ *                       replaced at once and the interface is laid out
+ *                       again.  The method returns the element -- or a
+ *                       promise of the element when a Blob or a File was
+ *                       given (their bytes have to be read first).
+ *
+ * The bytes must be a font file that the game can open: a .ttf or a .otf.
+ * The web fonts of a page (.woff or .woff2) cannot be used -- the game
+ * needs the bytes of the font file itself.
+ *
+ *   game.setLanguage(lang)  the language of the game ("de", "zh_CN", "en",
+ *                       "autodetect").  The lang attribute is changed as
+ *                       well, so that the element and the game always show
+ *                       the same language.
+ *
+ * The properties fontLocked and languageLocked forbid the changes of the
+ * font and of the language while the game is running: setFont() and
+ * setLanguage() throw an error and a change of the lang attribute is
+ * ignored (with a warning in the console).  The locks only apply while the
+ * game is running: the lang attribute and a font that is set before the
+ * start are always used as the initial values of the game.
  *
  * ---------------------------------------------------------------------------
  * Only one instance
@@ -137,6 +211,17 @@
   var DEFAULT_BASE = directoryOf(SCRIPT_SRC) ||
                      directoryOf(document.baseURI) ||
                      './';
+
+  // A Blob or a File (a File is a Blob).  A Blob of another window (an
+  // iframe) is not an instance of Blob, so the properties are checked as
+  // well.
+  function isBlobLike(value) {
+    if (!value || typeof value !== 'object') { return false; }
+    if (typeof Blob !== 'undefined' && value instanceof Blob) { return true; }
+    return typeof value.arrayBuffer === 'function' &&
+           typeof value.slice === 'function' &&
+           typeof value.size === 'number';
+  }
 
   // =========================================================================
   // The shared logic of the user data directory
@@ -1022,6 +1107,7 @@
         this._fill = null;
         this._text = null;
         this._module = null;
+        this._moduleArg = null;
         this._started = false;
         this._failed = false;
         this._ready = false;
@@ -1030,6 +1116,10 @@
         this._hideTimer = 0;
         this._unsubscribe = null;
         this._resizePending = false;
+        this._fontBytes = null;     // the font of the host (before the start)
+        this._currentLanguage = null;   // the language of the game (while it
+                                        // is running)
+        this._globalsSet = false;   // the game has read the global variables
         var self = this;
         this._readyPromise = new Promise(function (resolve, reject) {
           self._resolveReady = resolve;
@@ -1041,7 +1131,8 @@
       }
 
       static get observedAttributes() {
-        return ['width', 'height', 'lang', 'base'];
+        return ['width', 'height', 'lang', 'base',
+                'font-locked', 'language-locked'];
       }
 
       attributeChangedCallback(name, oldValue, newValue) {
@@ -1056,6 +1147,18 @@
           if (this._canvas) {
             this._canvas.setAttribute(name, String(this._size(name)));
           }
+          return;
+        }
+        if (name === 'lang') {
+          this._onLanguageAttribute(newValue);
+          return;
+        }
+        if (name === 'font-locked' || name === 'language-locked') {
+          // One of the two locks was changed.
+          this._dispatch('lock-changed', {
+            fontLocked: this.fontLocked,
+            languageLocked: this.languageLocked
+          });
           return;
         }
         if (this._started) {
@@ -1083,6 +1186,7 @@
         try {
           this._buildDom();
           this._installAssetHooks();
+          this._installSaveOnHide();
           this._unsubscribe = global.LinCityUserData.onChange(function (list) {
             self._dispatch('saves-changed', list);
           });
@@ -1142,6 +1246,286 @@
 
       getLanguage() {
         return global.__lincityLanguage;
+      }
+
+      /**
+       * The emscripten module of the game (or null when the game has not
+       * been started).
+       *
+       * An ordinary page does not need it: it is only for a page that wants
+       * to call the exported functions of the module itself (the functions
+       * with EMSCRIPTEN_KEEPALIVE are on the module: module._font_set_cjk
+       * and so on).
+       */
+      getModule() {
+        return this._module || null;
+      }
+
+      /**
+       * When it is true, the font of the game cannot be changed while the
+       * game is running (the attribute font-locked).
+       *
+       * The lock only applies while the game is running: a font that is set
+       * before the start is the initial font of the game.
+       */
+      get fontLocked() {
+        return this._boolAttribute('font-locked');
+      }
+
+      set fontLocked(value) {
+        this._setBoolAttribute('font-locked', value);
+      }
+
+      /**
+       * When it is true, the language of the game cannot be changed while
+       * the game is running (the attribute language-locked).
+       *
+       * The lock only applies while the game is running: the lang attribute
+       * is the initial language of the game.
+       */
+      get languageLocked() {
+        return this._boolAttribute('language-locked');
+      }
+
+      set languageLocked(value) {
+        this._setBoolAttribute('language-locked', value);
+      }
+
+      /**
+       * Give the game a font of its own.
+       *
+       * The game needs a CJK font for the Chinese and the Japanese text.
+       * The built-in font is a part of the assets and is fetched when the
+       * game starts (about one megabyte).  When the page gives the game a
+       * font, the built-in one is not fetched at all.
+       *
+       * The font can be an ArrayBuffer, a TypedArray, a Blob or a File.
+       * Before the game is started the font is used when the game starts;
+       * while the game is running the font is replaced at once and the
+       * interface is laid out again.
+       *
+       * The method returns the element -- or a promise of the element when a
+       * Blob or a File was given (the bytes of those have to be read
+       * first).
+       */
+      setFont(font) {
+        if (this.fontLocked && this._isRunning()) {
+          throw new Error('<game-lincity-ng>: the font cannot be changed ' +
+            '(font-locked)');
+        }
+        if (font instanceof ArrayBuffer ||
+            Object.prototype.toString.call(font) === '[object ArrayBuffer]') {
+          return this._setFontBytes(new Uint8Array(font));
+        }
+        if (ArrayBuffer.isView(font)) {
+          // The bytes are copied: the caller may reuse its buffer.
+          return this._setFontBytes(new Uint8Array(
+            font.buffer, font.byteOffset, font.byteLength).slice());
+        }
+        if (isBlobLike(font)) {
+          var self = this;
+          return Promise.resolve(font.arrayBuffer()).then(function (buffer) {
+            return self._setFontBytes(new Uint8Array(buffer));
+          }, function (err) {
+            throw new Error('<game-lincity-ng>: the font could not be ' +
+              'read: ' + err);
+          });
+        }
+        throw new Error('<game-lincity-ng>: the font must be an ArrayBuffer, ' +
+          'a TypedArray, a Blob or a File');
+      }
+
+      /**
+       * Change the language of the game while it is running.
+       *
+       * The lang attribute is changed as well, so that the element and the
+       * game always show the same language.  Before the game is started the
+       * language is the initial value of the game.
+       */
+      setLanguage(lang) {
+        if (this.languageLocked && this._isRunning()) {
+          throw new Error('<game-lincity-ng>: the language cannot be ' +
+            'changed (language-locked)');
+        }
+        if (typeof lang !== 'string' || !lang.trim()) {
+          throw new Error('<game-lincity-ng>: the language must be a ' +
+            'non-empty string');
+        }
+        var value = lang.trim();
+        if (!this._isRunning()) {
+          // The game has not been started yet: the language is the initial
+          // value of the game (the attribute is read when it starts).
+          this._currentLanguage = value;
+          global.__lincityLanguage = value;
+          this.setAttribute('lang', value);
+          this._dispatch('language-changed', { language: value });
+          return this;
+        }
+        this._switchLanguage(value);
+        this.setAttribute('lang', value);
+        this._dispatch('language-changed', { language: value });
+        return this;
+      }
+
+      /**
+       * The font of the game (when the game is running).
+       *
+       * The bytes are copied into the memory of the game and the game is
+       * told about them.  A return code of -1 means that the bytes are not
+       * a font the game can use, -2 that the game has no font manager.
+       */
+      _setFontBytes(bytes) {
+        if (!bytes || !bytes.length) {
+          throw new Error('<game-lincity-ng>: the font is empty');
+        }
+        if (!this._isRunning()) {
+          // The game has not been started yet: the font is used when it
+          // starts.  The built-in font of the game is not fetched then.
+          this._fontBytes = bytes;
+          global.__lincityFont = bytes;
+          this._dispatch('font-changed', {
+            bytes: bytes.length,
+            source: 'host'
+          });
+          return this;
+        }
+        var mod = this._module;
+        if (typeof mod._font_set_cjk !== 'function') {
+          var missing = new Error('<game-lincity-ng>: the game does not ' +
+            'export the function that changes the font');
+          console.warn('[game-lincity-ng] ' + missing.message);
+          throw missing;
+        }
+        if (typeof mod._malloc !== 'function' ||
+            typeof mod._free !== 'function' ||
+            !mod.HEAPU8) {
+          var noMemory = new Error('<game-lincity-ng>: the memory of the ' +
+            'game cannot be written to');
+          console.warn('[game-lincity-ng] ' + noMemory.message);
+          throw noMemory;
+        }
+        var ptr = 0;
+        var code = -1;
+        try {
+          ptr = mod._malloc(bytes.length);
+          if (!ptr) {
+            throw new Error('<game-lincity-ng>: the memory of the game is ' +
+              'full');
+          }
+          // The memory can grow in the malloc above: the view on the heap
+          // has to be read again.
+          mod.HEAPU8.set(bytes, ptr);
+          code = mod._font_set_cjk(ptr, bytes.length);
+        } finally {
+          if (ptr) {
+            try { mod._free(ptr); } catch (e) { /* ignore */ }
+          }
+        }
+        if (code !== 0) {
+          var reason = (code === -1)
+            ? 'the bytes are not a font the game can use'
+            : (code === -2
+                ? 'the game has no font manager'
+                : 'the game refused the font (error ' + code + ')');
+          var refused = new Error('<game-lincity-ng>: the font was not ' +
+            'changed: ' + reason);
+          console.warn('[game-lincity-ng] ' + refused.message);
+          throw refused;
+        }
+        this._dispatch('font-changed', {
+          bytes: bytes.length,
+          source: 'host'
+        });
+        return this;
+      }
+
+      /**
+       * Tell the game about a new language (the game is running).
+       */
+      _switchLanguage(value) {
+        var mod = this._module;
+        if (typeof mod._language_set !== 'function') {
+          var missing = new Error('<game-lincity-ng>: the game does not ' +
+            'export the function that changes the language');
+          console.warn('[game-lincity-ng] ' + missing.message);
+          throw missing;
+        }
+        if (typeof mod.stringToNewUTF8 !== 'function' ||
+            typeof mod._free !== 'function') {
+          var noMemory = new Error('<game-lincity-ng>: the memory of the ' +
+            'game cannot be written to');
+          console.warn('[game-lincity-ng] ' + noMemory.message);
+          throw noMemory;
+        }
+        var ptr = 0;
+        var code = -1;
+        try {
+          ptr = mod.stringToNewUTF8(value);
+          code = mod._language_set(ptr);
+        } finally {
+          if (ptr) {
+            try { mod._free(ptr); } catch (e) { /* ignore */ }
+          }
+        }
+        if (code !== 0) {
+          var refused = new Error('<game-lincity-ng>: the language was not ' +
+            'changed (error ' + code + ')');
+          console.warn('[game-lincity-ng] ' + refused.message);
+          throw refused;
+        }
+        this._currentLanguage = value;
+        global.__lincityLanguage = value;
+      }
+
+      /**
+       * The lang attribute was changed while the game is running.
+       *
+       * The game is told about the new language -- unless the language is
+       * locked.  A change that the game refuses is undone: the attribute
+       * and the game must show the same language.
+       */
+      _onLanguageAttribute(newValue) {
+        var value = (newValue && newValue.trim()) ? newValue.trim()
+                                                   : 'autodetect';
+        if (!this._started) {
+          // The initial value of the game (it is read when the game starts).
+          return;
+        }
+        if (!this._isRunning()) {
+          if (this._globalsSet) {
+            // The game is still starting: it looks for its language when it
+            // reads the global variable, so the new language is used.
+            this._currentLanguage = value;
+            global.__lincityLanguage = value;
+          }
+          return;
+        }
+        if (value === this._currentLanguage) { return; }
+        if (this.languageLocked) {
+          console.warn('[game-lincity-ng] the language cannot be changed ' +
+            '(language-locked)');
+          this._revertLanguage();
+          return;
+        }
+        try {
+          this._switchLanguage(value);
+        } catch (e) {
+          console.warn('[game-lincity-ng] ' +
+            (e && e.message ? e.message : e));
+          this._revertLanguage();
+          return;
+        }
+        this._dispatch('language-changed', { language: value });
+      }
+
+      // Puts the old language back into the attribute: the element and the
+      // game must show the same language.  The attribute callback does not
+      // change the language again (it is the language of the game now).
+      _revertLanguage() {
+        var value = this._currentLanguage;
+        if (!value) { return; }
+        if (this.getAttribute('lang') === value) { return; }
+        this.setAttribute('lang', value);
       }
 
       /**
@@ -1222,6 +1606,42 @@
 
       _hasModule() {
         return !!(this._module && this._module.FS) && !this._failed;
+      }
+
+      // The game is running: its exported functions can be called.
+      _isRunning() {
+        return this._hasModule();
+      }
+
+      // A boolean attribute: it is set (to an empty string) when the value
+      // is true and removed when it is false.  The value "false" (and "0")
+      // means false as well, so that a page can write font-locked="false".
+      _boolAttribute(name) {
+        var value = this.getAttribute(name);
+        if (value === null) { return false; }
+        value = value.trim().toLowerCase();
+        if (value === '' || value === 'true' || value === '1' ||
+            value === 'yes') {
+          return true;
+        }
+        if (value === 'false' || value === '0' || value === 'no') {
+          return false;
+        }
+        return true;
+      }
+
+      _setBoolAttribute(name, value) {
+        var on = !(value === false || value === 0 || value === 'false' ||
+                   value === '0' || value === null || value === undefined);
+        if (on) {
+          if (this.getAttribute(name) === null) {
+            this.setAttribute(name, '');
+          }
+        } else {
+          if (this.getAttribute(name) !== null) {
+            this.removeAttribute(name);
+          }
+        }
       }
 
       _requireModule(what) {
@@ -1309,6 +1729,22 @@
         this._overlay = overlay;
         this._fill = fill;
         this._text = text;
+
+        // The right mouse button belongs to the game.
+        //
+        // LinCity-NG uses the right button (in the game view it shows the
+        // information about the tile under the cursor).  The browser opens
+        // its context menu on the very same event and then grabs the mouse:
+        // the release of the button never reaches the page, so the game sees
+        // a press that is never released and no complete click.
+        //
+        // Suppressing the menu does not swallow the click: "contextmenu" is a
+        // separate event, the pointerdown/pointerup that SDL3 listens to are
+        // still delivered.  Only the canvas is affected; the rest of the page
+        // keeps the normal context menu of the browser.
+        canvas.addEventListener('contextmenu', function (ev) {
+          ev.preventDefault();
+        });
       }
 
       // The game reports the progress of the asset fetcher through these
@@ -1324,6 +1760,37 @@
         global.__lincityAssetsBusy = function (label) {
           self._onAssetsBusy(label);
         };
+      }
+
+      /**
+       * The game saves itself when the page is hidden or closed.
+       *
+       * The running game is written into the file system of the module and
+       * the file system is synchronised with IndexedDB.  A page that embeds
+       * the component does not have to do anything for that: the listeners
+       * are installed here, because the save belongs to the game, not to the
+       * page around it.
+       */
+      _installSaveOnHide() {
+        var flush = function () {
+          try {
+            var promise = global.LinCityUserData.flush();
+            if (promise && typeof promise.catch === 'function') {
+              promise.catch(function (e) {
+                console.warn('[game-lincity-ng] the savegames could not be ' +
+                  'written: ' + e);
+              });
+            }
+          } catch (e) {
+            console.warn('[game-lincity-ng] the savegames could not be ' +
+              'written: ' + e);
+          }
+        };
+        document.addEventListener('visibilitychange', function () {
+          if (document.hidden) { flush(); }
+        });
+        window.addEventListener('pagehide', flush);
+        window.addEventListener('beforeunload', flush);
       }
 
       _onAssetsUpdate(stats) {
@@ -1430,10 +1897,17 @@
             'export a factory function (window.LinCityNGModule)');
         }
 
-        // The game reads these three variables when it starts.
+        // The game reads these four variables when it starts.
         global.__lincityCanvasSelector = '#' + this._canvasId;
-        global.__lincityLanguage = this._language();
+        this._currentLanguage = this._language();
+        global.__lincityLanguage = this._currentLanguage;
         global.__lincityAssetBase = base + 'assets/';
+        if (this._fontBytes && this._fontBytes.length) {
+          // The font of the host replaces the built-in CJK font of the game:
+          // the built-in one is not fetched at all then.
+          global.__lincityFont = new Uint8Array(this._fontBytes);
+        }
+        this._globalsSet = true;
 
         var moduleArg = {
           // The arguments of the program: emscripten puts the name of the
@@ -1447,7 +1921,7 @@
             // closure variable is the module itself.  Emscripten calls the
             // hook with the module as its first argument (libcore.js:
             // "callbacks.shift()(Module)"), so the argument is used first.
-            var m = mod || self._module || moduleArg;
+            var m = mod || self._module || self._moduleArg || moduleArg;
             if (!m || !m.FS) { m = global.Module || m; }
             try {
               global.LinCityUserData.setupUserDataModule(m);
@@ -1458,7 +1932,7 @@
           }]
         };
 
-        this._module = moduleArg;
+        this._moduleArg = moduleArg;
         var mod = await factory(moduleArg);
         this._module = mod || moduleArg;
         global.LinCityUserData.attachModule(this._module);

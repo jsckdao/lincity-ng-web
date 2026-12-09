@@ -33,6 +33,20 @@ otherwise hang below the line box of "sans" and be clipped at the bottom.
 
 The script needs fontTools (pip install fonttools).  It has no other
 dependency.
+
+Which source font to use
+------------------------
+Use the **Pan-CJK** font, not a region subset of it:
+
+    https://github.com/notofonts/noto-cjk/raw/main/Sans/OTF/SimplifiedChinese/NotoSansCJKsc-Regular.otf
+
+`Sans/SubsetOTF/SC/NotoSansSC-Regular.otf` (8.3 MB) has the traditional
+Chinese characters and the kana, but **no Hangul at all**, so the Korean
+catalogue could not be covered with it.  The Pan-CJK font (16.4 MB, 44810
+code points) has everything: Simplified Chinese, Traditional Chinese, kana
+and Hangul.  The subset keeps the glyphs of the Simplified Chinese default,
+which is what the game shows for every language (it has one CJK fallback
+font, not one per language).
 """
 import argparse
 import io
@@ -108,6 +122,11 @@ def main(argv=None):
                              'times, e.g. --help-dir data/help/zh_CN)')
     parser.add_argument('--gb2312-level1', action='store_true',
                         help='include the GB2312 level-1 character set')
+    parser.add_argument('--all-layout-features', action='store_true',
+                        help='keep every OpenType layout feature (the default '
+                             'keeps none: they are not used by the game and '
+                             'they pull all the alternates of a CJK font into '
+                             'the subset)')
     parser.add_argument('--no-ascii', action='store_true',
                         help='do not add printable ASCII')
     args = parser.parse_args(argv)
@@ -137,7 +156,14 @@ def main(argv=None):
     dropped = sorted(c for c in chars if ord(c) not in cmap and ord(c) > 0x7f)
 
     options = subset.Options()
-    options.layout_features = ['*']
+    # No layout features: the font is only the fallback of "sans" for the CJK
+    # glyphs, so none of the features of a CJK font are used.  Keeping them
+    # ('*') pulls every alternate of every character into the subset through
+    # the GSUB closure (8768 glyphs for 4663 code points instead of 4664, and
+    # 1.78 MB instead of 0.85 MB), and the game would never apply them: it
+    # shapes no vertical text, and the locale variants (locl) need a language
+    # tag that is never set.
+    options.layout_features = ['*'] if args.all_layout_features else []
     options.name_IDs = ['*']        # keep the copyright and licence records
     options.name_languages = ['*']
     options.notdef_outline = True

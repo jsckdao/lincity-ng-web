@@ -21,7 +21,7 @@
 
 
 set(LINGUAS
-  ca cs da de el es fr gd gl hu ja nl pl pt_BR ru sv tr zh_CN
+  ca cs da de el es fr gd gl hu ja ko nl pl pt_BR ru sv tr zh_CN zh_TW
 )
 
 if(DEFINED ENV{LINGUAS})

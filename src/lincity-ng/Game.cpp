@@ -472,6 +472,25 @@ Game::getStatusParagraph() const {
   return *statusParagraph;
 }
 
+void
+Game::relayoutForFonts() {
+  // The function is called from the host page (through JavaScript), so it
+  // must not throw: a missing GUI is not an error, there is simply nothing
+  // to render again.
+  Desktop* desktop = gui ? dynamic_cast<Desktop*> (gui.get()) : nullptr;
+  if(!desktop)
+    return;
+  // The text of the game is rendered into surfaces when it is drawn.  A new
+  // font means that all of it has to be rendered again: the paragraphs
+  // render their text again when they are laid out again.
+  desktop->reLayoutDeep();
+  // The labels of the economy graph are textures: they were rendered with
+  // the font that was loaded when they were created.  resize() creates them
+  // again (the size is ignored: the graph has a size of its own).
+  if(economygraph)
+    economygraph->resize(economygraph->getWidth(), economygraph->getHeight());
+}
+
 
 void
 Game::init() {

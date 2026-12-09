@@ -1,0 +1,2169 @@
+# LinCity-NG message catalogue for Korean (ko).
+#
+# This catalogue was produced by scripts/translate-catalog.py: every msgstr
+# is a machine translation and has NOT been reviewed by a human yet.
+# MT: machine translated (2026-12-09), please review.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: lincity-ng 2.15.0\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-08 14:16+0800\n"
+"PO-Revision-Date: 2026-12-09 12:00+0800\n"
+"Last-Translator: LinCity-NG Web Port <webport@localhost>\n"
+"Language-Team: LinCity-NG Web Port\n"
+"Language: ko\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/ButtonPanel.cpp:341 src/lincity-ng/ButtonPanel.cpp:349
+msgid "requires"
+msgstr "필요"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/ButtonPanel.cpp:344
+msgid "tech level"
+msgstr "기술 수준"
+
+#. MT: machine translated (2026-12-09), please review.
+msgid "$"
+msgstr "$"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/ButtonPanel.cpp:368
+msgid "Query Tool"
+msgstr "정보 도구"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/ButtonPanel.cpp:373
+msgid ": 50 tenants, low birthrate, high deathrate"
+msgstr ": 세입자 50명, 낮은 출생률, 높은 사망률"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/ButtonPanel.cpp:376
+msgid ": 100 tenants, high birthrate, low deathrate"
+msgstr ": 세입자 100명, 높은 출생률, 낮은 사망률"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/ButtonPanel.cpp:379
+msgid ": 200 tenants, high birthrate, high deathrate"
+msgstr ": 세입자 200명, 높은 출생률, 높은 사망률"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/ButtonPanel.cpp:382
+msgid ": 100 tenants, low birthrate, high deathrate"
+msgstr ": 세입자 100명, 낮은 출생률, 높은 사망률"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/ButtonPanel.cpp:385
+msgid ": 200 tenants, high birthrate, low deathrate"
+msgstr ": 세입자 200명, 높은 출생률, 낮은 사망률"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/ButtonPanel.cpp:388
+msgid ": 400 tenants, high birthrate, high deathrate"
+msgstr ": 세입자 400명, 높은 출생률, 높은 사망률"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/ButtonPanel.cpp:393 src/lincity-ng/GameView.cpp:1500
+msgid "Bulldozer"
+msgstr "철거기"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/ButtonPanel.cpp:395
+msgid "Evacuate"
+msgstr "대피시키기"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/ButtonPanel.cpp:397 src/lincity/commodities.cpp:47
+#: src/lincity/modules/tile.cpp:34 src/lincity/modules/tile.cpp:35
+msgid "Water"
+msgstr "물"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/ButtonPanel.cpp:401
+msgid "Click right for help."
+msgstr "도움말을 보려면 우클릭하세요."
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Config.cpp:412
+msgid "show version and exit"
+msgstr "버전 표시 후 종료"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Config.cpp:413
+msgid "show this text and exit"
+msgstr "이 도움말 표시 후 종료"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Config.cpp:414
+msgid "use OpenGL"
+msgstr "OpenGL 사용"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Config.cpp:415
+msgid "use SDL"
+msgstr "SDL 사용"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Config.cpp:416
+msgid "<width>x<height>"
+msgstr "<width>x<height>"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Config.cpp:417
+msgid "specify screensize (eg. -S 1024x768)"
+msgstr "화면 크기 지정 (예: -S 1024x768)"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Config.cpp:418
+msgid "run in window"
+msgstr "창 모드로 실행"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Config.cpp:419
+msgid "run fullscreen"
+msgstr "전체 화면으로 실행"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Config.cpp:420
+msgid "mute audio"
+msgstr "오디오 음소거"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Config.cpp:421
+msgid "<file>"
+msgstr "<file>"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Config.cpp:421
+msgid "configuration file location"
+msgstr "설정 파일 위치"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Config.cpp:422 src/lincity-ng/Config.cpp:423
+msgid "<dir>"
+msgstr "<dir>"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Config.cpp:422
+msgid "app data location"
+msgstr "앱 데이터 위치"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Config.cpp:423
+msgid "user data location"
+msgstr "사용자 데이터 위치"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:200
+msgid "Launchsite"
+msgstr "발사장"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:305
+msgid "Game statistics from LinCity-NG Version"
+msgstr "LinCity-NG 버전 게임 통계"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:308
+msgid "Initial loaded scene"
+msgstr "처음 불러온 장면"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:312
+msgid "Economy is sustainable"
+msgstr "지속 가능한 경제"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:316 src/lincity-ng/Mps.cpp:477
+msgid "Population"
+msgstr "인구"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:317
+msgid "of which"
+msgstr "그중"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:317
+msgid "are not housed"
+msgstr "주거하지 못하는 인구"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:320
+msgid "Max population"
+msgstr "최대 인구"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:321
+msgid "Number evacuated"
+msgstr "대피한 사람 수"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:322
+msgid "Total births"
+msgstr "총 출생자 수"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:325
+msgid "Date"
+msgstr "날짜"
+
+#. MT: machine translated (2026-12-09), please review.
+msgid "Money"
+msgstr "돈"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:327
+msgid "Tech-level"
+msgstr "기술 수준"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:331
+msgid "Deaths by starvation"
+msgstr "굶주림으로 인한 사망"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:332 src/lincity-ng/Dialog.cpp:336
+#: src/lincity-ng/Dialog.cpp:340
+msgid "History"
+msgstr "역사"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:335
+msgid "Deaths from pollution"
+msgstr "오염으로 인한 사망"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:339
+msgid "Years of unemployment"
+msgstr "실업 기간"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:343
+msgid "Rockets launched"
+msgstr "발사된 로켓 수"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:344
+msgid "Successful launches"
+msgstr "성공한 발사 수"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:352 src/lincity/modules/residence.cpp:43
+#: src/lincity/modules/residence.cpp:58 src/lincity/modules/residence.cpp:73
+#: src/lincity/modules/residence.cpp:88 src/lincity/modules/residence.cpp:103
+#: src/lincity/modules/residence.cpp:118
+msgid "Residences"
+msgstr "주거지"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:359 src/lincity/modules/market.cpp:50
+msgid "Markets"
+msgstr "시장"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:360 src/lincity/modules/organic_farm.cpp:44
+msgid "Farms"
+msgstr "농장"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:362
+msgid "Water wells"
+msgstr "우물"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:363 src/lincity/modules/windmill.cpp:45
+msgid "Windmills"
+msgstr "풍력발전소"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:370 src/lincity/modules/monument.cpp:43
+msgid "Monuments"
+msgstr "기념물"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:371 src/lincity-ng/Mps.cpp:463
+msgid "Schools"
+msgstr "학교"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:372 src/lincity/modules/university.cpp:41
+msgid "Universities"
+msgstr "대학교"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:374
+msgid "Fire stations"
+msgstr "소방서"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:375 src/lincity/modules/parkland.cpp:38
+msgid "Parks"
+msgstr "공원"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:378
+msgid "Sports fields"
+msgstr "운동장"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:380
+msgid "Health centres"
+msgstr "보건소"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:381
+msgid "Tips"
+msgstr "폐기물 매립장"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:382 src/lincity-ng/Mps.cpp:484
+msgid "Shanties"
+msgstr "빈민가"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:388
+msgid "Wind powers"
+msgstr "풍력"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:389
+msgid "Coal powers"
+msgstr "화력"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:390
+msgid "Solar powers"
+msgstr "태양광"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:392
+msgid "Substations"
+msgstr "변전소"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:393
+msgid "Power lines"
+msgstr "송전선"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:394 src/lincity/modules/port.cpp:42
+msgid "Ports"
+msgstr "항구"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:396 src/lincity/modules/track_road_rail.cpp:49
+msgid "Tracks"
+msgstr "선로"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:399 src/lincity/modules/track_road_rail.cpp:81
+msgid "Roads"
+msgstr "도로"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:402 src/lincity/modules/track_road_rail.cpp:112
+msgid "Rail"
+msgstr "철도"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:410 src/lincity/modules/pottery.cpp:41
+msgid "Potteries"
+msgstr "도기 공장"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:411 src/lincity/modules/blacksmith.cpp:41
+msgid "Blacksmiths"
+msgstr "대장장이"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:412
+msgid "Mills"
+msgstr "제분소"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:414
+msgid "Light inds"
+msgstr "경공업"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:415
+msgid "Heavy inds"
+msgstr "중공업"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:416
+msgid "Recyclers"
+msgstr "재활용 센터"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:418
+msgid "Coal mines"
+msgstr "탄광"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:419
+msgid "Ore mines"
+msgstr "광산"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:420 src/lincity/modules/commune.cpp:43
+#: src/lincity/modules/tile.cpp:111
+msgid "Forests"
+msgstr "숲"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:576 src/lincity/modules/market.cpp:49
+msgid "Market"
+msgstr "시장"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:645 src/lincity/modules/port.cpp:41
+msgid "Port"
+msgstr "항구"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/EconomyGraph.cpp:121
+msgid "Mining"
+msgstr "채굴"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/EconomyGraph.cpp:122
+msgid "Trade"
+msgstr "무역"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/EconomyGraph.cpp:124
+msgid "Popul"
+msgstr "인구"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/EconomyGraph.cpp:125
+msgid "Techn"
+msgstr "기술"
+
+#. MT: machine translated (2026-12-09), please review.
+msgid "Fire"
+msgstr "화재"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/EconomyGraph.cpp:127
+msgid "Economy Overview:"
+msgstr "경제 개요:"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/EconomyGraph.cpp:128
+msgid "Sustainability:"
+msgstr "지속 가능성:"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/EconomyGraph.cpp:129
+msgid "Frames per Second:"
+msgstr "초당 프레임 수:"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:254
+msgid "New Invention!"
+msgstr "새로운 발명!"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:255
+#, c++-format
+msgid "{} Available"
+msgstr "{} 사용 가능"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:256
+#, c++-format
+msgid "You have reached the tech level which enables you to build {}. See the help screen for more information about this type of building."
+msgstr "{}을(를) 건설할 수 있는 기술 수준에 도달했습니다. 이 종류의 건물에 대한 자세한 정보는 도움말 화면을 참조하세요."
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:375
+#, c++-format
+msgid "Bulldozing a {} costs a lot of money."
+msgstr "{}을(를) 철거하려면 많은 돈이 필요합니다."
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:741
+msgid "Fire!"
+msgstr "화재!"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:742
+msgid "A Fire has Started"
+msgstr "화재가 발생했습니다"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:743
+#, c++-format
+msgid "A fire has broken out in a {}! You should address this promptly before the whole city burns down."
+msgstr "{}에서 화재가 발생했습니다! 도시 전체가 불타기 전에 신속하게 대응해야 합니다."
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:755 src/lincity-ng/Game.cpp:766
+msgid "Warning!"
+msgstr "경고!"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:756
+msgid "Out of Credit"
+msgstr "신용 한도 초과"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:757
+msgid "You are deep in debt and at the end of your credit line. You are about to find out what happens when government checks bounce."
+msgstr "신용 한도에 근접하여 빚이 많이 쌓였습니다.정부의 지불이 거절되면 어떤 일이 벌어지는지 곧 알게 될 것입니다."
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:767
+msgid "Out of Money"
+msgstr "資金 부족"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:768
+msgid "You just spent all your money. Further spending will require you to take out a loan which you must pay interest on. And certain projects you are not allowed to pay for with credit. The legislative council strongly advises you learn to budget."
+msgstr "모든 돈을 사용했습니다. 앞으로 지출하려면 이자를 부담해야 하는 대출을 받아야 합니다. 또한 신용으로 비용을 지불할 수 없는 사업도 있습니다. 입법 의회는 예산 관리를 익히도록 강력히 권고합니다."
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:782
+msgid "Rocket Ready"
+msgstr "로켓 준비 완료"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:783
+msgid "A Rocket is Ready for Launch"
+msgstr "발사 가능한 로켓이 준비되었습니다"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:784
+#, c++-format
+msgid "The rocket at {} has finished construction and is ready for takeoff. You may choose to launch now or later. If you choose to wait, beware it costs money to keep the rocket in tip-top shape until launch day. Do you want to launch now?"
+msgstr "{}의 로켓이 건설을 마치고 이륙할 준비를 마쳤습니다. 지금 또는 나중에 발사할 수 있습니다. 발사일까지 로켓을 최상의 상태로 유지하려면 비용이 들으니, 기다릴 경우에도 유의하세요. 지금 발사하시겠습니까?"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:789
+msgid "Launch now?"
+msgstr "지금 발사하시겠습니까?"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:805
+msgid "Rocket Launched"
+msgstr "로켓 발사 성공"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:811
+msgid "Rocket Crashed"
+msgstr "로켓 추락"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:812
+msgid "Looks like your rocket technology leaves some to be desired. Thankfully this was a test flight, so no people were on board. The scientists say they have identified the cause of the crash and are confident future launches will go smoothly."
+msgstr "로켓 기술에 아직 개선할 점이 있는 것으로 보입니다. 다행히 이번에는 시험 비행이었기 때문에 탑승한 사람은 없습니다. 과학자들은 추락 원인을 파악했으며, 향후 발사는 순조롭게 진행될 것으로 확신하고 있습니다."
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:820
+msgid "Test Launch Successful"
+msgstr "시험 발사 성공"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:821
+msgid "The rocket successfully completed a test flight."
+msgstr "로켓이 시험 비행을 성공적으로 마쳤습니다."
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:828
+msgid "Evacuation Launch Successful"
+msgstr "대피 발사 성공"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:829
+msgid "You have successfully evacuated 1000 people. You may consider reducing the size of your economy appropriately."
+msgstr "1,000명을 성공적으로 대피시켰습니다. 상황에 맞게 경제 규모를 축소하는 것이 좋겠습니다."
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:835
+msgid "You Evacuated Everyone!"
+msgstr "모든 사람을 대피시켰습니다!"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:836
+msgid "Congratulations! You have successfully evacuated everyone from the city and won the game."
+msgstr "축하합니다! 도시의 모든 사람을 성공적으로 대피시켰으며 게임에서 승리했습니다."
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:848
+msgid "You Lost!"
+msgstr "패배했습니다!"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:849
+msgid "Everyone Died!"
+msgstr "모두 사망했습니다!"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:850
+msgid "Your leadership drove the city to ruin, and all the people died."
+msgstr "그 리더십으로 인해 도시는 폐허가 되었고, 모든 사람이 사망했습니다."
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:860
+msgid "You Won!"
+msgstr "승리했습니다!"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:861
+msgid "Economy Sustainable"
+msgstr "지속 가능한 경제"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:862
+msgid "Well done! Thanks to your excellent leadership, the city council has determined the economy is sustainable and (at least theoretically) may continue indefinitely in prosperity. Therefore, you may retire from your position -- of course with a substantial pension."
+msgstr "훌륭합니다! 뛰어난 리더십 덕분에 도시 의회는 경제가 지속 가능하며, 적어도 이론적으로는 번영을 계속 유지할 수 있다고 판단했습니다. 따라서 충분한 연금과 함께 직임에서 물러날 수 있습니다."
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:884
+msgid "Cannot Build"
+msgstr "건설 불가"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:886
+#, c++-format
+msgid "Cannot build a {} here."
+msgstr "여기에 {}을(를) 건설할 수 없습니다."
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:886
+#, c++-format
+msgid "Cannot build a {}."
+msgstr "{}을(를) 건설할 수 없습니다."
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:895
+#, c++-format
+msgid "A {} needs water, but this space is desert."
+msgstr "{}에 물이 필요하지만 이 지역은 사막입니다."
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:901
+msgid "There are no ore reserves left here."
+msgstr "이곳에는 더 이상 광석 매장량이 남아 있지 않습니다."
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:907
+#, c++-format
+msgid "There are not enough students to build a {}. You should build some schools first"
+msgstr "{}을(를) 건설할 학생이 부족합니다. 먼저 학교를 건설해야 합니다."
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:916
+#, c++-format
+msgid "Your tech level is too low. Building a {} here requires {:.1f} tech level, but you have only {:.1f} tech level."
+msgstr "기술 수준이 너무 낮습니다. 여기에 {}을(를) 건설하려면 기술 수준 {:.1f}이(가) 필요하지만 현재 기술 수준은 {:.1f}입니다."
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:918
+#, c++-format
+msgid "Your tech level is too low. Building a {} requires {:.1f} tech level, but you have only {:.1f} tech level."
+msgstr "기술 수준이 너무 낮습니다. {}을(를) 건설하려면 기술 수준 {:.1f}이(가) 필요하지만 현재 기술 수준은 {:.1f}입니다."
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:929
+msgid "You do not have sufficient credit to build this."
+msgstr "신용 한도가 부족하여 이를 건설할 수 없습니다."
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:933
+msgid "You cannot build this on credit."
+msgstr "적자로는 이를 건설할 수 없습니다."
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:939
+msgid "Silly! You cannot build outside the map."
+msgstr "지도 밖에는 건설할 수 없습니다."
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:944
+msgid "A port requires a river along the east side."
+msgstr "항구를 건설하려면 동쪽에 강이 있어야 합니다."
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:949
+msgid "This space is occupied."
+msgstr "이 공간은 이미 사용 중입니다."
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:970
+msgid "unrecognized reason"
+msgstr "인식할 수 없는 사유"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:981
+msgid "Cannot Bulldoze"
+msgstr "철거 불가"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:982
+#, c++-format
+msgid "Cannot bulldoze this {}."
+msgstr "이 {}을(를) 철거할 수 없습니다."
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:989
+msgid "You cannot bulldoze this land fill because it is full of waste."
+msgstr "이 매립장에는 폐기물이 가득 차 있어 철거할 수 없습니다."
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:995
+msgid "You cannot bulldoze this monument because it is still under construction."
+msgstr "이 기념물은 아직 건설 중이어서 철거할 수 없습니다."
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:1002
+#, c++-format
+msgid "You are not allowed to bulldoze {}."
+msgstr "{}을(를) 철거할 수 없습니다."
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:1016
+#, c++-format
+msgid "You are not allowed to bulldoze this {}, but we're not exactly sure why."
+msgstr "이 {}을(를) 철거할 수 없습니다. 다만 정확한 이유는 알 수 없습니다."
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:1028 src/lincity-ng/Game.cpp:1041
+msgid "Cannot Evacuate"
+msgstr "대피시킬 수 없습니다"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:1031
+#, c++-format
+msgid "Cannot evacuate {}."
+msgstr "대피시킬 수 없습니다 {}."
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:1033
+#, c++-format
+msgid "You are not allowed to evacuate {}."
+msgstr "{}을(를) 대피시킬 수 없습니다."
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:1044
+msgid "Cannot evacuate."
+msgstr "대피시킬 수 없습니다."
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:1045
+msgid "There is nothing here to evacuate."
+msgstr "이곳에는 대피시킬 대상이 없습니다."
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/GameView.cpp:1459
+msgid "Query Tool: Show information about selected building."
+msgstr "정보 도구: 선택한 건물에 대한 정보를 표시합니다."
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/GameView.cpp:1481
+#, c++-format
+msgid "{0}: Estimated cost to build a {1} here: ${3}"
+msgid_plural "{0}: Estimated cost to build {2} {1} here: ${3}"
+msgstr[0] "{0}: 여기에 {2} {1}을(를) 건설하는 예상 비용: ${3}"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/GameView.cpp:1485
+#, c++-format
+msgid "{0}: Estimated cost to build a {0}: ${3}"
+msgstr "{0}: {0}을(를) 건설하는 예상 비용: ${3}"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/GameView.cpp:1499
+#, c++-format
+msgid "Bulldozer: Estimated cost to bulldoze this: ${}"
+msgstr "철거기: 이것을 철거하는 예상 비용: ${}"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/GameView.cpp:1507
+#, c++-format
+msgid "Water: Estimated cost to flood this: ${}"
+msgstr "물: 이것을 침수시키는 예상 비용: ${}"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/GameView.cpp:1508
+#, c++-format
+msgid "Water: Estimated cost to flood a tile: ${} "
+msgstr "물: 타일을 침수시키는 예상 비용: ${}"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/GameView.cpp:1516
+msgid "Evacuate: Clearing commodities from an area is free."
+msgstr "대피시키기: 구역에서 물자를 치우는 작업은 무료입니다."
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/MainLincity.cpp:79
+msgid "Error"
+msgstr "오류"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/MainLincity.cpp:80
+msgid "Error: Failed to load game."
+msgstr "오류: 게임을 불러오지 못했습니다."
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/MainLincity.cpp:81
+#, c++-format
+msgid "Could not load {}."
+msgstr "{}을(를) 불러올 수 없습니다."
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/MainMenu.cpp:139
+msgid "Good Times"
+msgstr "호황기"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/MainMenu.cpp:143
+msgid "Bad Times"
+msgstr "불황기"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/MainMenu.cpp:147
+msgid "Extreme Arid"
+msgstr "극심한 건조"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/MainMenu.cpp:151
+msgid "Extreme Wetland"
+msgstr "극심한 습지"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/MainMenu.cpp:155
+msgid "Beach"
+msgstr "해변"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/MainMenu.cpp:159
+msgid "Rocket 98"
+msgstr "로켓 98"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/MainMenu.cpp:171 src/lincity-ng/MainMenu.cpp:172
+msgid "empty"
+msgstr "비어 있음"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/MainMenu.cpp:214
+msgid "river delta"
+msgstr "강 삼각지"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/MainMenu.cpp:220
+msgid "semi desert"
+msgstr "반사막"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/MainMenu.cpp:226
+msgid "temperate"
+msgstr "온대"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/MainMenu.cpp:232
+msgid "swamp"
+msgstr "습지"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/MainMenu.cpp:280 src/lincity-ng/MainMenu.cpp:586
+msgid "fullscreen"
+msgstr "전체 화면"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/MainMenu.cpp:775
+msgid "Warning"
+msgstr "경고"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/MainMenu.cpp:776
+msgid "Restart Required"
+msgstr "재시작 필요"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/MainMenu.cpp:777
+msgid "Changing the language requires restarting LinCity for changes to take full effect."
+msgstr "언어를 변경하면 변경 사항이 완전히 적용되려면 LinCity를 다시 시작해야 합니다."
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/MiniMap.cpp:1018
+msgid "Minimap: outline map"
+msgstr "미니맵: 윤곽 지도"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/MiniMap.cpp:1021
+msgid "Minimap: unemployment"
+msgstr "미니맵: 실업"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/MiniMap.cpp:1024
+msgid "Minimap: pollution"
+msgstr "미니맵: 오염"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/MiniMap.cpp:1027
+msgid "Minimap: nourishments"
+msgstr "미니맵: 영양"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/MiniMap.cpp:1030
+msgid "Minimap: power supply"
+msgstr "미니맵: 전력 공급"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/MiniMap.cpp:1033
+msgid "Minimap: firedepartment cover"
+msgstr "미니맵: 소방서 활동 범위"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/MiniMap.cpp:1036
+msgid "Minimap: sport cover"
+msgstr "미니맵: 공공 체육"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/MiniMap.cpp:1039
+msgid "Minimap: medical care"
+msgstr "미니맵: 의료"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/MiniMap.cpp:1042
+msgid "Minimap: coal deposits"
+msgstr "미니맵: 석탄 매장량"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/MiniMap.cpp:1045
+#, c++-format
+msgid "Minimap: traffic density: {}"
+msgstr "미니맵: 교통 밀도: {}"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/MiniMap.cpp:1049
+#, c++-format
+msgid "Minimap: commodities: {}"
+msgstr "미니맵: 상품: {}"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Mps.cpp:275 src/lincity-ng/Mps.cpp:307
+msgid "Lake"
+msgstr "호수"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Mps.cpp:277 src/lincity-ng/Mps.cpp:309
+msgid "River"
+msgstr "강"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Mps.cpp:279 src/lincity-ng/Mps.cpp:311
+msgid "Pond"
+msgstr "연못"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Mps.cpp:285
+msgid "no further information available"
+msgstr "추가 정보 없음"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Mps.cpp:292
+msgid "build something here"
+msgstr "여기에 무언가 건설하세요"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Mps.cpp:302
+msgid "Fertile"
+msgstr "비옥함"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Mps.cpp:303 src/lincity-ng/Mps.cpp:319
+#: src/lincity-ng/Mps.cpp:322 src/lincity-ng/Mps.cpp:325
+#: src/lincity-ng/Mps.cpp:328 src/lincity/modules/cricket.cpp:150
+#: src/lincity/modules/firestation.cpp:155
+#: src/lincity/modules/health_centre.cpp:139
+#: src/lincity/modules/waterwell.cpp:108
+msgid "Yes"
+msgstr "예"
+
+#. MT: machine translated (2026-12-09), please review.
+msgid "No"
+msgstr "아니요"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Mps.cpp:318 src/lincity/modules/firestation.cpp:155
+msgid "Fire Protection"
+msgstr "소방"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Mps.cpp:321 src/lincity/modules/health_centre.cpp:139
+msgid "Health Care"
+msgstr "의료"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Mps.cpp:324
+msgid "Public Sports"
+msgstr "공공 체육"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Mps.cpp:327
+msgid "Market Range"
+msgstr "시장 범위"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Mps.cpp:332
+msgid "clear"
+msgstr "맑음"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Mps.cpp:334
+msgid "good"
+msgstr "좋음"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Mps.cpp:336
+msgid "fair"
+msgstr "보통"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Mps.cpp:338
+msgid "smelly"
+msgstr "냄새 남"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Mps.cpp:340
+msgid "smokey"
+msgstr "연기 많음"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Mps.cpp:342
+msgid "smoggy"
+msgstr "스모그 심함"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Mps.cpp:344
+msgid "bad"
+msgstr "나쁨"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Mps.cpp:346
+msgid "very bad"
+msgstr "매우 나쁨"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Mps.cpp:348
+msgid "death!"
+msgstr "사망!"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Mps.cpp:350 src/lincity/modules/fire.cpp:157
+#: src/lincity/modules/parkland.cpp:99 src/lincity/modules/shanty.cpp:247
+#: src/lincity/modules/waterwell.cpp:104
+msgid "Air Pollution"
+msgstr "대기 오염"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Mps.cpp:353 src/lincity-ng/Mps.cpp:355
+msgid "Bull. Cost"
+msgstr "철거기 비용"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Mps.cpp:353
+msgid "N/A"
+msgstr "해당 없음"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Mps.cpp:357
+msgid "Ore Reserve"
+msgstr "광석 매장량"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Mps.cpp:358
+msgid "Coal Reserve"
+msgstr "석탄 매장량"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Mps.cpp:359
+msgid "ground level"
+msgstr "지상 레벨"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Mps.cpp:367
+msgid "saddle point"
+msgstr "안장 지점"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Mps.cpp:369
+msgid "minimum"
+msgstr "최솟값"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Mps.cpp:371
+msgid "maximum"
+msgstr "최댓값"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Mps.cpp:373
+msgid "lowest edge"
+msgstr "가장 낮은 경계"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Mps.cpp:404
+msgid "Tax Income"
+msgstr "세금 수입"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Mps.cpp:407
+msgid "Income"
+msgstr "수입"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Mps.cpp:419 src/lincity/modules/port.cpp:212
+msgid "Export"
+msgstr "수출"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Mps.cpp:424
+msgid "Expenses"
+msgstr "지출"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Mps.cpp:427
+msgid "Unemp."
+msgstr "실업률"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Mps.cpp:431
+msgid "Transport"
+msgstr "교통"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Mps.cpp:435
+msgid "Imports"
+msgstr "수입"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Mps.cpp:448
+msgid "Others"
+msgstr "기타"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Mps.cpp:453
+msgid "Net"
+msgstr "순액"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Mps.cpp:459
+msgid "Other Costs"
+msgstr "기타 비용"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Mps.cpp:460
+msgid "For year"
+msgstr "연도별"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Mps.cpp:462
+msgid "Interest"
+msgstr "이자"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Mps.cpp:464
+msgid "Univers."
+msgstr "대학교"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Mps.cpp:465
+msgid "Deaths"
+msgstr "사망자 수"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Mps.cpp:466 src/lincity/modules/windmill.cpp:44
+msgid "Windmill"
+msgstr "풍력발전소"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Mps.cpp:467 src/lincity/modules/health_centre.cpp:44
+msgid "Hospital"
+msgstr "병원"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Mps.cpp:468
+msgid "Rockets"
+msgstr "발사대"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Mps.cpp:469
+msgid "Fire Stn"
+msgstr "소방서"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Mps.cpp:470
+msgid "Sport"
+msgstr "운동장"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Mps.cpp:471
+msgid "Recycle"
+msgstr "재활용"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Mps.cpp:479
+msgid "Total"
+msgstr "합계"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Mps.cpp:480
+msgid "Housed"
+msgstr "주거자"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Mps.cpp:481
+msgid "Homeless"
+msgstr "노숙자"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Mps.cpp:486
+msgid "Unemployment"
+msgstr "실업"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Mps.cpp:489
+msgid "Starvation"
+msgstr "기근"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Mps.cpp:496 src/lincity/modules/residence.cpp:417
+msgid "Births p.a."
+msgstr "연간 출생자 수"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Mps.cpp:504
+msgid "Deaths p.a."
+msgstr "연간 사망자 수"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Mps.cpp:510
+msgid "Unnat. Deaths"
+msgstr "비정상 사망"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/ScreenInterface.cpp:77
+msgid "M"
+msgstr "백만"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/ScreenInterface.cpp:80
+msgid "k"
+msgstr "천"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/main.cpp:225
+#, c++-format
+msgid "starting {} ..."
+msgstr "시작 {} ..."
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/commodities.cpp:38
+msgid "Food"
+msgstr "식량"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/commodities.cpp:39
+msgid "Labor"
+msgstr "노동력"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/commodities.cpp:40
+msgid "Coal"
+msgstr "석탄"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/commodities.cpp:41
+msgid "Goods"
+msgstr "물자"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/commodities.cpp:42
+msgid "Ore"
+msgstr "광석"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/commodities.cpp:43
+msgid "Steel"
+msgstr "강철"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/commodities.cpp:44 src/lincity/modules/tip.cpp:119
+msgid "Waste"
+msgstr "폐기물"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/commodities.cpp:45
+msgid "Lo-Volt"
+msgstr "저전압"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/commodities.cpp:46
+msgid "Hi-Volt"
+msgstr "고전압"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/lintypes.cpp:80
+msgid "Production:"
+msgstr "생산:"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/lintypes.cpp:80
+msgid "Inventory:"
+msgstr "재고:"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/blacksmith.cpp:40
+msgid "Blacksmith"
+msgstr "대장장이"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/blacksmith.cpp:127
+#: src/lincity/modules/coal_power.cpp:144 src/lincity/modules/coalmine.cpp:171
+#: src/lincity/modules/commune.cpp:173 src/lincity/modules/cricket.cpp:148
+#: src/lincity/modules/firestation.cpp:153
+#: src/lincity/modules/health_centre.cpp:137
+#: src/lincity/modules/heavy_industry.cpp:191
+#: src/lincity/modules/light_industry.cpp:233
+#: src/lincity/modules/market.cpp:268 src/lincity/modules/mill.cpp:121
+#: src/lincity/modules/monument.cpp:140 src/lincity/modules/oremine.cpp:184
+#: src/lincity/modules/organic_farm.cpp:161 src/lincity/modules/port.cpp:211
+#: src/lincity/modules/pottery.cpp:125 src/lincity/modules/recycle.cpp:117
+#: src/lincity/modules/rocket_pad.cpp:264 src/lincity/modules/school.cpp:144
+#: src/lincity/modules/solar_power.cpp:92
+#: src/lincity/modules/substation.cpp:104 src/lincity/modules/tip.cpp:118
+#: src/lincity/modules/university.cpp:113 src/lincity/modules/waterwell.cpp:103
+#: src/lincity/modules/windmill.cpp:120 src/lincity/modules/windpower.cpp:123
+msgid "busy"
+msgstr "바쁨"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/coal_power.cpp:44
+msgid "Coal Power Station"
+msgstr "화력발전소"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/coal_power.cpp:45
+msgid "Coal Power Stations"
+msgstr "화력발전소"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/coal_power.cpp:145
+#: src/lincity/modules/heavy_industry.cpp:192
+#: src/lincity/modules/light_industry.cpp:234
+#: src/lincity/modules/organic_farm.cpp:160 src/lincity/modules/recycle.cpp:114
+#: src/lincity/modules/rocket_pad.cpp:265
+#: src/lincity/modules/solar_power.cpp:93 src/lincity/modules/windmill.cpp:121
+#: src/lincity/modules/windpower.cpp:124
+msgid "Tech"
+msgstr "기술"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/coal_power.cpp:146
+#: src/lincity/modules/organic_farm.cpp:162
+#: src/lincity/modules/solar_power.cpp:94 src/lincity/modules/windmill.cpp:122
+#: src/lincity/modules/windpower.cpp:125
+msgid "Output"
+msgstr "생산량"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/coalmine.cpp:44
+msgid "Coal Mine"
+msgstr "탄광"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/coalmine.cpp:45
+msgid "Coal Mines"
+msgstr "탄광"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/coalmine.cpp:172 src/lincity/modules/oremine.cpp:185
+msgid "Deposits"
+msgstr "매장량"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/commune.cpp:42 src/lincity/modules/tile.cpp:110
+msgid "Forest"
+msgstr "숲"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/commune.cpp:172 src/lincity/modules/organic_farm.cpp:159
+#: src/lincity/modules/waterwell.cpp:101
+msgid "Fertility"
+msgstr "비옥도"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/commune.cpp:174
+msgid "Pollution"
+msgstr "오염"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/commune.cpp:176
+msgid "lazy months"
+msgstr "게으른 달"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/cricket.cpp:47
+msgid "Basketball Court"
+msgstr "농구장"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/cricket.cpp:48
+msgid "Basketball Courts"
+msgstr "농구장"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/cricket.cpp:150
+msgid "Public sports"
+msgstr "공공 체육"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/fire.cpp:45
+msgid "Fires"
+msgstr "화재"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/fire.cpp:159
+msgid "burnt down"
+msgstr "소실됨"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/fire.cpp:161
+msgid "degraded"
+msgstr "열화됨"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/firestation.cpp:46
+msgid "Fire Station"
+msgstr "소방서"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/firestation.cpp:47
+msgid "Fire Stations"
+msgstr "소방서"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/health_centre.cpp:45
+msgid "Hospitals"
+msgstr "병원"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/heavy_industry.cpp:44
+#: src/lincity/modules/heavy_industry.cpp:45
+msgid "Steel Works"
+msgstr "제철소"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/light_industry.cpp:44
+msgid "Light Industry"
+msgstr "경공업"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/light_industry.cpp:45
+msgid "Light Industries"
+msgstr "경공업"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/mill.cpp:40
+msgid "Textile Mill"
+msgstr "방직 공장"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/mill.cpp:41
+msgid "Textile Mills"
+msgstr "방직 공장"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/monument.cpp:42
+msgid "Monument"
+msgstr "기념물"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/monument.cpp:137
+msgid "Wisdom bestowed"
+msgstr "지혜 부여"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/monument.cpp:144 src/lincity/modules/rocket_pad.cpp:266
+msgid "Completion"
+msgstr "완성도"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/oremine.cpp:43
+msgid "Ore Mine"
+msgstr "광산"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/oremine.cpp:44
+msgid "Ore Mines"
+msgstr "광산"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/organic_farm.cpp:43
+msgid "Farm"
+msgstr "농장"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/parkland.cpp:37
+msgid "Park"
+msgstr "공원"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/parkland.cpp:52
+msgid "Park (Pond)"
+msgstr "공원(연못)"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/parkland.cpp:53
+msgid "Parks (Pond)"
+msgstr "공원(연못)"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/port.cpp:213
+msgid "Import"
+msgstr "수입"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/port.cpp:214
+msgid "Culture exchanged"
+msgstr "文化交流"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/pottery.cpp:40
+msgid "Pottery"
+msgstr "도기 공장"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/power_line.cpp:38
+msgid "Power Line"
+msgstr "송전선"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/power_line.cpp:39
+msgid "Power Lines"
+msgstr "송전선"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/power_line.cpp:105
+msgid "usage"
+msgstr "사용량"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/recycle.cpp:42
+msgid "Recycling Center"
+msgstr "재활용 센터"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/recycle.cpp:43
+msgid "Recycling Centers"
+msgstr "재활용 센터"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/recycle.cpp:115
+msgid "Efficiency Ore"
+msgstr "광석 효율"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/recycle.cpp:116
+msgid "Efficiency Steel"
+msgstr "강철 효율"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/residence.cpp:42 src/lincity/modules/residence.cpp:57
+#: src/lincity/modules/residence.cpp:72 src/lincity/modules/residence.cpp:87
+#: src/lincity/modules/residence.cpp:102 src/lincity/modules/residence.cpp:117
+msgid "Residence"
+msgstr "주거지"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/residence.cpp:415
+msgid "Tenants"
+msgstr "세입자"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/residence.cpp:416
+msgid "Desireability"
+msgstr "생활 만족도"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/residence.cpp:418
+msgid "Death p.a."
+msgstr "연간 사망자 수"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/residence.cpp:419
+msgid "Unnat. mortality"
+msgstr "비정상 사망률"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/rocket_pad.cpp:52
+msgid "Rocket Pad"
+msgstr "발사대"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/rocket_pad.cpp:53
+msgid "Rocket Pads"
+msgstr "발사대"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/school.cpp:45
+msgid "Elementary School"
+msgstr "초등학교"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/school.cpp:46
+msgid "Elementary Schools"
+msgstr "초등학교"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/school.cpp:145
+msgid "Lessons learned"
+msgstr "얻은 교훈"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/shanty.cpp:51
+msgid "Shanty Town"
+msgstr "빈민가"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/shanty.cpp:52
+msgid "Shanty Towns"
+msgstr "빈민가"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/solar_power.cpp:40
+msgid "Solar Power Plant"
+msgstr "태양광발전소"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/solar_power.cpp:41
+msgid "Solar Power Plants"
+msgstr "태양광발전소"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/substation.cpp:39
+msgid "Power Substation"
+msgstr "변전소"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/substation.cpp:40
+msgid "Power Substations"
+msgstr "변전소"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/tile.cpp:49 src/lincity/modules/tile.cpp:50
+msgid "Empty"
+msgstr "비어 있음"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/tile.cpp:64 src/lincity/modules/tile.cpp:65
+msgid "Desert"
+msgstr "사막"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/tile.cpp:80
+msgid "Tree"
+msgstr "나무"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/tile.cpp:81 src/lincity/modules/tile.cpp:95
+#: src/lincity/modules/tile.cpp:96
+msgid "Trees"
+msgstr "나무"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/tip.cpp:42
+msgid "Land Fill"
+msgstr "매립장"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/tip.cpp:43
+msgid "Land Fills"
+msgstr "매립장"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/tip.cpp:120
+msgid "Filled"
+msgstr "채워짐"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/track_road_rail.cpp:48
+msgid "Track"
+msgstr "선로"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/track_road_rail.cpp:64
+msgid "Track (Bridge)"
+msgstr "선로(다리)"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/track_road_rail.cpp:65
+msgid "Tracks (Bridge)"
+msgstr "선로(다리)"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/track_road_rail.cpp:80
+msgid "Road"
+msgstr "도로"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/track_road_rail.cpp:95
+msgid "Road (Bridge)"
+msgstr "도로(다리)"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/track_road_rail.cpp:96
+msgid "Roads (Bridge)"
+msgstr "도로(다리)"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/track_road_rail.cpp:113
+msgid "Rails"
+msgstr "철도"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/track_road_rail.cpp:127
+msgid "Rail (Bridge)"
+msgstr "철도(다리)"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/track_road_rail.cpp:128
+msgid "Rails (Bridge)"
+msgstr "철도(다리)"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/track_road_rail.cpp:331
+msgid "Traffic"
+msgstr "교통"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/university.cpp:40
+msgid "University"
+msgstr "대학교"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/university.cpp:114
+msgid "Tech researched"
+msgstr "기술 연구"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/waterwell.cpp:37
+msgid "Water Tower"
+msgstr "급수탑"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/waterwell.cpp:38
+msgid "Water Towers"
+msgstr "급수탑"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/waterwell.cpp:106
+msgid "Drinkable"
+msgstr "음용 가능"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/windpower.cpp:44 src/lincity/modules/windpower.cpp:45
+msgid "Wind Power"
+msgstr "풍력"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/util.cpp:38
+msgid "Jan"
+msgstr "1월"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/util.cpp:38
+msgid "Feb"
+msgstr "2월"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/util.cpp:38
+msgid "Mar"
+msgstr "3월"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/util.cpp:38
+msgid "Apr"
+msgstr "4월"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/util.cpp:39
+msgid "May"
+msgstr "5월"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/util.cpp:39
+msgid "Jun"
+msgstr "6월"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/util.cpp:39
+msgid "Jul"
+msgstr "7월"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/util.cpp:39
+msgid "Aug"
+msgstr "8월"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/util.cpp:40
+msgid "Sep"
+msgstr "9월"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/util.cpp:40
+msgid "Oct"
+msgstr "10월"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/util.cpp:40
+msgid "Nov"
+msgstr "11월"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/util.cpp:40
+msgid "Dec"
+msgstr "12월"
+
+#. MT: machine translated (2026-12-09), please review.
+#: data/gui/credits.xml:46 data/gui/loadgame.xml:90 data/gui/newgame.xml:172
+#: data/gui/savegame.xml:92
+msgid "Back"
+msgstr "뒤로"
+
+#. MT: machine translated (2026-12-09), please review.
+#: data/gui/creditslist.xml:5 data/gui/mainmenu.xml:102
+msgid "Credits"
+msgstr "제작진"
+
+#. MT: machine translated (2026-12-09), please review.
+#: data/gui/creditslist.xml:7
+msgid "Original Idea and Code"
+msgstr "초기 아이디어 및 코드"
+
+#. MT: machine translated (2026-12-09), please review.
+#: data/gui/creditslist.xml:23
+msgid "Code"
+msgstr "코드"
+
+#. MT: machine translated (2026-12-09), please review.
+#: data/gui/creditslist.xml:100
+msgid "Graphics"
+msgstr "그래픽"
+
+#. MT: machine translated (2026-12-09), please review.
+#: data/gui/creditslist.xml:131
+msgid "Sound and Music"
+msgstr "사운드 및 음악"
+
+#. MT: machine translated (2026-12-09), please review.
+#: data/gui/creditslist.xml:147
+msgid "Translation"
+msgstr "번역"
+
+#. MT: machine translated (2026-12-09), please review.
+#: data/gui/creditslist.xml:292
+msgid "License"
+msgstr "라이선스"
+
+#. MT: machine translated (2026-12-09), please review.
+#: data/gui/dialog.xml:31 data/gui/options.xml:174
+msgid "Ok"
+msgstr "확인"
+
+#. MT: machine translated (2026-12-09), please review.
+#: data/gui/dialogs/gamestats.xml:340
+msgid "Okay"
+msgstr "확인"
+
+#. MT: machine translated (2026-12-09), please review.
+#: data/gui/dialogs/portdialog.xml:12 data/gui/dialogs/tradedialog.xml:12
+msgid "Product"
+msgstr "상품"
+
+#. MT: machine translated (2026-12-09), please review.
+#: data/gui/dialogs/portdialog.xml:16 data/gui/dialogs/tradedialog.xml:16
+msgid "Buy"
+msgstr "구매"
+
+#. MT: machine translated (2026-12-09), please review.
+#: data/gui/dialogs/portdialog.xml:20 data/gui/dialogs/tradedialog.xml:20
+msgid "Sell"
+msgstr "판매"
+
+#. MT: machine translated (2026-12-09), please review.
+#: data/gui/helpwindow.xml:17
+msgid "Help"
+msgstr "도움말"
+
+#. MT: machine translated (2026-12-09), please review.
+#: data/gui/loadgame.xml:12
+msgid "Load Game"
+msgstr "게임 불러오기"
+
+#. MT: machine translated (2026-12-09), please review.
+#: data/gui/loadgame.xml:98 data/gui/mainmenu.xml:77
+msgid "Load"
+msgstr "불러오기"
+
+#. MT: machine translated (2026-12-09), please review.
+#: data/gui/mainmenu.xml:61 data/gui/newgame.xml:18
+msgid "New Game"
+msgstr "새 게임"
+
+#. MT: machine translated (2026-12-09), please review.
+#: data/gui/mainmenu.xml:69
+msgid "Continue"
+msgstr "계속하기"
+
+#. MT: machine translated (2026-12-09), please review.
+#: data/gui/mainmenu.xml:85 data/gui/savegame.xml:100
+msgid "Save"
+msgstr "저장"
+
+#. MT: machine translated (2026-12-09), please review.
+#: data/gui/mainmenu.xml:94 data/gui/options.xml:12
+msgid "Options"
+msgstr "설정"
+
+#. MT: machine translated (2026-12-09), please review.
+#: data/gui/mainmenu.xml:110
+msgid "Quit"
+msgstr "종료"
+
+#. MT: machine translated (2026-12-09), please review.
+#: data/gui/minimap.xml:17
+msgid "Map"
+msgstr "지도"
+
+#. MT: machine translated (2026-12-09), please review.
+#: data/gui/minimap.xml:18
+msgid "Show the MiniMap"
+msgstr "미니맵 표시"
+
+#. MT: machine translated (2026-12-09), please review.
+#: data/gui/minimap.xml:27
+msgid "Stats"
+msgstr "통계"
+
+#. MT: machine translated (2026-12-09), please review.
+#: data/gui/minimap.xml:28
+msgid "Show resources. Use scroll buttons to cycle through views."
+msgstr "자원을 표시합니다. 스크롤 버튼을 사용하여 보기를 전환하세요."
+
+#. MT: machine translated (2026-12-09), please review.
+#: data/gui/minimap.xml:38
+msgid "Show Income and Expenses. Use scroll buttons to cylce through views."
+msgstr "수입과 지출을 표시합니다. 스크롤 버튼을 사용하여 보기를 전환하세요."
+
+#. MT: machine translated (2026-12-09), please review.
+#: data/gui/minimap.xml:47
+msgid "Eco"
+msgstr "경제"
+
+#. MT: machine translated (2026-12-09), please review.
+#: data/gui/minimap.xml:48
+msgid "Show economy graphs."
+msgstr "경제 그래프를 표시합니다."
+
+#. MT: machine translated (2026-12-09), please review.
+#: data/gui/minimap.xml:59
+msgid "[m] Scroll up."
+msgstr "[m] 위로 스크롤."
+
+#. MT: machine translated (2026-12-09), please review.
+#: data/gui/minimap.xml:68
+msgid "[n] Scroll down."
+msgstr "[n] 아래로 스크롤"
+
+#. MT: machine translated (2026-12-09), please review.
+#: data/gui/minimap.xml:89
+msgid "[+] Zoom in view so that less buildings but more details are visible"
+msgstr "[+] 화면을 확대하여 건물은 덜 보이지만 세부 정보가 더 잘 보이도록 합니다"
+
+#. MT: machine translated (2026-12-09), please review.
+#: data/gui/minimap.xml:98
+msgid "[-] Zoom out"
+msgstr "[-] 축소"
+
+#. MT: machine translated (2026-12-09), please review.
+#: data/gui/minimap.xml:107
+msgid "toggle terrain height rendering"
+msgstr "지형 높이 렌더링 전환"
+
+#. MT: machine translated (2026-12-09), please review.
+#: data/gui/minimap.xml:125
+msgid "[F1] Press this button to get help"
+msgstr "[F1] 이 버튼을 눌러 도움말을 확인하세요"
+
+#. MT: machine translated (2026-12-09), please review.
+#: data/gui/minimap.xml:134
+msgid "[h] Hide high buildings."
+msgstr "[h] 높은 건물을 숨깁니다."
+
+#. MT: machine translated (2026-12-09), please review.
+#: data/gui/minimap.xml:143
+msgid "Press this button to show statistics"
+msgstr "이 버튼을 눌러 통계를 표시하세요"
+
+#. MT: machine translated (2026-12-09), please review.
+#: data/gui/minimap.xml:152
+msgid "[v] Cycle through MiniMap overlay modes."
+msgstr "[v] 미니맵 오버레이 모드를 순환합니다."
+
+#. MT: machine translated (2026-12-09), please review.
+#: data/gui/minimapswitchbuttons.xml:11
+msgid "Show map outline"
+msgstr "지도 윤곽 표시"
+
+#. MT: machine translated (2026-12-09), please review.
+#: data/gui/minimapswitchbuttons.xml:21
+msgid "Show nourishments"
+msgstr "영양 표시"
+
+#. MT: machine translated (2026-12-09), please review.
+#: data/gui/minimapswitchbuttons.xml:31
+msgid "Show unemployment"
+msgstr "실업 표시"
+
+#. MT: machine translated (2026-12-09), please review.
+#: data/gui/minimapswitchbuttons.xml:41
+msgid "Show power supply"
+msgstr "전력 공급 표시"
+
+#. MT: machine translated (2026-12-09), please review.
+#: data/gui/minimapswitchbuttons.xml:51
+msgid "Show fire department cover"
+msgstr "소방 서비스 지원 범위 표시"
+
+#. MT: machine translated (2026-12-09), please review.
+#: data/gui/minimapswitchbuttons.xml:61
+msgid "Show sport cover"
+msgstr "체육 서비스 지원 범위 표시"
+
+#. MT: machine translated (2026-12-09), please review.
+#: data/gui/minimapswitchbuttons.xml:71
+msgid "Show medical care"
+msgstr "의료 서비스 표시"
+
+#. MT: machine translated (2026-12-09), please review.
+#: data/gui/minimapswitchbuttons.xml:81
+msgid "Show traffic density"
+msgstr "교통 밀도 표시"
+
+#. MT: machine translated (2026-12-09), please review.
+#: data/gui/minimapswitchbuttons.xml:91
+msgid "Show pollution density"
+msgstr "오염 밀도 표시"
+
+#. MT: machine translated (2026-12-09), please review.
+#: data/gui/minimapswitchbuttons.xml:101
+msgid "Show coal depots"
+msgstr "석탄 저장소 표시"
+
+#. MT: machine translated (2026-12-09), please review.
+#: data/gui/newgame.xml:22
+msgid "Choose Scenario"
+msgstr "시나리오 선택"
+
+#. MT: machine translated (2026-12-09), please review.
+#: data/gui/newgame.xml:52
+msgid "Village"
+msgstr "마을"
+
+#. MT: machine translated (2026-12-09), please review.
+#: data/gui/newgame.xml:61
+msgid "Without trees"
+msgstr "나무 없는 지형"
+
+#. MT: machine translated (2026-12-09), please review.
+#: data/gui/newgame.xml:180
+msgid "Start"
+msgstr "시작"
+
+#. MT: machine translated (2026-12-09), please review.
+#: data/gui/options.xml:17
+msgid "Background Music"
+msgstr "배경 음악"
+
+#. MT: machine translated (2026-12-09), please review.
+#: data/gui/options.xml:62
+msgid "Sound Effects"
+msgstr "효과음"
+
+#. MT: machine translated (2026-12-09), please review.
+#: data/gui/options.xml:87
+msgid "Resolution"
+msgstr "해상도"
+
+#. MT: machine translated (2026-12-09), please review.
+#: data/gui/options.xml:111
+msgid "Map Size"
+msgstr "지도 크기"
+
+#. MT: machine translated (2026-12-09), please review.
+#: data/gui/options.xml:135
+msgid "Fullscreen"
+msgstr "전체 화면"
+
+#. MT: machine translated (2026-12-09), please review.
+#: data/gui/options.xml:147
+msgid "Language"
+msgstr "언어"
+
+#. MT: machine translated (2026-12-09), please review.
+#: data/gui/pbar.xml:36 data/gui/pbar2nd.xml:36
+msgid "Tech Level"
+msgstr "기술 수준"
+
+#. MT: machine translated (2026-12-09), please review.
+#: data/gui/pbar2nd.xml:78
+msgid "Low Voltage"
+msgstr "저전압"
+
+#. MT: machine translated (2026-12-09), please review.
+#: data/gui/pbar2nd.xml:92
+msgid "High Voltage"
+msgstr "고전압"
+
+#. MT: machine translated (2026-12-09), please review.
+#: data/gui/savegame.xml:12
+msgid "Save Game"
+msgstr "게임 저장"
+
+#. MT: machine translated (2026-12-09), please review.
+#: data/gui/speedpanel.xml:23
+msgid "Pause the game"
+msgstr "게임 일시정지"
+
+#. MT: machine translated (2026-12-09), please review.
+#: data/gui/speedpanel.xml:33
+msgid "Run the simulation with normal speed"
+msgstr "보통 속도로 시뮬레이션 실행"
+
+#. MT: machine translated (2026-12-09), please review.
+#: data/gui/speedpanel.xml:43
+msgid "Run the simulation with fast speed"
+msgstr "빠른 속도로 시뮬레이션 실행"
+
+#. MT: machine translated (2026-12-09), please review.
+#: data/gui/speedpanel.xml:53
+msgid "Run the simulation with very fast speed"
+msgstr "매우 빠른 속도로 시뮬레이션 실행"
+
+#. MT: machine translated (2026-12-09), please review.
+#: data/gui/speedpanel.xml:62
+msgid "Go back to Main Menu"
+msgstr "기본 메뉴로 돌아가기"

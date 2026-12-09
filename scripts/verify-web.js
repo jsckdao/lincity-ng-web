@@ -259,12 +259,13 @@ function gameMenuButtonCenter() {
   const x = 4;
   return { x: x + 16, y: y + 16 };
 }
-// The "Ok" button of the options menu.  It is in the last row of the menu
-// (row 9 of 9, the rows have a relative height of 2 / 1 / 1 / ... / 1) and
-// spans the second and the third column (1 / 0.5 of the width, the first
-// column is 1.3), right aligned.  The button image is 267x62.  The position
-// was read off a screenshot of the options menu.
-const OPTIONS_OK_BUTTON = { x: 890, y: 727 };
+// The "Ok" button of the options menu.  The web build shows six rows
+// (the resolution, the fullscreen and the language rows are not in the menu
+// any more: scripts/prepare-assets.sh removes them from web/assets/gui/
+// options.xml), and the button spans the second and the third column, right
+// aligned.  The position was read off a screenshot of the options menu of
+// the web build.
+const OPTIONS_OK_BUTTON = { x: 860, y: 716 };
 // The four round buttons of the minimap panel (see the comment above).
 const HELP_BUTTON = { x: 676, y: 724 };
 const STAT_BUTTON = { x: 751, y: 724 };
@@ -323,19 +324,21 @@ const KNOWN_NOISE = [
   'total_time',
   'config file does not exist',
   'the size of the game is now',
+  'the font of the host page is used',
+  'the font was not applied',
   'ScriptProcessorNode is deprecated',
   'GPU stall due to ReadPixels',
 ];
 
 async function canvasShot(page) {
-  const el = await page.$('#canvas');
+  const el = await page.$('game-lincity-ng canvas');
   if (!el) { return null; }
   return await el.screenshot();
 }
 
 async function canvasInfo(page) {
   return await page.evaluate(() => {
-    const c = document.getElementById('canvas');
+    const c = document.querySelector('game-lincity-ng canvas');
     if (!c) { return null; }
     const r = c.getBoundingClientRect();
     return { attr: [c.width, c.height], css: [Math.round(r.width), Math.round(r.height)] };
@@ -345,7 +348,7 @@ async function canvasInfo(page) {
 // A screenshot of a region of the canvas (the coordinates are the ones of
 // the 1024x768 model of the game, not of the page).
 async function canvasRegionShot(page, region) {
-  const el = await page.$('#canvas');
+  const el = await page.$('game-lincity-ng canvas');
   if (!el) { return null; }
   const box = await el.boundingBox();
   if (!box) { return null; }
@@ -358,7 +361,7 @@ async function canvasRegionShot(page, region) {
 }
 
 async function clickAt(page, cx, cy) {
-  const el = await page.$('#canvas');
+  const el = await page.$('game-lincity-ng canvas');
   const box = await el.boundingBox();
   const x = box.x + cx, y = box.y + cy;
   await page.mouse.move(x, y);
@@ -375,7 +378,7 @@ async function clickAt(page, cx, cy) {
 // mouse has to be put somewhere neutral before a screenshot that is compared
 // with another one.
 async function moveMouseTo(page, cx, cy) {
-  const el = await page.$('#canvas');
+  const el = await page.$('game-lincity-ng canvas');
   const box = await el.boundingBox();
   await page.mouse.move(box.x + cx, box.y + cy);
   await sleep(300);
@@ -438,7 +441,7 @@ async function frameStats(page) {
 
 async function overlayVisible(page) {
   return await page.evaluate(() => {
-    const o = document.getElementById('loading-overlay');
+    const o = document.querySelector('.game-lincity-ng-overlay');
     if (!o) { return false; }
     return getComputedStyle(o).display !== 'none' && !o.classList.contains('hidden');
   });
@@ -461,6 +464,12 @@ async function installOverlayWatcher(page) {
   await page.evaluateOnNewDocument(() => {
     window.__overlaySamples = [];
     window.__overlayEvents = [];
+    // The label of the progress overlay is the text of the component
+    // (the page of the game does not publish it any more).
+    const labelOf = () => {
+      const t = document.querySelector('.game-lincity-ng-progress-text');
+      return t ? t.textContent : '';
+    };
     let busy = null;
     Object.defineProperty(window, '__lincityAssetsBusy', {
       configurable: true,
@@ -468,7 +477,7 @@ async function installOverlayWatcher(page) {
       set(fn) {
         busy = function (label) {
           const result = fn.apply(this, arguments);
-          const o = document.getElementById('loading-overlay');
+          const o = document.querySelector('.game-lincity-ng-overlay');
           let visible = false;
           if (o) {
             visible = getComputedStyle(o).display !== 'none' &&
@@ -476,7 +485,7 @@ async function installOverlayWatcher(page) {
           }
           window.__overlayEvents.push({
             visible: visible,
-            label: label || (window.__lincityAssetsLabel || ''),
+            label: label || labelOf(),
             t: Math.round(performance.now()),
           });
           return result;
@@ -484,7 +493,7 @@ async function installOverlayWatcher(page) {
       },
     });
     setInterval(() => {
-      const o = document.getElementById('loading-overlay');
+      const o = document.querySelector('.game-lincity-ng-overlay');
       if (!o) { return; }
       const visible = getComputedStyle(o).display !== 'none' &&
         !o.classList.contains('hidden');
@@ -493,7 +502,7 @@ async function installOverlayWatcher(page) {
       if (!visible && last && last.visible === false) { return; }
       samples.push({
         visible: visible,
-        label: window.__lincityAssetsLabel || '',
+        label: labelOf(),
         t: Math.round(performance.now()),
       });
     }, 25);
@@ -574,51 +583,89 @@ async function userDataFileBase64(page, name) {
 }
 
 // ---------------------------------------------------------------------------
-// The savegame toolbar of the page (scripts/web/index.html).
+// The savegames, through the API of the component.
 //
-// The toolbar shows the list of the files of /userdata and a status line.
-// The status is also published as window.__lincitySavesStatus, so that the
-// test can wait for it.
+// The page of the game has no toolbar any more: everything is done with the
+// API of <game-lincity-ng> (see scripts/web/README.md).
 // ---------------------------------------------------------------------------
-async function savesState(page) {
+async function savesList(page) {
   return await page.evaluate(() => {
-    const rows = Array.from(document.querySelectorAll('#saves-body tr'))
-      .map((tr) => tr.getAttribute('data-name'));
-    const status = window.__lincitySavesStatus || null;
-    return { rows: rows, status: status };
+    const g = document.querySelector('game-lincity-ng');
+    if (!g || typeof g.listSaves !== 'function') { return null; }
+    try {
+      return g.listSaves().map((f) => f.name);
+    } catch (e) {
+      return null;
+    }
   });
 }
 
-// Wait until the status line of the toolbar matches.  The matcher gets the
-// status ({kind, text}) and returns true when it is the wanted one.
-async function waitForSavesStatus(page, matcher, timeoutMs) {
+// Wait until the list of the savegames contains a file (or until it does not
+// contain it any more).
+async function waitForSavesRow(page, name, want, timeoutMs) {
   const deadline = Date.now() + timeoutMs;
-  let last = null;
   while (Date.now() < deadline) {
-    const s = await savesState(page);
-    last = s.status;
-    if (last && matcher(last)) { return last; }
+    const rows = await savesList(page);
+    if (rows && (rows.indexOf(name) >= 0) === want) { return rows; }
     await sleep(200);
   }
   return null;
 }
 
-const statusOk = (st) => st.kind === 'ok';
-const statusError = (st) => st.kind === 'error';
-const statusOkMentions = (name) => (st) => st.kind === 'ok' && st.text.indexOf(name) >= 0;
-const statusErrorMentions = (name) => (st) => st.kind === 'error' && st.text.indexOf(name) >= 0;
+// The API of the component: the functions the page (or the test) can call.
+async function savesApi(page) {
+  return await page.evaluate(() => {
+    const g = document.querySelector('game-lincity-ng');
+    if (!g) { return null; }
+    const names = ['listSaves', 'exportSave', 'downloadSave', 'importSave',
+      'deleteSave', 'flush', 'setSize', 'setFont', 'setLanguage', 'getCanvas',
+      'getLanguage', 'getModule'];
+    const out = {};
+    for (const n of names) { out[n] = typeof g[n]; }
+    out.fontLocked = g.fontLocked;
+    out.languageLocked = g.languageLocked;
+    return out;
+  });
+}
 
-// Wait until the toolbar shows a file (or until it does not show it any
-// more).
-async function waitForSavesRow(page, name, want, timeoutMs) {
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
-    const s = await savesState(page);
-    const there = s.rows.indexOf(name) >= 0;
-    if (there === want) { return s; }
-    await sleep(200);
-  }
-  return null;
+// The bytes of a savegame, as the component exports them (a Blob).
+async function exportSaveBase64(page, name) {
+  return await page.evaluate(async (n) => {
+    const g = document.querySelector('game-lincity-ng');
+    const blob = g.exportSave(n);
+    const buf = new Uint8Array(await blob.arrayBuffer());
+    let binary = '';
+    const chunk = 0x8000;
+    for (let i = 0; i < buf.length; i += chunk) {
+      binary += String.fromCharCode.apply(null, buf.subarray(i, i + chunk));
+    }
+    return btoa(binary);
+  }, name);
+}
+
+// Import a file into the user data directory.  The API takes a File (or a
+// Blob), so the bytes are turned into a File inside the page.
+//
+// importSave() does not reject a file that is not a savegame: it resolves
+// with {ok: false, name: null, message}.
+async function importSaveFile(page, name, base64) {
+  return await page.evaluate(async (n, b) => {
+    const g = document.querySelector('game-lincity-ng');
+    const bin = atob(b);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) { bytes[i] = bin.charCodeAt(i); }
+    const file = new File([bytes], n, { type: 'application/gzip' });
+    try {
+      const result = await g.importSave(file);
+      return {
+        ok: !!(result && result.ok),
+        name: (result && result.name) || null,
+        message: (result && result.message) || '',
+      };
+    } catch (e) {
+      return { ok: false, name: null, message: String(e && e.message ? e.message : e) };
+    }
+  }, name, base64);
 }
 
 // The downloads of the browser go into their own directory.
@@ -713,8 +760,8 @@ async function waitForStableCanvas(page, timeoutMs) {
 // It is handed to the game to check that the font can draw all of it (the
 // game counts the characters that have no glyph).
 // ---------------------------------------------------------------------------
-function messageCatalogText() {
-  const file = path.join(ROOT, 'web', 'assets', 'locale', 'zh_CN.json');
+function messageCatalogText(lang) {
+  const file = path.join(ROOT, 'web', 'assets', 'locale', (lang || 'zh_CN') + '.json');
   const catalog = JSON.parse(fs.readFileSync(file, 'utf8'));
   let text = '';
   for (const k of Object.keys(catalog.messages)) {
@@ -730,8 +777,8 @@ function messageCatalogText() {
 // Every single string of the catalogue (the translations and the original
 // English texts).  They are rendered one by one to check that none of them is
 // taller than the line height of the font, which would clip it at the bottom.
-function messageCatalogStrings() {
-  const file = path.join(ROOT, 'web', 'assets', 'locale', 'zh_CN.json');
+function messageCatalogStrings(lang) {
+  const file = path.join(ROOT, 'web', 'assets', 'locale', (lang || 'zh_CN') + '.json');
   const catalog = JSON.parse(fs.readFileSync(file, 'utf8'));
   const out = [];
   for (const k of Object.keys(catalog.messages)) {
@@ -747,14 +794,9 @@ function messageCatalogStrings() {
 }
 
 // ---------------------------------------------------------------------------
-// The languages of the game.
-//
-// The game builds the list of the languages from the message catalogues that
-// are in the manifest of the assets (src/lincity-ng/MainMenu.cpp: the entries
-// look like "locale/zh_CN.json").  The list is a std::set<std::string>, so it
-// is sorted, and the ">" button of the options menu walks through it (and
-// wraps around).  The verification script has to know the list to click the
-// right number of times.
+// The languages of the game: the message catalogues that are in the assets
+// (the web build has no options menu with a language row any more, the
+// language is set from the outside with setLanguage()).
 // ---------------------------------------------------------------------------
 function languageList() {
   const dir = path.join(ROOT, 'web', 'assets', 'locale');
@@ -770,34 +812,6 @@ function languageList() {
   // std::set<std::string> compares the bytes, JavaScript compares the UTF-16
   // code units: for the ASCII names of the catalogues they are the same.
   return [...new Set(langs)].sort();
-}
-
-// The number of clicks on the ">" button of the options menu that are needed
-// to get from one language to another one.  -1 if one of them is not in the
-// list.
-function languageClickSteps(from, to) {
-  const list = languageList();
-  const a = list.indexOf(from);
-  const b = list.indexOf(to);
-  if (a < 0 || b < 0) { return -1; }
-  return (b - a + list.length) % list.length;
-}
-
-// The way from one language to another one: the ">" button of the options
-// menu goes to the next language of the (sorted) list and wraps around, the
-// "<" button to the previous one.  The shorter way is used, because every
-// click rebuilds the menu and costs a second.  null if one of the languages
-// is not in the list.
-function languagePath(from, to) {
-  const list = languageList();
-  const a = list.indexOf(from);
-  const b = list.indexOf(to);
-  if (a < 0 || b < 0) { return null; }
-  const forward = (b - a + list.length) % list.length;
-  const backward = (a - b + list.length) % list.length;
-  return forward <= backward
-    ? { steps: forward, button: 'next' }
-    : { steps: backward, button: 'prev' };
 }
 
 // ---------------------------------------------------------------------------
@@ -922,6 +936,8 @@ function helpLinks(lang) {
   // The console of the web component test (run 11).
   let componentConsoleLines = [];
   let componentErrors = [];
+  let fontConsoleLines = [];
+  let fontErrors = [];
 
   // --- the artefacts: there is no preload any more ------------------------
   // A data file of an earlier build would still be served to the browser, so
@@ -1516,7 +1532,7 @@ function helpLinks(lang) {
           // Wait until the progress of the asset fetcher is visible, so
           // that the screenshot shows a running progress bar.
           const text = await page.evaluate(() => {
-            const t = document.getElementById('loading-text');
+            const t = document.querySelector('.game-lincity-ng-progress-text');
             return t ? t.textContent : '';
           });
           // Wait until a few assets are in flight, so that the screenshot
@@ -1584,7 +1600,7 @@ function helpLinks(lang) {
       await sleep(3000);
       const alive = await page.evaluate(() => ({
         frames: window.__frames || 0,
-        overlay: getComputedStyle(document.getElementById('loading-overlay')).display,
+        overlay: getComputedStyle(document.querySelector('.game-lincity-ng-overlay')).display,
       }));
       console.log('--- the page after the failed fetch ---');
       console.log(JSON.stringify(alive));
@@ -1905,49 +1921,55 @@ function helpLinks(lang) {
       await page.goto(URL, { waitUntil: 'domcontentloaded', timeout: 120000 });
       await waitForStableCanvas(page, WAIT * 1000);
 
-      // --- the toolbar is part of the page ------------------------------------
-      const toolbar = await page.evaluate(() => {
-        const s = document.getElementById('saves');
-        if (!s) { return null; }
-        const r = s.getBoundingClientRect();
-        const c = document.getElementById('canvas').getBoundingClientRect();
+      // --- the API of the component is there -----------------------------------
+      const api = await savesApi(page);
+      console.log('--- the API of the component ---');
+      console.log(JSON.stringify(api));
+      const missingApi = api
+        ? Object.keys(api).filter((k) => typeof api[k] === 'string' &&
+            k !== 'fontLocked' && k !== 'languageLocked' && api[k] !== 'function')
+        : ['<no component>'];
+      if (api && missingApi.length === 0) {
+        results.pass.push('the component exposes its whole API (savegames, size, font, language)');
+      } else {
+        results.fail.push('the API of the component is incomplete: ' + JSON.stringify(missingApi));
+      }
+      if (api && api.fontLocked === false && api.languageLocked === false) {
+        results.pass.push('the font and the language are not locked by default');
+      } else {
+        results.fail.push('a lock is set by default: ' + JSON.stringify(api));
+      }
+      // The canvas must not have a border, a padding or a margin: SDL3
+      // measures it with getBoundingClientRect() (the border box).
+      const css = await page.evaluate(() => {
+        const c = document.querySelector('game-lincity-ng canvas');
+        const s = getComputedStyle(c);
         return {
-          saves: { x: r.x, y: r.y, w: r.width, h: r.height },
-          canvas: { x: c.x, y: c.y, w: c.width, h: c.height },
-          status: window.__lincitySavesStatus || null,
-          hook: typeof globalThis.__lincityUserDataUpdate,
-          fileInput: !!document.querySelector('#saves input[type=file]'),
+          border: s.borderTopWidth + ' ' + s.borderRightWidth + ' ' +
+            s.borderBottomWidth + ' ' + s.borderLeftWidth,
+          padding: s.paddingTop + ' ' + s.paddingRight + ' ' +
+            s.paddingBottom + ' ' + s.paddingLeft,
+          margin: s.marginTop + ' ' + s.marginRight + ' ' +
+            s.marginBottom + ' ' + s.marginLeft,
         };
       });
-      console.log('--- the toolbar ---');
-      console.log(JSON.stringify(toolbar));
-      if (toolbar && toolbar.hook === 'function' && toolbar.fileInput) {
-        results.pass.push('the savegame toolbar is part of the page and the hook of the game is installed');
+      console.log('--- the box of the canvas ---');
+      console.log(JSON.stringify(css));
+      const zero = (v) => v.split(' ').every((x) => parseFloat(x) === 0);
+      if (zero(css.border) && zero(css.padding) && zero(css.margin)) {
+        results.pass.push('the canvas has no border, padding or margin (SDL3 measures the border box)');
       } else {
-        results.fail.push('the savegame toolbar or the hook of the game is missing: ' + JSON.stringify(toolbar));
+        results.fail.push('the canvas has a border, a padding or a margin: ' + JSON.stringify(css));
       }
-      if (toolbar && toolbar.saves.y >= toolbar.canvas.y + toolbar.canvas.h) {
-        results.pass.push('the savegame toolbar is below the canvas (it cannot swallow the clicks of the game)');
+      // The user data directory of a fresh browser is empty.
+      const emptyRows = await savesList(page);
+      console.log('--- the savegames of an empty user data directory ---');
+      console.log(JSON.stringify(emptyRows));
+      if (Array.isArray(emptyRows) && emptyRows.length === 0) {
+        results.pass.push('listSaves() of an empty user data directory is empty');
       } else {
-        results.fail.push('the savegame toolbar is not below the canvas: ' + JSON.stringify(toolbar));
-      }
-      // The user data directory of a fresh browser is empty: the toolbar has
-      // to say so.
-      const empty = await page.evaluate(() => {
-        const p = document.getElementById('saves-empty');
-        const rows = document.querySelectorAll('#saves-body tr').length;
-        return {
-          rows: rows,
-          placeholder: p ? p.textContent : null,
-          visible: p ? getComputedStyle(p).display !== 'none' : false,
-        };
-      });
-      console.log('--- the toolbar of an empty user data directory ---');
-      console.log(JSON.stringify(empty));
-      if (empty.rows === 0 && empty.visible && /savegame/i.test(empty.placeholder || '')) {
-        results.pass.push('the toolbar says that there is no savegame yet');
-      } else {
-        results.fail.push('the toolbar does not show the placeholder of an empty directory: ' + JSON.stringify(empty));
+        results.fail.push('listSaves() of an empty user data directory is not empty: ' +
+          JSON.stringify(emptyRows));
       }
 
       // --- enter the game and let it save itself ------------------------------
@@ -1978,55 +2000,54 @@ function helpLinks(lang) {
       }
       const shownSavegame = await waitForSavesRow(page, savegame, true, 15000);
       if (shownSavegame) {
-        results.pass.push('the savegame toolbar shows the saved game');
+        results.pass.push('listSaves() shows the saved game');
       } else {
-        results.fail.push('the savegame toolbar does not show the saved game');
+        results.fail.push('listSaves() does not show the saved game');
       }
 
       // --- export --------------------------------------------------------------
       const base64 = await userDataFileBase64(page, savegame);
       const inPage = Buffer.from(base64, 'base64');
-      const exportButton = await page.$(`#saves-body button.saves-export[data-name="${savegame}"]`);
-      if (!exportButton) {
-        results.fail.push(`the toolbar has no export button for ${savegame}`);
+      // exportSave() hands the file over as a Blob, byte for byte.
+      const exportedBase64 = await exportSaveBase64(page, savegame);
+      const exportedBytes = Buffer.from(exportedBase64, 'base64');
+      if (Buffer.compare(exportedBytes, inPage) === 0) {
+        results.pass.push(`exportSave() returns the file of /userdata byte for byte (${exportedBytes.length} bytes)`);
       } else {
-        await exportButton.click();
-        const exported = await waitForSavesStatus(page, statusOkMentions('Exported'), 10000);
-        if (exported) {
-          results.pass.push(`the toolbar reported the export (${exported.text})`);
+        results.fail.push(`exportSave() differs from the file of /userdata (${exportedBytes.length} vs ${inPage.length} bytes)`);
+      }
+      // downloadSave() hands the file to the browser.
+      await page.evaluate((n) => {
+        document.querySelector('game-lincity-ng').downloadSave(n);
+      }, savegame);
+      const downloaded = await waitForDownload(downloadDir, savegame, 30000);
+      if (!downloaded) {
+        results.fail.push(`the download of ${savegame} did not arrive`);
+      } else {
+        results.pass.push(`the savegame was downloaded (${downloaded.length} bytes)`);
+        if (Buffer.compare(downloaded, inPage) === 0) {
+          results.pass.push('the downloaded file is byte for byte the file of /userdata');
         } else {
-          const s = await savesState(page);
-          results.fail.push('the toolbar did not report the export: ' + JSON.stringify(s.status));
+          results.fail.push(`the downloaded file differs from the file of /userdata (${downloaded.length} vs ${inPage.length} bytes)`);
         }
-        const downloaded = await waitForDownload(downloadDir, savegame, 30000);
-        if (!downloaded) {
-          results.fail.push(`the download of ${savegame} did not arrive`);
+        if (downloaded[0] === 0x1f && downloaded[1] === 0x8b) {
+          results.pass.push('the downloaded file is a gzip file');
         } else {
-          results.pass.push(`the savegame was downloaded (${downloaded.length} bytes)`);
-          if (Buffer.compare(downloaded, inPage) === 0) {
-            results.pass.push('the downloaded file is byte for byte the file of /userdata');
+          results.fail.push('the downloaded file is not a gzip file');
+        }
+        let xml = null;
+        try {
+          xml = zlib.gunzipSync(downloaded);
+        } catch (e) {
+          results.fail.push('the downloaded file could not be unpacked: ' + e);
+        }
+        if (xml) {
+          results.pass.push(`the downloaded file could be unpacked (${xml.length} bytes of XML)`);
+          const head = xml.slice(0, 200).toString('latin1');
+          if (head.indexOf('<lc-game') >= 0) {
+            results.pass.push('the unpacked file starts with the element <lc-game>');
           } else {
-            results.fail.push(`the downloaded file differs from the file of /userdata (${downloaded.length} vs ${inPage.length} bytes)`);
-          }
-          if (downloaded[0] === 0x1f && downloaded[1] === 0x8b) {
-            results.pass.push('the downloaded file is a gzip file');
-          } else {
-            results.fail.push('the downloaded file is not a gzip file');
-          }
-          let xml = null;
-          try {
-            xml = zlib.gunzipSync(downloaded);
-          } catch (e) {
-            results.fail.push('the downloaded file could not be unpacked: ' + e);
-          }
-          if (xml) {
-            results.pass.push(`the downloaded file could be unpacked (${xml.length} bytes of XML)`);
-            const head = xml.slice(0, 200).toString('latin1');
-            if (head.indexOf('<lc-game') >= 0) {
-              results.pass.push('the unpacked file starts with the element <lc-game>');
-            } else {
-              results.fail.push('the unpacked file does not start with the element <lc-game>: ' + head);
-            }
+            results.fail.push('the unpacked file does not start with the element <lc-game>: ' + head);
           }
         }
       }
@@ -2039,9 +2060,9 @@ function helpLinks(lang) {
       console.log('--- the focused element after the toolbar was used ---');
       console.log(JSON.stringify(focus));
       if (!focus.tag || focus.tag === 'BODY') {
-        results.pass.push('the toolbar gave the keyboard focus back to the page');
+        results.pass.push('the page kept the keyboard focus after the API of the component was used');
       } else {
-        results.fail.push(`the toolbar kept the keyboard focus (${focus.tag}#${focus.id})`);
+        results.fail.push(`something took the keyboard focus (${focus.tag}#${focus.id})`);
       }
       const helpBefore = hash(await canvasShot(page));
       await page.keyboard.press('F1');
@@ -2049,73 +2070,61 @@ function helpLinks(lang) {
       const helpAfter = hash(await canvasShot(page));
       await page.screenshot({ path: path.join(OUT, 'shot-help-run5.png') });
       if (helpAfter === helpBefore) {
-        results.fail.push('pressing F1 after using the toolbar did not open the help window');
+        results.fail.push('pressing F1 after using the API did not open the help window');
       } else {
-        results.pass.push('pressing F1 after using the toolbar opened the help window');
+        results.pass.push('pressing F1 after using the API opened the help window');
       }
 
       // --- import --------------------------------------------------------------
       const importName = '1_webimport.gz';
-      const importPath = path.join(OUT, importName);
-      fs.copyFileSync(path.join(ROOT, 'data', 'opening', 'good_times.scn.gz'), importPath);
-      const fileInput = await page.$('#saves input[type=file]');
-      if (!fileInput) {
-        results.fail.push('the toolbar has no file input');
+      const goodBase64 = fs.readFileSync(
+        path.join(ROOT, 'data', 'opening', 'good_times.scn.gz')).toString('base64');
+      const status = await importSaveFile(page, importName, goodBase64);
+      if (status.ok && status.name === importName) {
+        results.pass.push(`the savegame was imported (${status.message})`);
       } else {
-        await fileInput.uploadFile(importPath);
-        const status = await waitForSavesStatus(page, statusOkMentions(importName), 20000);
-        if (status) {
-          results.pass.push(`the savegame was imported (${status.text})`);
-        } else {
-          const s = await savesState(page);
-          results.fail.push('the savegame was not imported: ' + JSON.stringify(s.status));
-        }
-        const imported = await waitForSavesRow(page, importName, true, 15000);
-        if (imported) {
-          results.pass.push('the imported savegame is in the list of the toolbar');
-        } else {
-          results.fail.push('the imported savegame is not in the list of the toolbar');
-        }
+        results.fail.push('the savegame was not imported: ' + JSON.stringify(status));
+      }
+      const imported = await waitForSavesRow(page, importName, true, 15000);
+      if (imported) {
+        results.pass.push('the imported savegame is in the list of listSaves()');
+      } else {
+        results.fail.push('the imported savegame is not in the list of listSaves()');
+      }
 
-        // --- a file that is not a savegame is rejected -------------------------
-        const bogusName = '2_bogus.gz';
-        const bogusPath = path.join(OUT, bogusName);
-        fs.writeFileSync(bogusPath, 'this is not a savegame at all\n');
-        await fileInput.uploadFile(bogusPath);
-        const rejected = await waitForSavesStatus(page, statusErrorMentions(bogusName), 20000);
-        if (rejected) {
-          results.pass.push(`a file that is not a savegame was rejected (${rejected.text})`);
-        } else {
-          const s = await savesState(page);
-          results.fail.push('a file that is not a savegame was not rejected: ' + JSON.stringify(s.status));
-        }
-        const afterReject = await savesState(page);
-        const onDisk = await userDataFiles(page);
-        if (afterReject.rows.indexOf(bogusName) < 0 && onDisk.indexOf(bogusName) < 0) {
-          results.pass.push('the rejected file is neither in the list nor on the disk');
-        } else {
-          results.fail.push(`the rejected file was written anyway (${JSON.stringify(afterReject.rows)} / ${JSON.stringify(onDisk)})`);
-        }
+      // --- a file that is not a savegame is rejected -------------------------
+      const bogusName = '2_bogus.gz';
+      const rejected = await importSaveFile(page, bogusName,
+        Buffer.from('this is not a savegame at all\n').toString('base64'));
+      if (!rejected.ok && rejected.message.indexOf(bogusName) >= 0) {
+        results.pass.push(`a file that is not a savegame was rejected (${rejected.message})`);
+      } else {
+        results.fail.push('a file that is not a savegame was not rejected: ' +
+          JSON.stringify(rejected));
+      }
+      const afterReject = await savesList(page);
+      const onDisk = await userDataFiles(page);
+      if (afterReject.indexOf(bogusName) < 0 && onDisk.indexOf(bogusName) < 0) {
+        results.pass.push('the rejected file is neither in the list nor on the disk');
+      } else {
+        results.fail.push(`the rejected file was written anyway (${JSON.stringify(afterReject)} / ${JSON.stringify(onDisk)})`);
+      }
 
-        // --- a file whose name does not fit the rule of the game gets the
-        //     name of a free slot of the "Load" menu --------------------------
-        const looseName = 'webimport2.gz';
-        const loosePath = path.join(OUT, looseName);
-        fs.copyFileSync(path.join(ROOT, 'data', 'opening', 'good_times.scn.gz'), loosePath);
-        await fileInput.uploadFile(loosePath);
-        const renamed = await waitForSavesStatus(page, statusOkMentions('2_imported.gz'), 20000);
-        if (renamed) {
-          results.pass.push(`a savegame with a name that the game does not understand was renamed (${renamed.text})`);
-        } else {
-          const s = await savesState(page);
-          results.fail.push('the savegame with a name that the game does not understand was not renamed: ' + JSON.stringify(s.status));
-        }
-        const renamedRow = await waitForSavesRow(page, '2_imported.gz', true, 15000);
-        if (renamedRow) {
-          results.pass.push('the renamed savegame is in the list of the toolbar (2_imported.gz)');
-        } else {
-          results.fail.push('the renamed savegame is not in the list of the toolbar');
-        }
+      // --- a file whose name does not fit the rule of the game gets the
+      //     name of a free slot of the "Load" menu --------------------------
+      const looseName = 'webimport2.gz';
+      const renamed = await importSaveFile(page, looseName, goodBase64);
+      if (renamed.ok && renamed.name === '2_imported.gz') {
+        results.pass.push(`a savegame with a name that the game does not understand was renamed (${renamed.message})`);
+      } else {
+        results.fail.push('the savegame with a name that the game does not understand was not renamed: ' +
+          JSON.stringify(renamed));
+      }
+      const renamedRow = await waitForSavesRow(page, '2_imported.gz', true, 15000);
+      if (renamedRow) {
+        results.pass.push('the renamed savegame is in the list of listSaves() (2_imported.gz)');
+      } else {
+        results.fail.push('the renamed savegame is not in the list of listSaves()');
       }
 
       // --- the imported savegame survives a reload ------------------------------
@@ -2165,65 +2174,23 @@ function helpLinks(lang) {
       await page.screenshot({ path: path.join(OUT, 'shot-loaded-import.png') });
 
       // --- delete ---------------------------------------------------------------
-      const deleteSelector = `#saves-body button.saves-delete[data-name="${importName}"]`;
-      let deleteButton = await page.$(deleteSelector);
-      if (!deleteButton) {
-        results.fail.push(`the toolbar has no delete button for ${importName}`);
+      // deleteSave() removes the file right away (a page that wants a
+      // confirmation asks for it itself).
+      await page.evaluate((n) => {
+        document.querySelector('game-lincity-ng').deleteSave(n);
+      }, importName);
+      await sleep(1000);
+      const deleted = await waitForSavesRow(page, importName, false, 15000);
+      if (deleted) {
+        results.pass.push('deleteSave() removed the savegame from the list of listSaves()');
       } else {
-        await deleteButton.click();
-        await sleep(500);
-        const label = await page.evaluate((sel) => {
-          const b = document.querySelector(sel);
-          return b ? b.textContent : null;
-        }, deleteSelector);
-        if (label && label !== 'Delete') {
-          results.pass.push(`the first click on "Delete" asks for a confirmation ("${label}")`);
-        } else {
-          results.fail.push(`the first click on "Delete" did not ask for a confirmation: ${label}`);
-        }
-        // The confirmation goes back to "Delete" after three seconds.
-        await sleep(3500);
-        const reverted = await page.evaluate((sel) => {
-          const b = document.querySelector(sel);
-          return b ? b.textContent : null;
-        }, deleteSelector);
-        if (reverted === 'Delete') {
-          results.pass.push('the confirmation of "Delete" goes back by itself after three seconds');
-        } else {
-          results.fail.push(`the confirmation of "Delete" did not go back: ${reverted}`);
-        }
-        // the table may have been rebuilt in the meantime
-        deleteButton = await page.$(deleteSelector);
-        if (!deleteButton) {
-          results.fail.push('the delete button disappeared before the confirmation');
-        } else {
-          await deleteButton.click();
-          await sleep(500);
-          const label2 = await page.evaluate((sel) => {
-            const b = document.querySelector(sel);
-            return b ? b.textContent : null;
-          }, deleteSelector);
-          if (label2 && label2 !== 'Delete') {
-            results.pass.push('the second click on "Delete" asks for a confirmation again');
-          } else {
-            results.fail.push(`the second click on "Delete" did not ask for a confirmation: ${label2}`);
-          }
-          deleteButton = await page.$(deleteSelector);
-          await deleteButton.click();
-          await sleep(1000);
-          const deleted = await waitForSavesRow(page, importName, false, 15000);
-          if (deleted) {
-            results.pass.push('the savegame is gone from the list of the toolbar');
-          } else {
-            results.fail.push('the savegame is still in the list of the toolbar');
-          }
-          const stillThere = await userDataFiles(page);
-          if (stillThere.indexOf(importName) < 0) {
-            results.pass.push('the savegame is gone from the disk');
-          } else {
-            results.fail.push(`the savegame is still on the disk: ${JSON.stringify(stillThere)}`);
-          }
-        }
+        results.fail.push('deleteSave() did not remove the savegame from the list');
+      }
+      const stillThere = await userDataFiles(page);
+      if (stillThere.indexOf(importName) < 0) {
+        results.pass.push('the savegame is gone from the disk');
+      } else {
+        results.fail.push(`the savegame is still on the disk: ${JSON.stringify(stillThere)}`);
       }
 
       // --- the deletion survives a reload ---------------------------------------
@@ -2319,29 +2286,21 @@ function helpLinks(lang) {
     // which sits at the bottom right of the 1024x768 screen.
     const TAB_REGION = { x: 808, y: 500, width: 180, height: 48 };
 
-    // The row 8 of the options menu (the second and the third column): it
-    // only exists when the <if-NLS> block was kept (NLS=enabled).  The
-    // columns of the options menu have the relative widths 1.3 / 1 / 0.5 and
-    // its rows the relative heights 2 / 1 / 1 / ... / 1.
-    const LANGUAGE_ROW = { x: 470, y: 612, width: 554, height: 82 };
-
-    // Open the options menu and take a screenshot of the language row.
+    // Open the options menu and take a screenshot of it.  The web build has
+    // no language row (the language is set by the host page), so the whole
+    // menu is compared instead of a single row.
     const openOptions = async (page, tag) => {
       const before = shotHash(await canvasShot(page));
       const optionsPos = mainMenuButtonCenter(6);
       await clickAt(page, optionsPos.x, optionsPos.y);
       await sleep(2000);
       const shot = await canvasShot(page);
-      const languageRow = await canvasRegionShot(page, LANGUAGE_ROW);
       if (shot) { fs.writeFileSync(path.join(OUT, `shot-options-${tag}.png`), shot); }
-      if (languageRow) {
-        fs.writeFileSync(path.join(OUT, `shot-options-${tag}-language.png`), languageRow);
-      }
       await clickAt(page, OPTIONS_OK_BUTTON.x, OPTIONS_OK_BUTTON.y);
       await sleep(1500);
       return {
         opened: shotHash(shot) !== before,
-        languageRow: shotHash(languageRow),
+        options: shotHash(shot),
       };
     };
 
@@ -2572,10 +2531,10 @@ function helpLinks(lang) {
       } else {
         results.fail.push('clicking "Options" did not open the options menu in the Chinese run');
       }
-      if (zhOptions.languageRow !== enOptions.languageRow) {
-        results.pass.push(`the language row of the options menu is there and translated (${enOptions.languageRow} vs ${zhOptions.languageRow})`);
+      if (zhOptions.options !== enOptions.options) {
+        results.pass.push(`the options menu is translated (${enOptions.options} vs ${zhOptions.options})`);
       } else {
-        results.fail.push('the language row of the options menu is identical in the English and in the Chinese run (the <if-NLS> block was not kept)');
+        results.fail.push('the options menu is identical in the English and in the Chinese run');
       }
 
       const zhGame = await startScenario(zhPage, 'zh');
@@ -2774,14 +2733,6 @@ function helpLinks(lang) {
       sink.requests.map((u) => u.replace(`http://127.0.0.1:${PORT}/`, ''));
     const shotHash = (buf) => (buf ? hash(buf) : 'none');
 
-    // The row of the options menu that shows the language: the second and
-    // the third column of the eighth row.  The "<" and the ">" of the row
-    // change the language; the paragraph in between shows it.  The
-    // positions were read off a screenshot of the options menu.
-    const LANGUAGE_ROW = { x: 470, y: 612, width: 554, height: 82 };
-    const LANGUAGE_NEXT = { x: 1006, y: 652 };
-    const LANGUAGE_PREV = { x: 841, y: 652 };
-
     // The region of the "Map / Stats / $ / Eco" buttons of the minimap
     // panel: the only visible text of the game screen that is translated.
     const TAB_REGION = { x: 808, y: 500, width: 180, height: 48 };
@@ -2901,76 +2852,45 @@ function helpLinks(lang) {
       await clickAt(page, gameMenuButtonCenter().x, gameMenuButtonCenter().y);
       await sleep(5000);
 
-      // --- 7c: the options menu -------------------------------------------
-      const optionsPos = mainMenuButtonCenter(6);
-      await clickAt(page, optionsPos.x, optionsPos.y);
-      await sleep(2000);
-      const optionsShot = await canvasShot(page);
-      if (optionsShot) {
-        fs.writeFileSync(path.join(OUT, 'shot-options-en-run7.png'), optionsShot);
+      // --- 7c: the language is switched by the host page --------------------
+      // The options menu of the web build has no language row any more: the
+      // language is switched with the API of the component (setLanguage()).
+      const enMenuBefore = await canvasShot(page);
+      if (enMenuBefore) {
+        fs.writeFileSync(path.join(OUT, 'shot-menu-en-run7.png'), enMenuBefore);
       }
-      const enLangRow = await canvasRegionShot(page, LANGUAGE_ROW);
-      if (enLangRow) {
-        fs.writeFileSync(path.join(OUT, 'shot-options-en-run7-language.png'), enLangRow);
-      }
-      const enLangRowHash = shotHash(enLangRow);
-      if (shotHash(optionsShot) !== enMenuHash) {
-        results.pass.push('the options menu opens before the language is switched');
+      const beforeHash = shotHash(enMenuBefore);
+      const switched = await page.evaluate(() => {
+        const g = document.querySelector('game-lincity-ng');
+        try {
+          g.setLanguage('zh_CN');
+          return { ok: true, language: g.getLanguage() };
+        } catch (e) {
+          return { ok: false, error: String(e && e.message ? e.message : e) };
+        }
+      });
+      console.log('--- setLanguage("zh_CN") ---');
+      console.log('  ' + JSON.stringify(switched));
+      if (switched.ok && switched.language === 'zh_CN') {
+        results.pass.push('setLanguage("zh_CN") was accepted and the element reports the new language');
       } else {
-        results.fail.push('clicking "Options" did not open the options menu');
+        results.fail.push('setLanguage("zh_CN") failed: ' + JSON.stringify(switched));
       }
-
-      // --- 7d: switch the language to Chinese ------------------------------
-      // The list of the languages is built by the game from the message
-      // catalogues that are in the manifest of the assets, and it is a
-      // std::set<std::string>, so it is sorted (src/lincity-ng/MainMenu.cpp).
-      // The ">" button walks to the next language and wraps around, the "<"
-      // button to the previous one.  How many clicks that takes depends on
-      // how many catalogues are shipped, so it is computed here.  The shorter
-      // way is used: every click rebuilds the menu and costs a second.
-      const langList = languageList();
-      const langPath = languagePath('autodetect', 'zh_CN');
-      console.log('--- the languages of the game ---');
-      console.log('  ' + langList.join(', '));
-      if (!langPath) {
-        console.log('  the language "zh_CN" is not in the list');
-        results.fail.push('the language "zh_CN" is not in the list of the languages of the game');
+      await sleep(8000);
+      const zhMenuAfter = await canvasShot(page);
+      if (zhMenuAfter) {
+        fs.writeFileSync(path.join(OUT, 'shot-menu-zh-run7.png'), zhMenuAfter);
+      }
+      const afterHash = shotHash(zhMenuAfter);
+      if (afterHash !== beforeHash) {
+        results.pass.push('the main menu changed when the language was switched to Chinese');
       } else {
-        console.log(`  ${langPath.steps} click(s) on "${langPath.button}" get from "autodetect" to "zh_CN"`);
-        const button = langPath.button === 'next' ? LANGUAGE_NEXT : LANGUAGE_PREV;
-        console.log('clicking the language row at', button);
-        await clickAt(page, button.x, button.y);
-        await sleep(3000);
-        const enExplicitRow = await canvasRegionShot(page, LANGUAGE_ROW);
-        if (enExplicitRow) {
-          fs.writeFileSync(path.join(OUT, 'shot-options-en-explicit-run7-language.png'), enExplicitRow);
-        }
-        const enExplicitHash = shotHash(enExplicitRow);
-        if (enExplicitHash !== enLangRowHash) {
-          results.pass.push('the language row shows the language that was chosen');
-        } else {
-          results.fail.push('the language row did not change when the language was switched');
-        }
-
-        for (let i = 1; i < langPath.steps; i++) {
-          console.log('clicking the language row at', button);
-          await clickAt(page, button.x, button.y);
-          await sleep(1500);
-        }
-        await sleep(5000);
-        const zhLangRow = await canvasRegionShot(page, LANGUAGE_ROW);
-        if (zhLangRow) {
-          fs.writeFileSync(path.join(OUT, 'shot-options-zh-run7-language.png'), zhLangRow);
-        }
-        const zhLangRowHash = shotHash(zhLangRow);
-        // With one click the row of the first click is the row of the last
-        // one, so it is only compared with the initial one.
-        if (zhLangRowHash !== enLangRowHash &&
-            (langPath.steps <= 1 || zhLangRowHash !== enExplicitHash)) {
-          results.pass.push(`the language row shows the language that was chosen (${langPath.steps} click(s) on "${langPath.button}" got from "autodetect" to "zh_CN")`);
-        } else {
-          results.fail.push('the language row did not change when the language was switched to Chinese');
-        }
+        results.fail.push('the main menu did not change when the language was switched to Chinese');
+      }
+      if (run6MenuZh && afterHash === run6MenuZh) {
+        results.pass.push('the rebuilt main menu is exactly the Chinese menu of run 6');
+      } else {
+        results.fail.push(`the rebuilt main menu is not the Chinese menu of run 6 (${afterHash} vs ${run6MenuZh})`);
       }
 
       const req7 = relativeOf(sink7);
@@ -3035,21 +2955,15 @@ function helpLinks(lang) {
       }
 
       // --- 7e: the main menu is in Chinese now ----------------------------
-      await clickAt(page, OPTIONS_OK_BUTTON.x, OPTIONS_OK_BUTTON.y);
-      await sleep(2500);
-      await moveMouseTo(page, 2, 2);
-      const zhMenu = await canvasShot(page);
-      if (zhMenu) { fs.writeFileSync(path.join(OUT, 'shot-menu-zh-run7.png'), zhMenu); }
-      const zhMenuHash = shotHash(zhMenu);
+      // (the screenshot was taken in 7c, right after setLanguage(): the
+      // rebuild of the GUI happens in the next frame, and the menu that was
+      // on the screen stays on the screen -- the options menu is not opened
+      // by the switch, so there is nothing to close here)
+      const zhMenuHash = afterHash;
       if (zhMenuHash !== enMenuHash) {
         results.pass.push(`the main menu is in Chinese now (${enMenuHash} vs ${zhMenuHash})`);
       } else {
         results.fail.push('the main menu is still the English one after the switch of the language');
-      }
-      if (run6MenuZh && zhMenuHash === run6MenuZh) {
-        results.pass.push(`the main menu after the switch is the same as the Chinese one of the language test (${zhMenuHash})`);
-      } else {
-        results.fail.push(`the main menu after the switch (${zhMenuHash}) is not the same as the Chinese one of the language test (${run6MenuZh})`);
       }
 
       // --- 7f: the game is in Chinese as well -----------------------------
@@ -3167,35 +3081,23 @@ function helpLinks(lang) {
       await sleep(2000);
 
       // --- 7j: switch back to English -------------------------------------
-      // The way back to the first language of the list is computed as well:
-      // the list has as many entries as there are message catalogues, and
-      // the ">" button wraps around at its end.
-      await clickAt(page, optionsPos.x, optionsPos.y);
-      await sleep(2000);
-      const backPath = languagePath('zh_CN', 'autodetect');
-      if (!backPath) {
-        results.fail.push('the language "autodetect" is not in the list of the languages');
+      // The language is switched by the host page again (the options menu of
+      // the web build has no language row any more).
+      const backSwitch = await page.evaluate(() => {
+        const g = document.querySelector('game-lincity-ng');
+        try {
+          g.setLanguage('autodetect');
+          return { ok: true };
+        } catch (e) {
+          return { ok: false, error: String(e && e.message ? e.message : e) };
+        }
+      });
+      if (backSwitch.ok) {
+        results.pass.push('setLanguage("autodetect") was accepted');
       } else {
-        console.log(`  ${backPath.steps} click(s) on "${backPath.button}" get from "zh_CN" back to "autodetect"`);
-        const backButton = backPath.button === 'next' ? LANGUAGE_NEXT : LANGUAGE_PREV;
-        for (let i = 0; i < backPath.steps; i++) {
-          console.log('clicking the language row at', backButton);
-          await clickAt(page, backButton.x, backButton.y);
-          await sleep(i === backPath.steps - 1 ? 4000 : 1500);
-        }
-        await sleep(4000);
-        const backLangRow = await canvasRegionShot(page, LANGUAGE_ROW);
-        if (backLangRow) {
-          fs.writeFileSync(path.join(OUT, 'shot-options-en-back-run7-language.png'), backLangRow);
-        }
-        if (shotHash(backLangRow) === enLangRowHash) {
-          results.pass.push('the language row shows the first language of the list again');
-        } else {
-          results.fail.push('the language row did not return to the first language of the list');
-        }
+        results.fail.push('setLanguage("autodetect") failed: ' + backSwitch.error);
       }
-      await clickAt(page, OPTIONS_OK_BUTTON.x, OPTIONS_OK_BUTTON.y);
-      await sleep(2500);
+      await sleep(8000);
       await moveMouseTo(page, 2, 2);
       const backMenu = await canvasShot(page);
       if (backMenu) { fs.writeFileSync(path.join(OUT, 'shot-menu-en-back-run7.png'), backMenu); }
@@ -3345,7 +3247,7 @@ function helpLinks(lang) {
         let ready = false;
         for (let i = 0; i < 240; i++) {
           ready = await page.evaluate(() => {
-            const o = document.querySelector('#loading-overlay');
+            const o = document.querySelector('.game-lincity-ng-overlay');
             return !!(o && o.classList.contains('hidden'));
           });
           if (ready) break;
@@ -3568,7 +3470,7 @@ function helpLinks(lang) {
         // Record what the page does with the context menu of the canvas.
         await page.evaluate(() => {
           window.__contextMenu = { seen: 0, prevented: 0 };
-          document.getElementById('canvas').addEventListener('contextmenu', (ev) => {
+          document.querySelector('game-lincity-ng canvas').addEventListener('contextmenu', (ev) => {
             window.__contextMenu.seen++;
             if (ev.defaultPrevented) { window.__contextMenu.prevented++; }
           });
@@ -3580,7 +3482,7 @@ function helpLinks(lang) {
         }));
 
         const rightClickAt = async (cx, cy) => {
-          const el = await page.$('#canvas');
+          const el = await page.$('game-lincity-ng canvas');
           const box = await el.boundingBox();
           await page.mouse.move(box.x + cx, box.y + cy);
           await sleep(150);
@@ -3616,7 +3518,7 @@ function helpLinks(lang) {
           // The handler is then checked with a synthetic event.
           const synthetic = await page.evaluate(() => {
             const ev = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
-            document.getElementById('canvas').dispatchEvent(ev);
+            document.querySelector('game-lincity-ng canvas').dispatchEvent(ev);
             return ev.defaultPrevented;
           });
           if (synthetic) {
@@ -3757,10 +3659,9 @@ function helpLinks(lang) {
 
         // --- the German documents are used when the game is in German ------
         const langList10 = languageList();
-        const path10 = languagePath('autodetect', 'de');
         console.log('--- the languages of the game ---');
         console.log('  ' + langList10.join(', '));
-        if (!path10) {
+        if (langList10.indexOf('de') < 0) {
           console.log('  the language "de" is not in the list: the run is skipped');
           results.pass.push('the German help document test was skipped (there is no German message catalogue)');
         } else {
@@ -3771,24 +3672,27 @@ function helpLinks(lang) {
           await page.goto(URL, { waitUntil: 'domcontentloaded', timeout: 120000 });
           await waitForStableCanvas(page, WAIT * 1000);
 
-          // The options menu: switch the language to German.
-          const optionsPos = mainMenuButtonCenter(6);
-          await clickAt(page, optionsPos.x, optionsPos.y);
-          await sleep(2000);
-          const LANGUAGE_ROW10 = { x: 470, y: 612, width: 554, height: 82 };
-          const LANGUAGE_NEXT10 = { x: 1006, y: 652 };
-          const LANGUAGE_PREV10 = { x: 841, y: 652 };
-          const button = path10.button === 'next' ? LANGUAGE_NEXT10 : LANGUAGE_PREV10;
-          console.log(`  ${path10.steps} click(s) on "${path10.button}" get from "autodetect" to "de"`);
-          for (let i = 0; i < path10.steps; i++) {
-            await clickAt(page, button.x, button.y);
-            await sleep(2000);
+          // The language is switched by the host page (the options menu of
+          // the web build has no language row any more).
+          const switched10 = await page.evaluate(() => {
+            const g = document.querySelector('game-lincity-ng');
+            try {
+              g.setLanguage('de');
+              return { ok: true };
+            } catch (e) {
+              return { ok: false, error: String(e && e.message ? e.message : e) };
+            }
+          });
+          if (switched10.ok) {
+            results.pass.push('setLanguage("de") was accepted');
+          } else {
+            results.fail.push('setLanguage("de") failed: ' + switched10.error);
           }
-          await sleep(5000);
-          const deRow = await canvasRegionShot(page, LANGUAGE_ROW10);
-          if (deRow) { fs.writeFileSync(path.join(OUT, 'shot-options-de-run10-language.png'), deRow); }
-          await clickAt(page, OPTIONS_OK_BUTTON.x, OPTIONS_OK_BUTTON.y);
-          await sleep(3000);
+          await sleep(8000);
+          const deMenu10 = await canvasShot(page);
+          if (deMenu10) {
+            fs.writeFileSync(path.join(OUT, 'shot-menu-de-run10.png'), deMenu10);
+          }
 
           // A game in German, then the help window.
           const newGamePos = mainMenuButtonCenter(3);
@@ -4145,6 +4049,439 @@ function helpLinks(lang) {
     }
   }
 
+  // =========================================================================
+  // Run 12: the font of the host page, the locks and the options menu.
+  //
+  // The page hands a CJK font to the component before the element is
+  // connected: the font that is shipped with the game must not be fetched
+  // then.  The locks are checked at run time, and the options menu of the
+  // web build must not have the resolution, the fullscreen and the language
+  // rows any more (they are set from the outside).
+  // =========================================================================
+  console.log('\n=== run 12: the font of the host page, the locks, the options menu ===');
+  {
+    // --- the options menu of the web build (a static check) -----------------
+    const webOptions = fs.readFileSync(
+      path.join(ROOT, 'web', 'assets', 'gui', 'options.xml'), 'utf8');
+    const upstreamOptions = fs.readFileSync(
+      path.join(ROOT, 'data', 'gui', 'options.xml'), 'utf8');
+    const hiddenNames = ['ResolutionPrev', 'ResolutionNext', 'resolutionParagraph',
+      'LanguagePrev', 'LanguageNext', 'languageParagraph'];
+    const hiddenInWeb = hiddenNames.filter((n) => webOptions.includes(n))
+      .concat(webOptions.includes('name="Fullscreen"') ? ['Fullscreen'] : []);
+    if (hiddenInWeb.length === 0) {
+      results.pass.push('the options menu of the web build has no resolution, language or fullscreen row');
+    } else {
+      results.fail.push('the options menu of the web build still has: ' + hiddenInWeb.join(', '));
+    }
+    const stillInUpstream = hiddenNames.filter((n) => upstreamOptions.includes(n))
+      .concat(upstreamOptions.includes('name="Fullscreen"') ? ['Fullscreen'] : []);
+    if (stillInUpstream.length === hiddenNames.length + 1) {
+      results.pass.push('the upstream options menu (the desktop build) still has all three rows');
+    } else {
+      results.fail.push('the upstream options menu lost a row: ' + JSON.stringify(stillInUpstream));
+    }
+    const rowsMatch = /<TableLayout\s+rows="(\d+)"/.exec(webOptions);
+    if (rowsMatch && rowsMatch[1] === '6') {
+      results.pass.push('the table of the options menu of the web build has 6 rows');
+    } else {
+      results.fail.push('the table of the options menu of the web build has ' +
+        (rowsMatch ? rowsMatch[1] : '?') + ' rows instead of 6');
+    }
+
+    // --- the font of the host page -------------------------------------------
+    const sink12 = { consoleLines: [], errors: [], warnings: [], requests: [], httpErrors: [] };
+    const fontDir = path.join(ROOT, 'web', 'font-test');
+    const fontPage = path.join(fontDir, 'index.html');
+    fs.mkdirSync(fontDir, { recursive: true });
+    // The font of the repository is used as the "font of the host page": the
+    // point of the test is that the font of the game is not fetched, not
+    // that the glyphs look different.
+    fs.copyFileSync(path.join(ROOT, 'data', 'fonts', 'NotoSansSC-Regular.otf'),
+      path.join(fontDir, 'host.otf'));
+    fs.writeFileSync(fontPage, [
+      '<!DOCTYPE html>',
+      '<html lang="en"><head><meta charset="utf-8"><title>font test</title></head>',
+      '<body>',
+      '<div id="mount"></div>',
+      '<script src="../game-lincity-ng.js"></script>',
+      '<script>',
+      'window.__events = [];',
+      'window.__module = null;',
+      'fetch("host.otf").then(function (r) { return r.arrayBuffer(); }).then(function (buf) {',
+      '  var el = document.createElement("game-lincity-ng");',
+      '  el.setAttribute("width", "1024");',
+      '  el.setAttribute("height", "768");',
+      '  el.setAttribute("lang", "zh_CN");',
+      '  el.setAttribute("base", "../");',
+      '  ["ready", "error", "font-changed", "language-changed", "lock-changed"]',
+      '    .forEach(function (name) {',
+      '      el.addEventListener(name, function (ev) {',
+      '        window.__events.push(name + (name === "error" ? ": " + (ev.detail || "?") : ""));',
+      '      });',
+      '    });',
+      '  el.addEventListener("ready", function () { window.__module = el.getModule(); });',
+      '  el.setFont(buf);',
+      '  document.getElementById("mount").appendChild(el);',
+      '});',
+      '</script>',
+      '</body></html>',
+      '',
+    ].join('\n'));
+
+    let server12 = null;
+    for (let i = 0; i < 10 && !server12; i++) {
+      try { server12 = await startServer(0); }
+      catch (e) { await sleep(500); }
+    }
+    if (!server12) {
+      results.fail.push('the font test could not start the server');
+      fs.rmSync(fontDir, { recursive: true, force: true });
+    } else {
+      try {
+        const fontBrowser = await puppeteer.launch({
+          executablePath: chrome,
+          headless: true,
+          args,
+          defaultViewport: { width: 1200, height: 900, deviceScaleFactor: 1 },
+        });
+        const page = await newPage('run 12 (host font)', sink12, fontBrowser, false);
+        await page.goto(`http://127.0.0.1:${PORT}/font-test/`,
+          { waitUntil: 'domcontentloaded', timeout: 120000 });
+
+        const readyDeadline = Date.now() + 180000;
+        let ready12 = false;
+        while (Date.now() < readyDeadline) {
+          const events = await page.evaluate(() => window.__events || []);
+          if (events.includes('ready')) { ready12 = true; break; }
+          if (events.some((e) => e.startsWith('error'))) { break; }
+          await sleep(500);
+        }
+        if (ready12) {
+          results.pass.push('the component starts with the font of the host page');
+        } else {
+          const events = await page.evaluate(() => window.__events || []);
+          results.fail.push('the component did not start with the font of the host page: ' +
+            JSON.stringify(events));
+        }
+        await sleep(3000);
+
+        const req12 = sink12.requests.map((u) => u.replace(`http://127.0.0.1:${PORT}/`, ''));
+        fs.writeFileSync(path.join(OUT, 'network-requests-run12.txt'), req12.join('\n') + '\n');
+        if (!req12.includes('assets/fonts/NotoSansSC-Regular.otf')) {
+          results.pass.push('the font of the game was NOT fetched (the host page supplied one)');
+        } else {
+          results.fail.push('the font of the game was fetched although the host page supplied one');
+        }
+        if (req12.includes('font-test/host.otf')) {
+          results.pass.push('the font of the host page was fetched by the page');
+        } else {
+          results.fail.push('the font of the host page was not fetched');
+        }
+        if (sink12.consoleLines.some((l) => l.includes('the font of the host page is used'))) {
+          results.pass.push('the game reports that it uses the font of the host page');
+        } else {
+          results.fail.push('the game does not report the font of the host page: ' +
+            sink12.consoleLines.filter((l) => l.includes('font')).join(' | '));
+        }
+
+        // The catalogue of the language has to be renderable with that font.
+        const missing12 = await page.evaluate((text) => {
+          const M = window.__module;
+          if (!M || !M.stringToNewUTF8) { return { error: 'the module is not ready' }; }
+          const ptr = M.stringToNewUTF8(text);
+          const n = M._font_missing_glyphs(ptr);
+          M._free(ptr);
+          return { missing: n };
+        }, messageCatalogText());
+        if (missing12.missing === 0) {
+          results.pass.push('the Chinese catalogue can be drawn with the font of the host page (no tofu)');
+        } else {
+          results.fail.push('the Chinese catalogue cannot be drawn with the font of the host page: ' +
+            JSON.stringify(missing12));
+        }
+        const events12 = await page.evaluate(() => window.__events || []);
+        if (events12.includes('font-changed')) {
+          results.pass.push('the component fired "font-changed"');
+        } else {
+          results.fail.push('the component did not fire "font-changed": ' + JSON.stringify(events12));
+        }
+
+        // --- the locks and the errors of the API ------------------------------
+        const api12 = await page.evaluate(() => {
+          const g = document.querySelector('game-lincity-ng');
+          const out = {};
+          const attempt = (fn) => {
+            try { fn(); return null; } catch (e) { return String(e && e.message ? e.message : e); }
+          };
+          // a buffer that is not a font
+          out.badFont = attempt(() => g.setFont(new ArrayBuffer(64)));
+          // the font lock
+          g.fontLocked = true;
+          out.fontLockedAttr = g.getAttribute('font-locked');
+          out.lockedFont = attempt(() => g.setFont(new ArrayBuffer(64)));
+          g.fontLocked = false;
+          out.unlockedFont = attempt(() => g.setFont(new ArrayBuffer(64)));
+          // the language lock
+          g.languageLocked = true;
+          out.langLockedAttr = g.getAttribute('language-locked');
+          out.lockedLanguage = attempt(() => g.setLanguage('de'));
+          // a change of the attribute is ignored and reverted
+          g.setAttribute('lang', 'de');
+          out.langAttrAfter = g.getAttribute('lang');
+          out.languageAfter = g.getLanguage();
+          g.languageLocked = false;
+          out.unlockedLanguage = attempt(() => g.setLanguage('zh_CN'));
+          return out;
+        });
+        console.log('--- the locks ---');
+        console.log('  ' + JSON.stringify(api12));
+        if (api12.badFont && /not a font/.test(api12.badFont)) {
+          results.pass.push('setFont() rejects bytes that are not a font');
+        } else {
+          results.fail.push('setFont() accepted bytes that are not a font: ' + JSON.stringify(api12.badFont));
+        }
+        if (api12.fontLockedAttr === '' && api12.lockedFont && /font-locked/.test(api12.lockedFont)) {
+          results.pass.push('setFont() is refused while the font is locked');
+        } else {
+          results.fail.push('the font lock does not work: ' + JSON.stringify(api12));
+        }
+        if (api12.unlockedFont && /not a font/.test(api12.unlockedFont)) {
+          results.pass.push('setFont() works again after the font was unlocked');
+        } else {
+          results.fail.push('the font lock could not be removed: ' + JSON.stringify(api12.unlockedFont));
+        }
+        if (api12.langLockedAttr === '' && api12.lockedLanguage && /language-locked/.test(api12.lockedLanguage)) {
+          results.pass.push('setLanguage() is refused while the language is locked');
+        } else {
+          results.fail.push('the language lock does not work: ' + JSON.stringify(api12));
+        }
+        if (api12.langAttrAfter === 'zh_CN' && api12.languageAfter === 'zh_CN') {
+          results.pass.push('a change of the "lang" attribute is ignored and reverted while the language is locked');
+        } else {
+          results.fail.push('the "lang" attribute was changed although the language is locked: ' +
+            JSON.stringify(api12));
+        }
+        if (api12.unlockedLanguage === null) {
+          results.pass.push('setLanguage() works again after the language was unlocked');
+        } else {
+          results.fail.push('the language lock could not be removed: ' + JSON.stringify(api12.unlockedLanguage));
+        }
+        const eventsAfter = await page.evaluate(() => window.__events || []);
+        if (eventsAfter.filter((e) => e === 'lock-changed').length >= 4) {
+          results.pass.push('the component fired "lock-changed" for every change of a lock');
+        } else {
+          results.fail.push('the component did not fire "lock-changed": ' + JSON.stringify(eventsAfter));
+        }
+
+        // The two errors of the game that this run provokes on purpose: the
+        // test hands over bytes that are not a font (once to check the
+        // rejection, once while the font is unlocked again).
+        const provoked12 = ['the bytes of the host page are not a font'];
+        const unexpected12 = sink12.errors
+          .filter((e) => !KNOWN_NOISE.some((n) => e.includes(n)))
+          .filter((e) => !provoked12.some((n) => e.includes(n)));
+        if (unexpected12.length) {
+          results.fail.push('the font test produced unexpected errors: ' + unexpected12.join(', '));
+        } else {
+          results.pass.push('the font test produced no unexpected error');
+        }
+        const http12 = sink12.httpErrors.filter((e) => !e.includes('favicon.ico'));
+        if (http12.length) {
+          results.fail.push('the font test produced HTTP errors: ' + http12.join(', '));
+        } else {
+          results.pass.push('the font test produced no HTTP error (except the favicon of the browser)');
+        }
+
+        await page.close();
+        await fontBrowser.close();
+      } finally {
+        fs.rmSync(fontDir, { recursive: true, force: true });
+        server12.kill();
+      }
+      console.log('--- the console of run 12 ---');
+      for (const l of sink12.consoleLines) { console.log('  ' + l); }
+      fontConsoleLines = sink12.consoleLines;
+      fontErrors = sink12.errors;
+    }
+  }
+
+  // =========================================================================
+  // Run 13: the languages that were added (Korean and Traditional Chinese).
+  //
+  // The browser asks for "zh-TW" and for "ko-KR": the game has to resolve both
+  // to the catalogue that is shipped, fetch the CJK font and draw the whole
+  // catalogue without tofu and without clipping.
+  // =========================================================================
+  console.log('\n=== run 13: Korean and Traditional Chinese ===');
+  {
+    const missingCatalogues = ['ko', 'zh_TW'].filter((l) =>
+      !fs.existsSync(path.join(ROOT, 'web', 'assets', 'locale', l + '.json')));
+    let server13 = null;
+    for (let i = 0; i < 10 && !server13; i++) {
+      try { server13 = await startServer(0); }
+      catch (e) { await sleep(500); }
+    }
+    if (missingCatalogues.length) {
+      results.fail.push('the catalogues of the new languages are missing: ' +
+        missingCatalogues.join(', '));
+      if (server13) { server13.kill(); }
+    } else if (!server13) {
+      results.fail.push('the language test could not start the server');
+    } else {
+      // --- the Japanese catalogue covers the live msgids --------------------
+      // The upstream Japanese catalogue is from 2007 and only covered 159 of
+      // the 417 msgids the current source tree uses; the gaps were filled by
+      // machine translation (scripts/translate-catalog.py --fill).
+      try {
+        const read = (l) => JSON.parse(fs.readFileSync(
+          path.join(ROOT, 'web', 'assets', 'locale', l + '.json'), 'utf8'));
+        const zhCatalog = read('zh_CN');
+        const jaCatalog = read('ja');
+        const liveIds = [...Object.keys(zhCatalog.messages),
+          ...Object.keys(zhCatalog.plurals)];
+        const jaIds = new Set([...Object.keys(jaCatalog.messages),
+          ...Object.keys(jaCatalog.plurals)]);
+        const uncovered = liveIds.filter((id) => !jaIds.has(id));
+        if (uncovered.length === 0) {
+          results.pass.push(`the Japanese catalogue covers all the ${liveIds.length} live msgids`);
+        } else {
+          results.fail.push(`the Japanese catalogue misses ${uncovered.length} of the ${liveIds.length} live msgids: ` +
+            uncovered.slice(0, 5).join(' | '));
+        }
+      } catch (e) {
+        results.fail.push('the Japanese catalogue could not be read: ' + e);
+      }
+
+      let langBrowser13 = null;
+      try {
+        langBrowser13 = await puppeteer.launch({
+          executablePath: chrome,
+          headless: true,
+          args,
+          defaultViewport: { width: 1200, height: 900, deviceScaleFactor: 1 },
+        });
+
+        const checkLanguage = async (browserLanguage, expected, tag) => {
+          const sink = { consoleLines: [], errors: [], warnings: [], requests: [], httpErrors: [] };
+          const page = await newPage(`run 13 (${tag})`, sink, langBrowser13, false);
+          await page.evaluateOnNewDocument((l) => {
+            Object.defineProperty(navigator, 'language', { get: () => l, configurable: true });
+            Object.defineProperty(navigator, 'languages', { get: () => [l], configurable: true });
+          }, browserLanguage);
+          await page.goto(URL, { waitUntil: 'domcontentloaded', timeout: 120000 });
+          await waitForStableCanvas(page, WAIT * 1000);
+          const requests = sink.requests.map((u) => u.replace(`http://127.0.0.1:${PORT}/`, ''));
+          const consoleText = sink.consoleLines.join('\n');
+          const shot = await canvasShot(page);
+          if (shot) { fs.writeFileSync(path.join(OUT, `shot-menu-${tag}.png`), shot); }
+          fs.writeFileSync(path.join(OUT, `network-requests-run13-${tag}.txt`),
+            requests.join('\n') + '\n');
+
+          if (requests.includes(`assets/locale/${expected}.json`)) {
+            results.pass.push(`the browser language "${browserLanguage}" fetched assets/locale/${expected}.json`);
+          } else {
+            results.fail.push(`the browser language "${browserLanguage}" did not fetch assets/locale/${expected}.json: ` +
+              requests.filter((u) => u.startsWith('assets/locale/')).join(', '));
+          }
+          if (consoleText.includes(`the language is ${expected}`)) {
+            results.pass.push(`the game reports the language ${expected} for "${browserLanguage}"`);
+          } else {
+            results.fail.push(`the game did not report the language ${expected} for "${browserLanguage}"`);
+          }
+          if (requests.includes('assets/fonts/NotoSansSC-Regular.otf')) {
+            results.pass.push(`the ${expected} start fetched the CJK font`);
+          } else {
+            results.fail.push(`the ${expected} start did NOT fetch assets/fonts/NotoSansSC-Regular.otf`);
+          }
+
+          // no tofu and nothing clipped at the bottom
+          const text = messageCatalogText(expected);
+          const missing = await page.evaluate((t) => {
+            if (typeof Module === 'undefined' || !Module.stringToNewUTF8) {
+              return { error: 'the module is not ready' };
+            }
+            const ptr = Module.stringToNewUTF8(t);
+            const n = Module._font_missing_glyphs(ptr);
+            Module._free(ptr);
+            return { missing: n };
+          }, text);
+          if (missing.missing === 0) {
+            results.pass.push(`the font can draw all the ${text.length} characters of the ${expected} catalogue (no tofu)`);
+          } else {
+            results.fail.push(`the font cannot draw ${JSON.stringify(missing)} characters of the ${expected} catalogue`);
+          }
+          const strings = messageCatalogStrings(expected);
+          const overflow = await page.evaluate((list) => {
+            if (typeof Module === 'undefined' || !Module.stringToNewUTF8 ||
+                !Module._font_span_overflow) {
+              return { error: 'the module is not ready' };
+            }
+            let worst = -1, worstText = '', tooTall = 0, failed = 0;
+            for (const s of list) {
+              const ptr = Module.stringToNewUTF8(s);
+              const n = Module._font_span_overflow(ptr);
+              Module._free(ptr);
+              if (n < 0) { failed++; continue; }
+              if (n > 0) { tooTall++; }
+              if (n > worst) { worst = n; worstText = s; }
+            }
+            return { worst, worstText, tooTall, failed, count: list.length };
+          }, strings);
+          console.log(`--- the height of the rendered ${expected} catalogue strings ---`);
+          console.log(JSON.stringify(overflow));
+          if (overflow.error) {
+            results.fail.push(`the clipping check of ${expected} could not run: ` + overflow.error);
+          } else if (overflow.failed > 0) {
+            results.fail.push(`${overflow.failed} of the ${overflow.count} ${expected} strings could not be rendered`);
+          } else if (overflow.tooTall === 0) {
+            results.pass.push(`all ${overflow.count} strings of the ${expected} catalogue fit into the line height (nothing is clipped)`);
+          } else {
+            results.fail.push(`${overflow.tooTall} of the ${overflow.count} ${expected} strings are clipped, the worst is "${overflow.worstText}" (${overflow.worst} rows)`);
+          }
+          return { page, sink, requests, shot };
+        };
+
+        // --- Traditional Chinese ----------------------------------------------
+        const tw = await checkLanguage('zh-TW', 'zh_TW', 'zh_TW');
+        // --- Korean -------------------------------------------------------------
+        const ko = await checkLanguage('ko-KR', 'ko', 'ko');
+
+        // --- the language can be switched to zh_TW at run time -----------------
+        const before = ko.requests.length;
+        const switched13 = await ko.page.evaluate(() => {
+          const g = document.querySelector('game-lincity-ng');
+          try { g.setLanguage('zh_TW'); return { ok: true }; }
+          catch (e) { return { ok: false, error: String(e && e.message ? e.message : e) }; }
+        });
+        await sleep(8000);
+        const after = ko.sink.requests.map((u) => u.replace(`http://127.0.0.1:${PORT}/`, ''));
+        if (switched13.ok && after.slice(before).includes('assets/locale/zh_TW.json')) {
+          results.pass.push('setLanguage("zh_TW") fetched the Traditional Chinese catalogue at run time');
+        } else {
+          results.fail.push('setLanguage("zh_TW") did not fetch the catalogue: ' + JSON.stringify(switched13));
+        }
+        const rebuilt = ko.sink.consoleLines.some((l) => l.includes('the GUI was rebuilt in zh_TW'));
+        if (rebuilt) {
+          results.pass.push('the GUI was rebuilt in Traditional Chinese');
+        } else {
+          results.fail.push('the GUI was not rebuilt in Traditional Chinese');
+        }
+
+        const unexpected13 = [].concat(tw.sink.errors, ko.sink.errors)
+          .filter((e) => !KNOWN_NOISE.some((n) => e.includes(n)));
+        if (unexpected13.length) {
+          results.fail.push('the new language test produced unexpected errors: ' + unexpected13.join(', '));
+        } else {
+          results.pass.push('the new language test produced no unexpected error');
+        }
+      } finally {
+        if (langBrowser13) { await langBrowser13.close(); }
+        server13.kill();
+      }
+    }
+  }
+
   await browser.close();
 
   // --- report --------------------------------------------------------------
@@ -4206,6 +4543,12 @@ function helpLinks(lang) {
   out.push('');
   out.push(`================ errors of the web component test (${componentErrors.length}) ================`);
   for (const e of componentErrors) { out.push('  ' + e); }
+  out.push('');
+  out.push('================ console of the host font test (run 12) ================');
+  out.push(...fontConsoleLines);
+  out.push('');
+  out.push(`================ errors of the host font test (${fontErrors.length}) ================`);
+  for (const e of fontErrors) { out.push('  ' + e); }
   out.push('');
   out.push('================ full console log ================');
   out.push(...consoleLines);

@@ -95,6 +95,25 @@ public:
      */
     void autosave();
 
+    /**
+     * The language or the fonts changed: parse the GUI again (main menu state).
+     *
+     * The text of the GUI documents is translated while they are parsed (see
+     * src/gui/Paragraph.cpp), so the GUI has to be parsed again when the
+     * language of the game is switched.  The rebuild happens at the
+     * beginning of the next frame: the menu must not be destroyed while the
+     * event dispatch of the menu is on the stack.
+     */
+    void requestGuiRebuild();
+
+    /**
+     * The fonts changed while a game is running: re-render the text of the game.
+     *
+     * The text of the game is rendered into surfaces when it is drawn, so
+     * all of it has to be rendered again with the font that is loaded now.
+     */
+    void requestFontRelayout();
+
     void gotoMainMenu();
 
 private:

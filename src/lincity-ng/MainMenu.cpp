@@ -286,26 +286,34 @@ MainMenu::updateOptionsMenu() {
   } else {
     getCheckButton(*optionsMenu, "SoundFX")->uncheck();
   }
+#ifndef __EMSCRIPTEN__
+  // The web build has neither a fullscreen button nor a resolution row: the
+  // size of the canvas is decided by the page (see the options menu of the
+  // web build in scripts/prepare-assets.sh).
   if(getConfig()->useFullScreen.get()) {
     getCheckButton(*optionsMenu, "Fullscreen")->check();
   } else {
     getCheckButton(*optionsMenu, "Fullscreen")->uncheck();
   }
+#endif
   //current background track
   musicParagraph = getParagraph( *optionsMenu, "musicParagraph");
   musicParagraph->setText(getSound()->currentTrack.title);
 
+#ifndef __EMSCRIPTEN__
   getParagraph(*optionsMenu, "resolutionParagraph")->setText(
     fmt::format(getConfig()->useFullScreen.get() ? _("fullscreen") : "{}x{}",
       getConfig()->videoX.get(),
       getConfig()->videoY.get()
     )
   );
+#endif
 
   getParagraph(*optionsMenu, "WorldLenParagraph")->setText(
     fmt::format("{}", getConfig()->worldSize.get()));
 
 #if ENABLE_NLS
+#ifndef __EMSCRIPTEN__
   languageParagraph = getParagraph(*optionsMenu, "languageParagraph");
   currentLanguage = getConfig()->language.get();
   // The paragraph shows the language that is really in effect, not only the
@@ -328,6 +336,14 @@ MainMenu::updateOptionsMenu() {
   }
   languages.insert("autodetect");
   languages.insert("en"); // English is the default when no translation is used
+#else
+  // The web build does not show the language row: the language is set by the
+  // host page (see the language_set() API).  The members are cleared anyway,
+  // so that nothing can ever use a pointer into a GUI that was thrown away.
+  languageParagraph = nullptr;
+  currentLanguage.clear();
+  languages.clear();
+#endif
 #endif
 }
 
@@ -338,8 +354,13 @@ MainMenu::loadOptionsMenu() {
   currentCheckButton->clicked.connect(std::bind(&MainMenu::optionsMenuButtonClicked, this, _1, _2));
   currentCheckButton = getCheckButton(*optionsMenu, "SoundFX");
   currentCheckButton->clicked.connect(std::bind(&MainMenu::optionsMenuButtonClicked, this, _1, _2));
+#ifndef __EMSCRIPTEN__
+  // The web build has no fullscreen button: the browser only grants
+  // fullscreen from a user gesture and the canvas would no longer be sized
+  // by the page.
   currentCheckButton = getCheckButton(*optionsMenu, "Fullscreen");
   currentCheckButton->clicked.connect(std::bind(&MainMenu::optionsMenuButtonClicked, this, _1, _2));
+#endif
   currentCheckButton = getCheckButton(*optionsMenu, "MusicVolumePlus");
   currentCheckButton->clicked.connect(std::bind(&MainMenu::optionsMenuButtonClicked, this, _1, _2));
   currentCheckButton = getCheckButton(*optionsMenu, "MusicVolumeMinus");
@@ -352,15 +373,22 @@ MainMenu::loadOptionsMenu() {
   currentCheckButton->clicked.connect(std::bind(&MainMenu::optionsMenuButtonClicked, this, _1, _2));
   currentCheckButton = getCheckButton(*optionsMenu, "TrackNext");
   currentCheckButton->clicked.connect(std::bind(&MainMenu::optionsMenuButtonClicked, this, _1, _2));
+#ifndef __EMSCRIPTEN__
+  // The web build has no resolution row: the size of the canvas is decided
+  // by the page (see the options menu of the web build in
+  // scripts/prepare-assets.sh).
   currentCheckButton = getCheckButton(*optionsMenu, "ResolutionPrev");
   currentCheckButton->clicked.connect(std::bind(&MainMenu::optionsMenuButtonClicked, this, _1, _2));
   currentCheckButton = getCheckButton(*optionsMenu, "ResolutionNext");
   currentCheckButton->clicked.connect(std::bind(&MainMenu::optionsMenuButtonClicked, this, _1, _2));
+#endif
   currentCheckButton = getCheckButton(*optionsMenu, "WorldLenPrev");
   currentCheckButton->clicked.connect(std::bind(&MainMenu::optionsMenuButtonClicked, this, _1, _2));
   currentCheckButton = getCheckButton(*optionsMenu, "WorldLenNext");
   currentCheckButton->clicked.connect(std::bind(&MainMenu::optionsMenuButtonClicked, this, _1, _2));
-#if ENABLE_NLS
+#if ENABLE_NLS && !defined(__EMSCRIPTEN__)
+  // The web build has no language row: the language is set by the host page
+  // (see the language_set() API).
   currentCheckButton = getCheckButton(*optionsMenu, "LanguagePrev");
   currentCheckButton->clicked.connect(std::bind(&MainMenu::optionsMenuButtonClicked, this, _1, _2));
   currentCheckButton = getCheckButton(*optionsMenu, "LanguageNext");
@@ -488,6 +516,7 @@ void MainMenu::optionsMenuButtonClicked(CheckButton* button, int) {
         getSound()->playSound("Click");
       }
       getConfig()->soundVolume.sessionToConfig();
+#ifndef __EMSCRIPTEN__
     } else if(buttonName == "ResolutionPrev") {
       changeResolution(false);
       getConfig()->videoX.sessionToConfig();
@@ -496,13 +525,14 @@ void MainMenu::optionsMenuButtonClicked(CheckButton* button, int) {
       changeResolution(true);
       getConfig()->videoX.sessionToConfig();
       getConfig()->videoY.sessionToConfig();
+#endif
     } else if(buttonName == "WorldLenPrev") {
       changeWorldLen(false);
       getConfig()->worldSize.sessionToConfig();
     } else if(buttonName == "WorldLenNext") {
       changeWorldLen(true);
       getConfig()->worldSize.sessionToConfig();
-#if ENABLE_NLS
+#if ENABLE_NLS && !defined(__EMSCRIPTEN__)
     } else if(buttonName == "LanguagePrev") {
       changeLanguage(false);
       getConfig()->language.sessionToConfig();
@@ -511,11 +541,11 @@ void MainMenu::optionsMenuButtonClicked(CheckButton* button, int) {
       getConfig()->language.sessionToConfig();
 #endif
     } else if(buttonName == "Fullscreen") {
+      // The web build has no fullscreen button: the browser only grants
+      // fullscreen from a user gesture and the canvas would no longer be
+      // sized by the page.  The branch is unreachable there.
       getSound()->playSound("Click");
 #ifdef __EMSCRIPTEN__
-      // The browser only grants fullscreen from a user gesture and the
-      // canvas would no longer be sized by the page.  The option is
-      // therefore ignored in the web build.
       std::cerr << "MainMenu: fullscreen is not supported in the browser.\n";
 #else
       getConfig()->useFullScreen.trySet(!getConfig()->useFullScreen.get());
@@ -605,12 +635,16 @@ void MainMenu::changeResolution(bool next) {
     getConfig()->videoY.trySet(resolutions[new_mode].second);
     changedResolution = true;
 
+#ifndef __EMSCRIPTEN__
+    // The web build has no resolution row: the paragraph does not exist
+    // there (and the buttons that call this method do not exist either).
     getParagraph(*optionsMenu, "resolutionParagraph")->setText(
       fmt::format(getConfig()->useFullScreen.get() ? _("fullscreen") : "{}x{}",
         getConfig()->videoX.get(),
         getConfig()->videoY.get()
       )
     );
+#endif
     getSound()->playSound("Click");
 }
 
@@ -638,6 +672,13 @@ MainMenu::changeTrack( bool next)
 #if ENABLE_NLS
 void
 MainMenu::changeLanguage(bool next) {
+#ifdef __EMSCRIPTEN__
+  // The web build has no language row: the language is set by the host page
+  // (see the language_set() API) and the button that calls this method does
+  // not exist there.  The list of the languages is empty in the web build,
+  // so the method must not run at all.
+  return;
+#endif
   std::set<std::string>::iterator i =
     languages.find(getConfig()->language.get());
   if(i == languages.end()) {
@@ -868,20 +909,92 @@ MainMenu::rebuildGuiNow() {
   pendingWorld.reset();
   musicParagraph = nullptr;
 #if ENABLE_NLS
+#ifndef __EMSCRIPTEN__
+  // The web build has no language row: there is no paragraph that could
+  // point into the old GUI.
   languageParagraph = nullptr;
   currentLanguage.clear();
 #endif
+#endif
+
+  // The menu that is on the screen right now.  The GUI is parsed again
+  // below, so the name is remembered and the menu is shown again afterwards:
+  // the language can be switched by the host page (see the language_set()
+  // API), and that must not throw the user into the options menu.
+  std::string active;
+  if(menuSwitch) {
+    if(Component* current = menuSwitch->getActiveComponent()) {
+      active = current->getName();
+    }
+  }
 
   // Parse the GUI again: the text of the documents is translated now.
   loadGui();
   init();
 
-  // Stay in the options menu: the user wants to see the new language (and
+  // Stay in the menu that was on the screen (the options menu when the
+  // language was switched there: the user wants to see the new language and
   // wants to be able to switch it again).
-  switchMenu(optionsMenu);
+  Component* back = nullptr;
+  if(!active.empty()) {
+    for(Component* menu : {mainMenu, newGameMenu, loadGameMenu, saveGameMenu,
+                           optionsMenu, creditsMenu}) {
+      if(menu && menu->getName() == active) { back = menu; break; }
+    }
+  }
+  switchMenu(back ? back : optionsMenu);
 
   fmt::println(stderr, "info: the GUI was rebuilt in {}",
     getEffectiveLanguage());
+}
+
+/*
+ * Rebuild the GUI of the main menu.
+ *
+ * This is called from the outside: the web build changes the language of the
+ * game (see the language_set() API) while the game is running.  The rebuild
+ * itself happens at the beginning of the next frame, and only when the menu
+ * is on the screen: a running game must not lose its GUI.
+ */
+void
+MainMenu::requestGuiRebuild() {
+  pendingGuiRebuild = true;
+}
+
+/*
+ * The font of the game was changed.
+ *
+ * The text of the GUI documents is measured with the font that was loaded
+ * when they were parsed, so everything has to be laid out again.
+ *
+ *   * The main menu is parsed again (the flag is consumed by frame()).  That
+ *     destroys a running game, so it only happens when the menu is on the
+ *     screen.
+ *   * A running game keeps its GUI: the layout of the GUI is updated in
+ *     place (Game::relayoutForFonts()).
+ */
+void
+MainMenu::requestFontRelayout() {
+  switch(state) {
+  case State::MENU:
+    // The menu is parsed again in the next frame.
+    pendingGuiRebuild = true;
+    break;
+  case State::GAME:
+    if(game) {
+      game->relayoutForFonts();
+    }
+    else {
+      fmt::println(stderr,
+        "warning: the font was not applied (the game is not initialized)");
+    }
+    break;
+  default:
+    fmt::println(stderr,
+      "warning: the font was not applied (the game is neither in the menu "
+      "nor in a game)");
+    break;
+  }
 }
 
 void
@@ -889,12 +1002,11 @@ MainMenu::optionsBackButtonClicked(Button *) {
   getSound()->playSound("Click");
   getConfig()->save();
   if(changedResolution) {
-#ifdef __EMSCRIPTEN__
-    // The canvas of the web build has a fixed logical size (the page decides
-    // how big it is), so the resolution cannot be applied here.  The value is
-    // only stored in the configuration.  Making the canvas responsive is the
-    // job of P5.
-#else
+#ifndef __EMSCRIPTEN__
+    // The canvas of the web build is sized by the page, so the resolution
+    // cannot be applied here.  The options menu of the web build has neither
+    // a resolution nor a fullscreen button, so changedResolution is always
+    // false there and nothing has to be done.
     SDL_SetWindowFullscreen(window, getConfig()->useFullScreen.get());
     if (!getConfig()->useFullScreen.get()) {
       SDL_SetWindowSize(window,
@@ -1240,8 +1352,14 @@ MainMenu::menuFrame() {
             getConfig()->videoX.sessionToConfig();
             getConfig()->videoY.sessionToConfig();
 
+#ifndef __EMSCRIPTEN__
+            // The web build has no resolution row in the options menu: the
+            // paragraph does not exist there.  The event still comes (the
+            // host page can change the size of the canvas at any time), so
+            // the paragraph must not be touched.
             getParagraph(*optionsMenu, "resolutionParagraph")->setText(
               fmt::format("{}x{}", event.window.data1, event.window.data2));
+#endif
           }
         } break;
         case SDL_EVENT_MOUSE_MOTION:

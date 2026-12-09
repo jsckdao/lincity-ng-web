@@ -74,7 +74,7 @@
     max-width: 1000px;
   }
   #panel h2 { font-size: 12px; margin: 0 0 6px 0; color: #88c0d0; }
-  #panel button {
+  #panel button, #panel select, #panel input[type=file] {
     font: inherit;
     font-size: 11px;
     color: #d8dee9;
@@ -90,6 +90,8 @@
   #status { min-height: 1.2em; color: #7b8694; }
   #status.error { color: #bf616a; }
   #status.ok { color: #a3be8c; }
+  .row { margin: 6px 0; }
+  .row label { margin-right: 12px; }
 </style>
 </head>
 <body>
@@ -109,11 +111,34 @@
 
 <section id="panel">
   <h2>The API of the component</h2>
-  <p>
+
+  <div class="row">
     <button type="button" id="list">List the savegames</button>
     <button type="button" id="flush">Write them to IndexedDB now</button>
-  </p>
+  </div>
   <table id="files"><tbody id="files-body"></tbody></table>
+
+  <div class="row">
+    <label>Language
+      <select id="lang">
+        <option value="zh_CN">zh_CN</option>
+        <option value="zh_TW">zh_TW</option>
+        <option value="ja">ja</option>
+        <option value="ko">ko</option>
+        <option value="de">de</option>
+        <option value="en">en</option>
+      </select>
+    </label>
+    <label><input type="checkbox" id="lock-language"> lock the language</label>
+  </div>
+
+  <div class="row">
+    <label>CJK font of this page
+      <input type="file" id="font" accept=".ttf,.otf">
+    </label>
+    <label><input type="checkbox" id="lock-font"> lock the font</label>
+  </div>
+
   <p id="status">Loading the game&hellip;</p>
 </section>
 
@@ -197,6 +222,42 @@
     }, function (e) {
       say('error', 'Could not write the savegames: ' + e);
     });
+  });
+
+  // The language: the options menu of the game has no language selection any
+  // more, the page owns it.  A locked language cannot be switched.
+  document.getElementById('lang').addEventListener('change', function (ev) {
+    try {
+      game.setLanguage(ev.target.value);
+      say('ok', 'The language is now ' + ev.target.value + '.');
+    } catch (e) {
+      say('error', String(e.message || e));
+    }
+  });
+  document.getElementById('lock-language').addEventListener('change', function (ev) {
+    game.languageLocked = ev.target.checked;
+    say('ok', 'The language is ' + (ev.target.checked ? 'locked' : 'unlocked') + '.');
+  });
+
+  // The font: a CJK font of the page replaces the one that is shipped with
+  // the game (which is then not downloaded at all).
+  document.getElementById('font').addEventListener('change', function (ev) {
+    var file = ev.target.files && ev.target.files[0];
+    if (!file) { return; }
+    try {
+      var result = game.setFont(file);
+      Promise.resolve(result).then(function () {
+        say('ok', 'The font ' + file.name + ' is used now.');
+      }, function (e) {
+        say('error', 'The font could not be used: ' + (e.message || e));
+      });
+    } catch (e) {
+      say('error', 'The font could not be used: ' + (e.message || e));
+    }
+  });
+  document.getElementById('lock-font').addEventListener('change', function (ev) {
+    game.fontLocked = ev.target.checked;
+    say('ok', 'The font is ' + (ev.target.checked ? 'locked' : 'unlocked') + '.');
   });
 })();
 </script>

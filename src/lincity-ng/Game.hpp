@@ -92,6 +92,16 @@ public:
     ButtonPanel& getButtonPanel() const;
     Paragraph& getStatusParagraph() const;
 
+    /**
+     * Re-render every text of the game with the fonts that are loaded now.
+     *
+     * The text of the game is rendered into surfaces when it is drawn, so
+     * all of it has to be rendered again when the font of the game is
+     * replaced: the host page can hand over a font while the game is
+     * running (see font_set_cjk() in src/lincity-ng/main.cpp).
+     */
+    void relayoutForFonts();
+
 private:
     std::unique_ptr<World> world;
 

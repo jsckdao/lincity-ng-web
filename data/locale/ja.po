@@ -361,10 +361,10 @@ msgstr ""
 msgid "bad_times"
 msgstr ""
 
+#. MT: machine translated (2026-12-09), please review.
 #: src/lincity-ng/MainMenu.cpp:143
-#, fuzzy
 msgid "Beach"
-msgstr "技術"
+msgstr "ビーチ"
 
 #: src/lincity-ng/MainMenu.cpp:144
 msgid "extreme_arid"
@@ -996,25 +996,25 @@ msgstr "居住区 HH"
 msgid "Water well"
 msgstr "水"
 
+#. MT: machine translated (2026-12-09), please review.
 #: src/lincity/lintypes.cpp:489
-#, fuzzy
 msgid "Desert"
-msgstr "保存"
+msgstr "砂漠"
 
+#. MT: machine translated (2026-12-09), please review.
 #: src/lincity/lintypes.cpp:501
-#, fuzzy
 msgid "Tree"
-msgstr "交易"
+msgstr "木"
 
+#. MT: machine translated (2026-12-09), please review.
 #: src/lincity/lintypes.cpp:514
-#, fuzzy
 msgid "Trees"
-msgstr "交易"
+msgstr "木"
 
+#. MT: machine translated (2026-12-09), please review.
 #: src/lincity/lintypes.cpp:527
-#, fuzzy
 msgid "Forest"
-msgstr "消防署"
+msgstr "森林"
 
 #: src/lincity/loadsave.cpp:129
 #, c-format
@@ -1047,9 +1047,10 @@ msgstr "能力"
 msgid "Inventory"
 msgstr "在庫状況"
 
+#. MT: machine translated (2026-12-09), please review.
 #: src/lincity/modules/coal_power.cpp:84
 msgid "Coal Power Station"
-msgstr ""
+msgstr "石炭発電所"
 
 #: src/lincity/modules/coal_power.cpp:88 src/lincity/modules/solar_power.cpp:49
 msgid "Max Output"
@@ -1160,9 +1161,10 @@ msgstr "電力"
 msgid "Store"
 msgstr "貯蔵"
 
+#. MT: machine translated (2026-12-09), please review.
 #: src/lincity/modules/light_industry.cpp:275
 msgid "Light Industry"
-msgstr ""
+msgstr "軽工業"
 
 #: src/lincity/modules/light_industry.cpp:281
 #: src/lincity/modules/organic_farm.cpp:211 src/lincity/modules/recycle.cpp:139
@@ -1230,9 +1232,10 @@ msgstr "送電線"
 msgid "Rail"
 msgstr "線路"
 
+#. MT: machine translated (2026-12-09), please review.
 #: src/lincity/modules/recycle.cpp:134
 msgid "Recycling Center"
-msgstr ""
+msgstr "リサイクル工場"
 
 #: src/lincity/modules/residence.cpp:255
 msgid "Residence"
@@ -1333,9 +1336,10 @@ msgstr "航行可能"
 msgid "Water_well"
 msgstr "水"
 
+#. MT: machine translated (2026-12-09), please review.
 #: src/lincity/modules/waterwell.cpp:63
 msgid "Drinkable"
-msgstr ""
+msgstr "飲用可能"
 
 #: src/lincity/modules/windmill.cpp:80
 msgid "Local Status"
@@ -2123,6 +2127,1305 @@ msgstr "風車が利用可能です"
 #: data/gui/windmillup.xml
 msgid "You have reached the tech level which enables you to build windmills. "
 msgstr "あなたは風車を建設するだけの技術レベルに到達しました。"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/ButtonPanel.cpp:341 src/lincity-ng/ButtonPanel.cpp:349
+msgid "requires"
+msgstr "必要"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/ButtonPanel.cpp:344
+msgid "tech level"
+msgstr "技術レベル"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/ButtonPanel.cpp:373
+msgid ": 50 tenants, low birthrate, high deathrate"
+msgstr ": 入居者50人、低出生率、高死亡率"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/ButtonPanel.cpp:376
+msgid ": 100 tenants, high birthrate, low deathrate"
+msgstr ": 入居者100人、高出生率、低死亡率"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/ButtonPanel.cpp:379
+msgid ": 200 tenants, high birthrate, high deathrate"
+msgstr ": 入居者200人、高出生率、高死亡率"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/ButtonPanel.cpp:382
+msgid ": 100 tenants, low birthrate, high deathrate"
+msgstr ": 入居者100人、低出生率、高死亡率"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/ButtonPanel.cpp:385
+msgid ": 200 tenants, high birthrate, low deathrate"
+msgstr ": 入居者200人、高出生率、低死亡率"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/ButtonPanel.cpp:388
+msgid ": 400 tenants, high birthrate, high deathrate"
+msgstr ": 入居者400人、高出生率、高死亡率"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/ButtonPanel.cpp:395
+msgid "Evacuate"
+msgstr "退避"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/ButtonPanel.cpp:401
+msgid "Click right for help."
+msgstr "ヘルプのために右クリックしてください。"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Config.cpp:412
+msgid "show version and exit"
+msgstr "バージョンを表示して終了"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Config.cpp:413
+msgid "show this text and exit"
+msgstr "このテキストを表示して終了"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Config.cpp:414
+msgid "use OpenGL"
+msgstr "OpenGLを使用"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Config.cpp:415
+msgid "use SDL"
+msgstr "SDLを使用"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Config.cpp:416
+msgid "<width>x<height>"
+msgstr "<width>x<height>"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Config.cpp:417
+msgid "specify screensize (eg. -S 1024x768)"
+msgstr "画面サイズを指定（例: -S 1024x768）"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Config.cpp:418
+msgid "run in window"
+msgstr "ウィンドウで実行"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Config.cpp:419
+msgid "run fullscreen"
+msgstr "フルスクリーンで実行"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Config.cpp:420
+msgid "mute audio"
+msgstr "音声を消音"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Config.cpp:421
+msgid "<file>"
+msgstr "<file>"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Config.cpp:421
+msgid "configuration file location"
+msgstr "設定ファイルの保存場所"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Config.cpp:422 src/lincity-ng/Config.cpp:423
+msgid "<dir>"
+msgstr "<dir>"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Config.cpp:422
+msgid "app data location"
+msgstr "アプリデータの保存場所"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Config.cpp:423
+msgid "user data location"
+msgstr "ユーザーデータの保存場所"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:305
+msgid "Game statistics from LinCity-NG Version"
+msgstr "LinCity-NG バージョンからのゲームの統計"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:308
+msgid "Initial loaded scene"
+msgstr "最初に読み込まれたシーン"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:317
+msgid "of which"
+msgstr "そのうち"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:317
+msgid "are not housed"
+msgstr "居住していない"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:320
+msgid "Max population"
+msgstr "最大人口"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:321
+msgid "Number evacuated"
+msgstr "避難人数"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:322
+msgid "Total births"
+msgstr "総出生数"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:325
+msgid "Date"
+msgstr "日付"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:327
+msgid "Tech-level"
+msgstr "技術レベル"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:331
+msgid "Deaths by starvation"
+msgstr "餓死"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:332 src/lincity-ng/Dialog.cpp:336
+#: src/lincity-ng/Dialog.cpp:340
+msgid "History"
+msgstr "履歴"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:335
+msgid "Deaths from pollution"
+msgstr "公害による死亡者"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:339
+msgid "Years of unemployment"
+msgstr "失業年数"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:343
+msgid "Rockets launched"
+msgstr "打ち上げられたロケット数"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:344
+msgid "Successful launches"
+msgstr "打ち上げ成功数"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:352 src/lincity/modules/residence.cpp:43
+#: src/lincity/modules/residence.cpp:58 src/lincity/modules/residence.cpp:73
+#: src/lincity/modules/residence.cpp:88 src/lincity/modules/residence.cpp:103
+#: src/lincity/modules/residence.cpp:118
+msgid "Residences"
+msgstr "住宅"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:359 src/lincity/modules/market.cpp:50
+msgid "Markets"
+msgstr "市場"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:360 src/lincity/modules/organic_farm.cpp:44
+msgid "Farms"
+msgstr "農場"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:362
+msgid "Water wells"
+msgstr "井戸"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:363 src/lincity/modules/windmill.cpp:45
+msgid "Windmills"
+msgstr "風車"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:370 src/lincity/modules/monument.cpp:43
+msgid "Monuments"
+msgstr "記念碑"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:372 src/lincity/modules/university.cpp:41
+msgid "Universities"
+msgstr "大学"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:374
+msgid "Fire stations"
+msgstr "消防署"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:375 src/lincity/modules/parkland.cpp:38
+msgid "Parks"
+msgstr "公園"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:378
+msgid "Sports fields"
+msgstr "スポーツ場"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:380
+msgid "Health centres"
+msgstr "保健所"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:381
+msgid "Tips"
+msgstr "ヒント"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:388
+msgid "Wind powers"
+msgstr "風力発電"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:389
+msgid "Coal powers"
+msgstr "石炭火力発電"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:390
+msgid "Solar powers"
+msgstr "太陽光発電"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:392
+msgid "Substations"
+msgstr "変電所"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:393
+msgid "Power lines"
+msgstr "電線"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:394 src/lincity/modules/port.cpp:42
+msgid "Ports"
+msgstr "港"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:396 src/lincity/modules/track_road_rail.cpp:49
+msgid "Tracks"
+msgstr "線路"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:399 src/lincity/modules/track_road_rail.cpp:81
+msgid "Roads"
+msgstr "道路"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:410 src/lincity/modules/pottery.cpp:41
+msgid "Potteries"
+msgstr "陶芸工場"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:411 src/lincity/modules/blacksmith.cpp:41
+msgid "Blacksmiths"
+msgstr "鍛冶屋"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:412
+msgid "Mills"
+msgstr "製粉所"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:414
+msgid "Light inds"
+msgstr "軽工業"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:415
+msgid "Heavy inds"
+msgstr "重工業"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:416
+msgid "Recyclers"
+msgstr "リサイクル工場"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:418
+msgid "Coal mines"
+msgstr "石炭鉱山"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:419
+msgid "Ore mines"
+msgstr "鉄鉱山"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Dialog.cpp:420 src/lincity/modules/commune.cpp:43
+#: src/lincity/modules/tile.cpp:111
+msgid "Forests"
+msgstr "森"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/EconomyGraph.cpp:124
+msgid "Popul"
+msgstr "人口"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/EconomyGraph.cpp:125
+msgid "Techn"
+msgstr "技術"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:254
+msgid "New Invention!"
+msgstr "新発明!"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:255
+#, c++-format
+msgid "{} Available"
+msgstr "{} 利用可能"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:256
+#, c++-format
+msgid "You have reached the tech level which enables you to build {}. See the help screen for more information about this type of building."
+msgstr "あなたは{}を建築できる技術レベルに到達しました。この種類の建築物の詳細についてはヘルプ画面を参照してください。"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:375
+#, c++-format
+msgid "Bulldozing a {} costs a lot of money."
+msgstr "{}の破壊には多くの費用がかかります。"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:742
+msgid "A Fire has Started"
+msgstr "火事が発生しました"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:743
+#, c++-format
+msgid "A fire has broken out in a {}! You should address this promptly before the whole city burns down."
+msgstr "{}で火事が発生しました! 都市全体が焼ける前に、迅速に対応してください。"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:755 src/lincity-ng/Game.cpp:766
+msgid "Warning!"
+msgstr "警告!"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:756
+msgid "Out of Credit"
+msgstr "信用枠切れ"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:757
+msgid "You are deep in debt and at the end of your credit line. You are about to find out what happens when government checks bounce."
+msgstr "あなたは多額の負債を抱え、信用枠も遂に使い切りました。政府による支払いが拒絶されたとき何が起きるか、まもなく知ることになります。"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:767
+msgid "Out of Money"
+msgstr "金の不足"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:768
+msgid "You just spent all your money. Further spending will require you to take out a loan which you must pay interest on. And certain projects you are not allowed to pay for with credit. The legislative council strongly advises you learn to budget."
+msgstr "瞧有钱をすべて使い切りました。これ以上の支出には利子を支払う融資が必要です。また、融資で支払えないプロジェクトもあります。議会は予算管理を習うことを強く勧めています。"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:783
+msgid "A Rocket is Ready for Launch"
+msgstr "ロケットは打ち上げ準備完了"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:784
+#, c++-format
+msgid "The rocket at {} has finished construction and is ready for takeoff. You may choose to launch now or later. If you choose to wait, beware it costs money to keep the rocket in tip-top shape until launch day. Do you want to launch now?"
+msgstr "{}にあるロケットの建設が完了し、打ち上げの準備ができました。今すぐ打ち上げるか、後日にするか選べます。待つ場合、発射日までロケットを良好に保つには費用がかかることに注意してください。今すぐ打ち上げますか？"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:805
+msgid "Rocket Launched"
+msgstr "ロケット打ち上げ完了"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:811
+msgid "Rocket Crashed"
+msgstr "ロケット墜落"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:812
+msgid "Looks like your rocket technology leaves some to be desired. Thankfully this was a test flight, so no people were on board. The scientists say they have identified the cause of the crash and are confident future launches will go smoothly."
+msgstr "ロケット技術には改善の余地があるようです。幸い、これは試験飛行だったため、搭乗者はいませんでした。科学者たちは墜落原因を特定し、今後の打ち上げは順調に行えると確信しています。"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:820
+msgid "Test Launch Successful"
+msgstr "試験打ち上げ成功"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:821
+msgid "The rocket successfully completed a test flight."
+msgstr "ロケットは試験飛行を正常に終えました。"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:828
+msgid "Evacuation Launch Successful"
+msgstr "避難打ち上げ成功"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:829
+msgid "You have successfully evacuated 1000 people. You may consider reducing the size of your economy appropriately."
+msgstr "1000人の避難に成功しました。経済規模を適切に縮小することを検討してください。"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:835
+msgid "You Evacuated Everyone!"
+msgstr "全員の避難に成功しました！"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:836
+msgid "Congratulations! You have successfully evacuated everyone from the city and won the game."
+msgstr "おめでとうございます！市から全員を避難させることに成功し、ゲームに勝利しました。"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:848
+msgid "You Lost!"
+msgstr "あなたは敗北しました。"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:849
+msgid "Everyone Died!"
+msgstr "全員が死亡しました！"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:850
+msgid "Your leadership drove the city to ruin, and all the people died."
+msgstr "あなたの指導によって市は破滅し、全員が死亡しました。"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:860
+msgid "You Won!"
+msgstr "勝利しました！"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:861
+msgid "Economy Sustainable"
+msgstr "経済は持続可能です。"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:862
+msgid "Well done! Thanks to your excellent leadership, the city council has determined the economy is sustainable and (at least theoretically) may continue indefinitely in prosperity. Therefore, you may retire from your position -- of course with a substantial pension."
+msgstr "よくやりました！優れた指導により、市議会は経済が持続可能であり、少なくとも理論上は繁栄を保ちながら永続的に運営できると判断しました。したがって、現職から引退できます。もちろん、豊富な年金は支払われます。"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:884
+msgid "Cannot Build"
+msgstr "建築できません"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:886
+#, c++-format
+msgid "Cannot build a {} here."
+msgstr "ここに{}を建築できません。"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:886
+#, c++-format
+msgid "Cannot build a {}."
+msgstr "{}を建築できません。"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:895
+#, c++-format
+msgid "A {} needs water, but this space is desert."
+msgstr "{}には水が必要ですが、この場所は砂漠です。"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:901
+msgid "There are no ore reserves left here."
+msgstr "ここには鉱石埋蔵量が残っていません。"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:907
+#, c++-format
+msgid "There are not enough students to build a {}. You should build some schools first"
+msgstr "{}を建築するには生徒が足りません。まず学校を建ててください"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:916
+#, c++-format
+msgid "Your tech level is too low. Building a {} here requires {:.1f} tech level, but you have only {:.1f} tech level."
+msgstr "技術レベルが低すぎます。ここに{}を建築するには技術レベル{:.1f}が必要ですが、技術レベルは{:.1f}しかありません。"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:918
+#, c++-format
+msgid "Your tech level is too low. Building a {} requires {:.1f} tech level, but you have only {:.1f} tech level."
+msgstr "技術レベルが低すぎます。{}を建築するには技術レベル{:.1f}が必要ですが、技術レベルは{:.1f}しかありません。"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:929
+msgid "You do not have sufficient credit to build this."
+msgstr "建築に必要なクレジットが足りません。"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:933
+msgid "You cannot build this on credit."
+msgstr "借金をして建築することはできません。"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:939
+msgid "Silly! You cannot build outside the map."
+msgstr "ばか！ マップの外には建築できません。"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:944
+msgid "A port requires a river along the east side."
+msgstr "港には東側に川が必要です。"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:949
+msgid "This space is occupied."
+msgstr "この場所は埋まっています。"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:970
+msgid "unrecognized reason"
+msgstr "不明な理由"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:981
+msgid "Cannot Bulldoze"
+msgstr "破壊できません"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:982
+#, c++-format
+msgid "Cannot bulldoze this {}."
+msgstr "この{}を破壊できません。"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:989
+msgid "You cannot bulldoze this land fill because it is full of waste."
+msgstr "この埋立地は廃棄物で満杯のため、破壊できません。"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:995
+msgid "You cannot bulldoze this monument because it is still under construction."
+msgstr "この記念碑は建設中なので、破壊できません。"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:1002
+#, c++-format
+msgid "You are not allowed to bulldoze {}."
+msgstr "{}を破壊する権限がありません。"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:1016
+#, c++-format
+msgid "You are not allowed to bulldoze this {}, but we're not exactly sure why."
+msgstr "この{}を破壊する権限がありませんが、原因はよくわかりません。"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:1028 src/lincity-ng/Game.cpp:1041
+msgid "Cannot Evacuate"
+msgstr "退避できません"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:1031
+#, c++-format
+msgid "Cannot evacuate {}."
+msgstr "{}を退避できません。"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:1033
+#, c++-format
+msgid "You are not allowed to evacuate {}."
+msgstr "{}を退避させることはできません。"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:1044
+msgid "Cannot evacuate."
+msgstr "退避できません。"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Game.cpp:1045
+msgid "There is nothing here to evacuate."
+msgstr "ここには退避できるものがありません。"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/GameView.cpp:1481
+#, c++-format
+msgid "{0}: Estimated cost to build a {1} here: ${3}"
+msgid_plural "{0}: Estimated cost to build {2} {1} here: ${3}"
+msgstr[0] "{0}: ここに{2} {1}を建てる見積り費用: ${3}"
+msgstr[1] "{0}: ここに{2} {1}を建てる見積り費用: ${3}"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/GameView.cpp:1485
+#, c++-format
+msgid "{0}: Estimated cost to build a {0}: ${3}"
+msgstr "{0}: {0}を建てる見積り費用: ${3}"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/GameView.cpp:1499
+#, c++-format
+msgid "Bulldozer: Estimated cost to bulldoze this: ${}"
+msgstr "破壊: このものを破壊する見積り費用: ${}"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/GameView.cpp:1507
+#, c++-format
+msgid "Water: Estimated cost to flood this: ${}"
+msgstr "水: このものを浸水させる見積り費用: ${}"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/GameView.cpp:1508
+#, c++-format
+msgid "Water: Estimated cost to flood a tile: ${} "
+msgstr "水: マスを浸水させる見積り費用: ${} "
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/GameView.cpp:1516
+msgid "Evacuate: Clearing commodities from an area is free."
+msgstr "退避: エリアから商品を片付けるのは無料です。"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/MainLincity.cpp:79
+msgid "Error"
+msgstr "エラー"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/MainLincity.cpp:80
+msgid "Error: Failed to load game."
+msgstr "エラー: ゲームを読み込めませんでした。"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/MainLincity.cpp:81
+#, c++-format
+msgid "Could not load {}."
+msgstr "{}を読み込めませんでした。"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/MainMenu.cpp:139
+msgid "Good Times"
+msgstr "好期"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/MainMenu.cpp:143
+msgid "Bad Times"
+msgstr "悪期"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/MainMenu.cpp:147
+msgid "Extreme Arid"
+msgstr "極度の乾燥"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/MainMenu.cpp:151
+msgid "Extreme Wetland"
+msgstr "極度の湿地"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/MainMenu.cpp:159
+msgid "Rocket 98"
+msgstr "ロケット98"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/MainMenu.cpp:214
+msgid "river delta"
+msgstr "河川デルタ"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/MainMenu.cpp:220
+msgid "semi desert"
+msgstr "半砂漠"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/MainMenu.cpp:226
+msgid "temperate"
+msgstr "温和"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/MainMenu.cpp:232
+msgid "swamp"
+msgstr "湿地"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/MainMenu.cpp:280 src/lincity-ng/MainMenu.cpp:586
+msgid "fullscreen"
+msgstr "フルスクリーン"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/MainMenu.cpp:776
+msgid "Restart Required"
+msgstr "再起動が必要"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/MainMenu.cpp:777
+msgid "Changing the language requires restarting LinCity for changes to take full effect."
+msgstr "言語を変更完全に反映するには、LinCity を再起動する必要があります。"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/MiniMap.cpp:1042
+msgid "Minimap: coal deposits"
+msgstr "小さい地図: 石炭鉱床"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/MiniMap.cpp:1045
+#, c++-format
+msgid "Minimap: traffic density: {}"
+msgstr "小さい地図: 交通密度: {}"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/MiniMap.cpp:1049
+#, c++-format
+msgid "Minimap: commodities: {}"
+msgstr "小さい地図: 商品: {}"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Mps.cpp:275 src/lincity-ng/Mps.cpp:307
+msgid "Lake"
+msgstr "湖"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Mps.cpp:277 src/lincity-ng/Mps.cpp:309
+msgid "River"
+msgstr "川"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Mps.cpp:279 src/lincity-ng/Mps.cpp:311
+msgid "Pond"
+msgstr "池"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Mps.cpp:302
+msgid "Fertile"
+msgstr "肥沃"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Mps.cpp:318 src/lincity/modules/firestation.cpp:155
+msgid "Fire Protection"
+msgstr "消防"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Mps.cpp:321 src/lincity/modules/health_centre.cpp:139
+msgid "Health Care"
+msgstr "医療"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Mps.cpp:324
+msgid "Public Sports"
+msgstr "公共スポーツ"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Mps.cpp:327
+msgid "Market Range"
+msgstr "市場範囲"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Mps.cpp:350 src/lincity/modules/fire.cpp:157
+#: src/lincity/modules/parkland.cpp:99 src/lincity/modules/shanty.cpp:247
+#: src/lincity/modules/waterwell.cpp:104
+msgid "Air Pollution"
+msgstr "大気汚染"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Mps.cpp:353 src/lincity-ng/Mps.cpp:355
+msgid "Bull. Cost"
+msgstr "破壊費用"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Mps.cpp:357
+msgid "Ore Reserve"
+msgstr "鉱石埋蔵量"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Mps.cpp:358
+msgid "Coal Reserve"
+msgstr "石炭埋蔵量"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Mps.cpp:359
+msgid "ground level"
+msgstr "地盤レベル"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Mps.cpp:367
+msgid "saddle point"
+msgstr "鞍点"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Mps.cpp:369
+msgid "minimum"
+msgstr "最小"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Mps.cpp:371
+msgid "maximum"
+msgstr "最大"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Mps.cpp:373
+msgid "lowest edge"
+msgstr "最低端"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Mps.cpp:496 src/lincity/modules/residence.cpp:417
+msgid "Births p.a."
+msgstr "年間出生数"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Mps.cpp:504
+msgid "Deaths p.a."
+msgstr "年間死亡数"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/Mps.cpp:510
+msgid "Unnat. Deaths"
+msgstr "異常死亡"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/ScreenInterface.cpp:77
+msgid "M"
+msgstr "百万"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/ScreenInterface.cpp:80
+msgid "k"
+msgstr "千"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity-ng/main.cpp:225
+#, c++-format
+msgid "starting {} ..."
+msgstr "開始 {} ..."
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/commodities.cpp:39
+msgid "Labor"
+msgstr "労働力"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/commodities.cpp:45
+msgid "Lo-Volt"
+msgstr "低電圧"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/commodities.cpp:46
+msgid "Hi-Volt"
+msgstr "高電圧"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/lintypes.cpp:80
+msgid "Production:"
+msgstr "生産量:"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/lintypes.cpp:80
+msgid "Inventory:"
+msgstr "在庫:"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/blacksmith.cpp:127
+#: src/lincity/modules/coal_power.cpp:144 src/lincity/modules/coalmine.cpp:171
+#: src/lincity/modules/commune.cpp:173 src/lincity/modules/cricket.cpp:148
+#: src/lincity/modules/firestation.cpp:153
+#: src/lincity/modules/health_centre.cpp:137
+#: src/lincity/modules/heavy_industry.cpp:191
+#: src/lincity/modules/light_industry.cpp:233
+#: src/lincity/modules/market.cpp:268 src/lincity/modules/mill.cpp:121
+#: src/lincity/modules/monument.cpp:140 src/lincity/modules/oremine.cpp:184
+#: src/lincity/modules/organic_farm.cpp:161 src/lincity/modules/port.cpp:211
+#: src/lincity/modules/pottery.cpp:125 src/lincity/modules/recycle.cpp:117
+#: src/lincity/modules/rocket_pad.cpp:264 src/lincity/modules/school.cpp:144
+#: src/lincity/modules/solar_power.cpp:92
+#: src/lincity/modules/substation.cpp:104 src/lincity/modules/tip.cpp:118
+#: src/lincity/modules/university.cpp:113 src/lincity/modules/waterwell.cpp:103
+#: src/lincity/modules/windmill.cpp:120 src/lincity/modules/windpower.cpp:123
+msgid "busy"
+msgstr "稼働中"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/coal_power.cpp:45
+msgid "Coal Power Stations"
+msgstr "石炭発電所"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/coal_power.cpp:146
+#: src/lincity/modules/organic_farm.cpp:162
+#: src/lincity/modules/solar_power.cpp:94 src/lincity/modules/windmill.cpp:122
+#: src/lincity/modules/windpower.cpp:125
+msgid "Output"
+msgstr "出力"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/coalmine.cpp:45
+msgid "Coal Mines"
+msgstr "石炭鉱山"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/coalmine.cpp:172 src/lincity/modules/oremine.cpp:185
+msgid "Deposits"
+msgstr "鉱床"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/commune.cpp:172 src/lincity/modules/organic_farm.cpp:159
+#: src/lincity/modules/waterwell.cpp:101
+msgid "Fertility"
+msgstr "肥沃度"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/commune.cpp:176
+msgid "lazy months"
+msgstr "怠惰な月"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/cricket.cpp:47
+msgid "Basketball Court"
+msgstr "バスケットボールコート"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/cricket.cpp:48
+msgid "Basketball Courts"
+msgstr "バスケットボールコート"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/cricket.cpp:150
+msgid "Public sports"
+msgstr "公共スポーツ"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/fire.cpp:45
+msgid "Fires"
+msgstr "火事"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/fire.cpp:159
+msgid "burnt down"
+msgstr "焼失"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/fire.cpp:161
+msgid "degraded"
+msgstr "劣化"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/firestation.cpp:47
+msgid "Fire Stations"
+msgstr "消防署"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/health_centre.cpp:45
+msgid "Hospitals"
+msgstr "病院"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/heavy_industry.cpp:44
+#: src/lincity/modules/heavy_industry.cpp:45
+msgid "Steel Works"
+msgstr "製鉄所"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/light_industry.cpp:45
+msgid "Light Industries"
+msgstr "軽工業"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/mill.cpp:41
+msgid "Textile Mills"
+msgstr "繊維工場"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/monument.cpp:137
+msgid "Wisdom bestowed"
+msgstr "知恵が授けられた"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/oremine.cpp:44
+msgid "Ore Mines"
+msgstr "鉱山"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/parkland.cpp:52
+msgid "Park (Pond)"
+msgstr "公園(池)"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/parkland.cpp:53
+msgid "Parks (Pond)"
+msgstr "公園（池）"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/port.cpp:213
+msgid "Import"
+msgstr "輸入"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/port.cpp:214
+msgid "Culture exchanged"
+msgstr "文化交流"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/power_line.cpp:39
+msgid "Power Lines"
+msgstr "電線"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/power_line.cpp:105
+msgid "usage"
+msgstr "使用量"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/recycle.cpp:43
+msgid "Recycling Centers"
+msgstr "リサイクル工場"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/recycle.cpp:115
+msgid "Efficiency Ore"
+msgstr "高効率鉱石"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/recycle.cpp:116
+msgid "Efficiency Steel"
+msgstr "高効率鋼鉄"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/residence.cpp:415
+msgid "Tenants"
+msgstr "入居者"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/residence.cpp:416
+msgid "Desireability"
+msgstr "住みやすさ"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/residence.cpp:418
+msgid "Death p.a."
+msgstr "年間死亡者数"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/residence.cpp:419
+msgid "Unnat. mortality"
+msgstr "不自然死率"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/rocket_pad.cpp:53
+msgid "Rocket Pads"
+msgstr "ロケット発射台"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/school.cpp:45
+msgid "Elementary School"
+msgstr "小学校"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/school.cpp:46
+msgid "Elementary Schools"
+msgstr "小学校"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/school.cpp:145
+msgid "Lessons learned"
+msgstr "学習事項"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/shanty.cpp:51
+msgid "Shanty Town"
+msgstr "スラム街"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/shanty.cpp:52
+msgid "Shanty Towns"
+msgstr "スラム街"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/solar_power.cpp:40
+msgid "Solar Power Plant"
+msgstr "太陽光発電所"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/solar_power.cpp:41
+msgid "Solar Power Plants"
+msgstr "太陽光発電所"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/substation.cpp:39
+msgid "Power Substation"
+msgstr "変電所"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/substation.cpp:40
+msgid "Power Substations"
+msgstr "変電所"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/tip.cpp:42
+msgid "Land Fill"
+msgstr "埋立場"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/tip.cpp:43
+msgid "Land Fills"
+msgstr "埋立場"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/tip.cpp:120
+msgid "Filled"
+msgstr "埋立て済み"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/track_road_rail.cpp:64
+msgid "Track (Bridge)"
+msgstr "線路（橋）"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/track_road_rail.cpp:65
+msgid "Tracks (Bridge)"
+msgstr "線路（橋）"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/track_road_rail.cpp:95
+msgid "Road (Bridge)"
+msgstr "道路（橋）"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/track_road_rail.cpp:96
+msgid "Roads (Bridge)"
+msgstr "道路（橋）"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/track_road_rail.cpp:113
+msgid "Rails"
+msgstr "鉄道"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/track_road_rail.cpp:127
+msgid "Rail (Bridge)"
+msgstr "鉄道（橋）"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/track_road_rail.cpp:128
+msgid "Rails (Bridge)"
+msgstr "鉄道（橋）"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/track_road_rail.cpp:331
+msgid "Traffic"
+msgstr "交通"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/university.cpp:114
+msgid "Tech researched"
+msgstr "技術研究済み"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/waterwell.cpp:37
+msgid "Water Tower"
+msgstr "給水塔"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/waterwell.cpp:38
+msgid "Water Towers"
+msgstr "給水塔"
+
+#. MT: machine translated (2026-12-09), please review.
+#: src/lincity/modules/windpower.cpp:44 src/lincity/modules/windpower.cpp:45
+msgid "Wind Power"
+msgstr "風力発電"
+
+#. MT: machine translated (2026-12-09), please review.
+#: data/gui/creditslist.xml:292
+msgid "License"
+msgstr "ライセンス"
+
+#. MT: machine translated (2026-12-09), please review.
+#: data/gui/helpwindow.xml:17
+msgid "Help"
+msgstr "ヘルプ"
+
+#. MT: machine translated (2026-12-09), please review.
+#: data/gui/minimap.xml:28
+msgid "Show resources. Use scroll buttons to cycle through views."
+msgstr "リソースを表示。スクロールボタンでビューを切り替えます。"
+
+#. MT: machine translated (2026-12-09), please review.
+#: data/gui/minimap.xml:38
+msgid "Show Income and Expenses. Use scroll buttons to cylce through views."
+msgstr "収入と費用を表示。スクロールボタンでビューを切り替えます。"
+
+#. MT: machine translated (2026-12-09), please review.
+#: data/gui/minimap.xml:59
+msgid "[m] Scroll up."
+msgstr "[m] 上にスクロール。"
+
+#. MT: machine translated (2026-12-09), please review.
+#: data/gui/minimap.xml:68
+msgid "[n] Scroll down."
+msgstr "[n] 下にスクロール。"
+
+#. MT: machine translated (2026-12-09), please review.
+#: data/gui/minimap.xml:107
+msgid "toggle terrain height rendering"
+msgstr "地形の標高表示を切り替え"
+
+#. MT: machine translated (2026-12-09), please review.
+#: data/gui/minimap.xml:134
+msgid "[h] Hide high buildings."
+msgstr "[h] 高い建物を非表示にする。"
+
+#. MT: machine translated (2026-12-09), please review.
+#: data/gui/minimap.xml:152
+msgid "[v] Cycle through MiniMap overlay modes."
+msgstr "[v] 小さい地図のオーバーレイモードを切り替える。"
+
+#. MT: machine translated (2026-12-09), please review.
+#: data/gui/newgame.xml:52
+msgid "Village"
+msgstr "村"
+
+#. MT: machine translated (2026-12-09), please review.
+#: data/gui/newgame.xml:61
+msgid "Without trees"
+msgstr "木のない"
+
+#. MT: machine translated (2026-12-09), please review.
+#: data/gui/options.xml:87
+msgid "Resolution"
+msgstr "解像度"
+
+#. MT: machine translated (2026-12-09), please review.
+#: data/gui/options.xml:111
+msgid "Map Size"
+msgstr "地図サイズ"
+
+#. MT: machine translated (2026-12-09), please review.
+#: data/gui/options.xml:147
+msgid "Language"
+msgstr "言語"
+
+#. MT: machine translated (2026-12-09), please review.
+#: data/gui/pbar2nd.xml:78
+msgid "Low Voltage"
+msgstr "低電圧"
+
+#. MT: machine translated (2026-12-09), please review.
+#: data/gui/pbar2nd.xml:92
+msgid "High Voltage"
+msgstr "高電圧"
 
 #~ msgid "Saving scene"
 #~ msgstr "シナリオをセーブする"

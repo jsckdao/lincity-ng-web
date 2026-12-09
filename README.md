@@ -25,7 +25,8 @@ IndexedDB.
   graphics, the sound effects, the music and the scenarios are requested with
   `fetch()` from the static server when the game needs them. The build
   produces no data file: `web/` contains `index.html`, `lincity-ng.js`,
-  `lincity-ng.wasm`, `game-lincity-ng.js` and `assets/`, and nothing else.
+  `lincity-ng.wasm`, `game-lincity-ng.js`, `embed-demo.html`, `README.md`
+  (the integration guide of the component) and `assets/`, and nothing else.
 * **The savegames and the configuration live in IndexedDB.** The user data
   directory of the game (`/userdata`) is mounted from the IndexedDB database
   `lincity_ng_userdata` before the game starts, so a reload of the page finds
@@ -35,19 +36,21 @@ IndexedDB.
   defines the custom element `<game-lincity-ng>`: it puts the game into the
   ordinary DOM of the page (no iframe, no global variables) and exposes the
   savegames as an API. See [Embedding the game](#embedding-the-game-in-another-page).
-* **Savegames can be exported and imported.** The toolbar below the game
-  lists the files of the user data directory. *Export* downloads a byte for
-  byte copy, so the desktop version of LinCity-NG can read it; *Import* adds a
-  gzipped savegame (it appears in the "Load" menu of the game); *Delete*
-  removes a file.
-* **Many languages, including Chinese.** The language is taken from the
-  browser (`navigator.language`) unless the configuration says otherwise, and
-  it can be switched in the options menu while the game is running -- the menu
-  and the in-game interface follow without a reload. The list of the languages
-  is built from the message catalogues that are shipped
-  (`web/assets/locale/*.json`), so a language appears as soon as its catalogue
-  is there. The Chinese font is a subset of Noto Sans SC and is only fetched
-  when a Chinese or Japanese catalogue is used.
+* **Savegames can be exported and imported.** The API of the component lists
+  the files of the user data directory: `exportSave()` returns a byte for byte
+  copy (the desktop version of LinCity-NG can read it), `downloadSave()`
+  hands it to the browser, `importSave()` adds a gzipped savegame (it appears
+  in the "Load" menu of the game) and `deleteSave()` removes a file.
+* **Many languages, including Chinese, Japanese and Korean.** The language is
+  taken from the browser (`navigator.language`) unless the configuration or
+  the embedding page says otherwise, and it can be switched while the game is
+  running with `setLanguage()` -- the menu and the in-game interface follow
+  without a reload. The list of the languages is built from the message
+  catalogues that are shipped (`web/assets/locale/*.json`), so a language
+  appears as soon as its catalogue is there. The CJK font is a subset of
+  Noto Sans CJK SC and is only fetched when a CJK catalogue is used; a page
+  that has a CJK font of its own can hand it over with `setFont()` and the
+  font of the game is not downloaded at all.
 * **The help documents are translated as well.** They are not part of the
   message catalogue: every language has its own directory of XML documents
   (`data/help/<lang>/`), and the game picks the directory of the current
@@ -90,33 +93,72 @@ it manages and builds them again.
 
 `bash scripts/build-web.sh --clean` wipes the build directory first.
 
-### The Chinese help documents and the font
+### The message catalogues and the CJK font
+
+Two catalogues were machine translated with `scripts/translate-catalog.py`
+(it calls the `mmx` client of the MiniMax API and caches every request below
+`.opencode/tasks/add-cjk-languages/mm-cache/`, so a run can be interrupted and
+restarted):
+
+* `data/locale/ko.po` — Korean, translated from the English msgids;
+* `data/locale/zh_TW.po` — Traditional Chinese, converted from the Simplified
+  Chinese catalogue so that both use the same wording.
+
+`data/locale/ja.po` comes from the upstream project (2007) and only covered
+159 of the 417 msgids the current source tree uses. The gaps were filled with
+
+```bash
+python3 scripts/translate-catalog.py ja --fill
+```
+
+`--fill` translates **only** the live entries that have no usable translation
+and writes every other block of the file back byte for byte, so the human
+translations, the dead strings and the obsolete entries stay as they are. The
+entries it adds are marked with `#. MT: machine translated (…), please
+review.`
 
 The Chinese help documents in `data/help/zh_CN/` were machine translated with
-`scripts/translate-help.py` (it calls the `mmx` client of the MiniMax API and
-caches every request below `.opencode/tasks/help-i18n/mm-cache/`, so a run can
-be interrupted and restarted). The script only replaces the visible text; the
-file names, the elements, the attributes and the links are copied byte for
-byte from the English original, because the game resolves the topic of a link
-from the file name.
+`scripts/translate-help.py` (same client, cache below
+`.opencode/tasks/help-i18n/mm-cache/`). The script only replaces the visible
+text; the file names, the elements, the attributes and the links are copied
+byte for byte from the English original, because the game resolves the topic
+of a link from the file name.
 
 The CJK fallback font in `data/fonts/NotoSansSC-Regular.otf` is a subset of
-Noto Sans SC (the full font is not in the repository, only the subset and its
-licence). When the Chinese text changes, the subset has to be generated again
--- otherwise the new characters would be tofu:
+**Noto Sans CJK SC** (the full font is not in the repository, only the subset
+and its licence). When the CJK text changes, the subset has to be generated
+again -- otherwise the new characters would be tofu:
 
 ```bash
 python3 scripts/subset-font.py \
-    ~/Library/Fonts/NotoSansSC-Regular.otf \
+    noto-cjk/NotoSansCJKsc-Regular.otf \
     data/fonts/NotoSansSC-Regular.otf \
     --catalog web/assets/locale/zh_CN.json \
+    --catalog web/assets/locale/zh_TW.json \
     --catalog web/assets/locale/ja.json \
+    --catalog web/assets/locale/ko.json \
     --gui-dir data/gui --help-dir data/help/zh_CN --gb2312-level1
 ```
 
+The source font has to be the **Pan-CJK** font
+(`https://github.com/notofonts/noto-cjk/raw/main/Sans/OTF/SimplifiedChinese/NotoSansCJKsc-Regular.otf`,
+16 MB): the region subset `Sans/SubsetOTF/SC/` (8 MB) has the traditional
+Chinese characters and the kana but **no Hangul at all**, so the Korean
+catalogue could not be covered with it.
+
+The subset keeps **no OpenType layout features** (the default of the script,
+`--all-layout-features` turns them on again): the font is only the fallback
+for the CJK glyphs, the game shapes no vertical text and never sets a
+language tag, and keeping the features pulls every alternate of every
+character into the subset through the GSUB closure (8768 glyphs and 1.78 MB
+instead of 4664 glyphs and 0.85 MB for the same 4663 code points).
+
 `scripts/prepare-assets.sh` checks the coverage of the fonts and fails (or
 warns, for the CJK languages) when a character of a catalogue or of a help
-document cannot be drawn.
+document cannot be drawn. It also gives the copy in `web/assets/fonts/` the
+vertical metrics of `sans.ttf` (`scripts/match-font-metrics.py`), so the CJK
+text lines up with the Latin text; the same is done in memory for a font that
+a page hands over with `setFont()`.
 
 ## Hosting
 
@@ -133,9 +175,10 @@ relative to the page.
 ## Embedding the game in another page
 
 `web/game-lincity-ng.js` is a custom element: it puts the game into the
-ordinary DOM of the page and gives the page an API for the savegames. There
-is no iframe and no global variable -- the wasm module is created by a
-factory function, so the page keeps its own `Module` (if it has one).
+ordinary DOM of the page and gives the page an API for the savegames, the
+size, the language and the fonts. There is no iframe and no global variable
+-- the wasm module is created by a factory function, so the page keeps its
+own `Module` (if it has one).
 
 ```html
 <script src="/games/lincity-ng/game-lincity-ng.js"></script>
@@ -148,19 +191,27 @@ factory function, so the page keeps its own `Module` (if it has one).
 </script>
 ```
 
+**The complete integration guide is `web/README.md`** (it is copied from
+`scripts/web/README.md` when the web build runs). What follows is the short
+version.
+
 ### The attributes
 
 | Attribute | Default | Meaning |
 |---|---|---|
 | `width` | `1024` | the width of the game (the canvas) in pixels |
 | `height` | `768` | the height of the game (the canvas) in pixels |
-| `lang` | `autodetect` | the language the game starts in: `de`, `zh_CN`, `en`, ... |
+| `lang` | `autodetect` | the language the game starts in: `de`, `zh_CN`, `zh_TW`, `ja`, `ko`, `en`, ... |
 | `base` | the directory of the script | where the game files are: `lincity-ng.js`, `lincity-ng.wasm` and `assets/` |
+| `font-locked` | `false` | `setFont()` is not allowed |
+| `language-locked` | `false` | `setLanguage()` and changes of `lang` are not allowed |
 
-`lang` decides the language at every start (the options menu of the game
-shows it); without the attribute the configuration of the last session wins,
-and `autodetect` asks the browser. The language can still be changed in the
-options menu of the game while it is running.
+`lang` decides the language at every start; without the attribute the
+configuration of the last session wins, and `autodetect` asks the browser.
+
+The options menu of the game has **no** resolution, language or fullscreen
+row any more: those three are decided by the page (`width`/`height`,
+`lang` / `setLanguage()`, and the browser itself for fullscreen).
 
 `base` is only needed when the game files are not next to
 `game-lincity-ng.js`; it may be an absolute URL.
@@ -194,22 +245,38 @@ element `game-lincity-ng-frame` instead.
 |---|---|
 | `whenReady` | a promise that is resolved when the main menu is interactive |
 | `setSize(w, h)` | change the size of the game while it is running |
+| `setLanguage(lang)` | switch the language while the game is running |
+| `setFont(data)` | use a CJK font of the page: `ArrayBuffer`, `TypedArray`, `Blob` or `File` |
 | `listSaves()` | the files of the user data directory: `[{name, bytes, mtime}]` |
 | `exportSave(name)` | the file as a `Blob`, byte for byte (the desktop version can read it) |
 | `downloadSave(name)` | downloads the file |
-| `importSave(file)` | adds a gzipped savegame: `Promise<{name, message}>` |
+| `importSave(file)` | adds a gzipped savegame: `Promise<{name, message, ok}>` (a file that is not a savegame resolves with `ok: false`) |
 | `deleteSave(name)` | removes a file |
 | `flush()` | writes the savegames into IndexedDB right now: `Promise` |
 | `getCanvas()` | the canvas element |
 | `getLanguage()` | the language the game was started with |
+| `getModule()` | the Emscripten module (only needed to call exported functions) |
 
 The events are `ready`, `saves-changed` (`event.detail` is the list of the
-files), `progress` (`event.detail` is the progress of the asset loader) and
-`error`.
+files), `progress` (`event.detail` is the progress of the asset loader),
+`font-changed`, `language-changed`, `lock-changed` and `error`.
+
+`setFont()` replaces the CJK font that is shipped with the game (which is
+then not downloaded at all); the vertical metrics of the font are matched to
+the font of the game before it is used, so the CJK text lines up with the
+Latin text. The locks (`fontLocked` / `languageLocked`) can be set at any
+time and only concern switching at run time: the values of the start are
+still used.
 
 The savegames live in the IndexedDB database `lincity_ng_userdata` of the
 page. A database of an earlier version of this port (`/userdata`) is moved
 into it automatically the first time the game starts.
+
+The component also does two things that belong to the game, so that an
+embedding page does not have to know about them: it saves the game when the
+page is hidden or closed (`visibilitychange`, `pagehide`, `beforeunload`), and
+it suppresses the context menu of the browser on the canvas (the right button
+belongs to the game; the menu would swallow the release of the button).
 
 Only one game per page: the game is a wasm module with one window and one
 user data directory.
@@ -249,6 +316,11 @@ can host the game.
   texts are the source of the translation, so the Chinese wording is not
   always the one a native speaker would choose. The files carry a
   `MT:` comment that marks them for a review.
+* The Korean and the Traditional Chinese message catalogues are machine
+  translated, and the gaps of the Japanese catalogue of the upstream project
+  were filled by machine translation as well (the human translations of 2007
+  are untouched). The entries carry a `#. MT:` comment that marks them for a
+  review.
 * The translations of the upstream project have a few dead links (they point
   at topics that do not exist, e.g. `indistryh` instead of `industryh`); the
   help window reports them in the console and stays on the current page.

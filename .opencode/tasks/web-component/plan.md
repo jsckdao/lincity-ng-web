@@ -217,3 +217,50 @@ S-1 与 S-2 改的文件不重叠（`CMakeLists.txt`/`main.cpp` ↔ `scripts/web
 - 凡是断言「某个目录」的，都要检查是不是写死了具体语言。
 - `web/`、`wasm-deps/`、`build/web`、`.codegraph/` 已 gitignore。
 - 提交身份：`git -c user.name="LinCity-NG Web Port" -c user.email="webport@localhost" commit`。
+
+---
+
+## 第三轮（2026-12-09）：宿主字体 + 锁定 + 隐藏选项 + 接入文档
+
+用户决策（全部确认）：
+1. 宿主字体**替换**内置 CJK 字体（内置那 1 MB 不再下载），缺字时 stderr 警告。
+2. **做度量对齐**：把 `scripts/match-font-metrics.py` 的逻辑移植成 C++，注入前原地改写
+   `hhea` + `OS/2`（FreeType 不校验 checksum，不用重算）。原因：SDL_ttf 用**每个字体
+   自己的 ascent** 定位字形（`SDL_ttf.c` 的 `CollectGlyphs()`），宿主字体不对齐会让
+   中文整体下沉并被行框裁掉底部（`Paragraph.cpp` 只会在 span 更高时撑大行高，
+   缓解裁切但不解决基线错位）。
+3. 运行期 `setFont()`：主菜单 → 重建 GUI（`pendingGuiRebuild`）；游戏内 → 深度重排
+   + `EconomyGraph::createLabels()`。
+4. 隐藏选项菜单的 **分辨率 + 语言 + 全屏** 三行（都只从外部传入）。
+5. 语言切换只走外部 API：新增 `setLanguage()`（游戏内 `setLang()` + GUI 重建）。
+6. **新增锁**：`fontLocked` / `languageLocked` 属性（+ 反射属性 `font-locked` /
+   `language-locked`），**运行期可随时改**；锁定时 `setFont()` / `setLanguage()` 抛
+   `Error`、改 `lang` 属性被忽略（console 警告）。锁只管运行期，**启动时的初始值仍生效**。
+7. 独立页面删除：`scripts/web/index.html` 缩成**只含 `<game-lincity-ng>` 的极简宿主**
+   （无工具栏、无游戏逻辑），根 URL 仍可玩。
+8. 新增组件接入文档 `scripts/web/README.md`（`web/` 是 gitignore 的，所以源文件放
+   `scripts/web/`，`build-web.sh` 复制成 `web/README.md`）。
+
+### C++ 契约（子任务必须严格照此命名）
+
+```cpp
+// main.cpp —— 宿主字体（启动时，替代 fetch 内置字体）
+EM_JS(int,  js_host_font_length, (), { ... });          // globalThis.__lincityFont 的字节数
+EM_JS(void, js_host_font_copy, (uint8_t* dst, int cap), { ... });
+// 导出（JS 用 module._xxx 调用）
+extern "C" EMSCRIPTEN_KEEPALIVE int font_set_cjk(const uint8_t* data, int len);  // 0 成功 / -1 字体不可用 / -2 没有 fontManager
+extern "C" EMSCRIPTEN_KEEPALIVE int language_set(const char* lang);             // 0 成功；GUI 重建走 pendingGuiRebuild
+```
+
+`loadLanguage()` 的 `wantCjk` 分支改成「宿主字体优先」：有 `__lincityFont` → 不再把
+`kCjkFontPath` 加进 `needed`（**内置字体一次都不 fetch**）。
+
+### 文件归属（并行子任务不得越界）
+
+| 子任务 | 只能改 |
+|---|---|
+| WP-1 翻译 | `scripts/translate-catalog.py`(新)、`data/locale/{ko,zh_TW}.po`(新)、`data/locale/CMakeLists.txt` |
+| WP-2a C++ | `src/lincity-ng/main.cpp`、`src/gui/FontManager.{hpp,cpp}`、`src/lincity-ng/Game.cpp`、`src/lincity-ng/EconomyGraph.cpp` |
+| WP-2b JS | `scripts/web/game-lincity-ng.js` |
+| WP-3 选项 | `scripts/prepare-assets.sh`、`src/lincity-ng/MainMenu.cpp` |
+| 主负责人 | `scripts/web/{index.html,embed-demo.html,README.md}`、`scripts/build-web.sh`、`data/fonts/*`、`scripts/subset-font.py`、`scripts/verify-web.js`、`README.md`、任务档案 |

@@ -165,3 +165,25 @@
     （游戏自身的布局问题，桌面版的小窗口也一样）。
 40. ℹ️ `EMSCRIPTEN_KEEPALIVE` 的函数会挂在 Module 上（`Module["_persist_flush"]`），
     → JS 里直接 `module._video_set_size(w, h)` 即可。
+
+## 第三轮补充：删掉独立页面时踩到的回归（2026-12-09）
+
+41. 🔴 **「页面隐藏时自动存档」和「右键菜单抑制」原来都在 `index.html` 里**，组件并没有
+    接管 → 删掉独立页面后游戏**不再自动保存**（run 5 直接崩在读 `/userdata` 文件）。
+    现在两件事都在组件里（`connectedCallback` → `_installSaveOnHide()`；
+    `_buildDom()` 里给 canvas 加 `contextmenu` 的 `preventDefault`）。
+    **教训**：删页面级逻辑前，先 grep 页面里所有「行为」而不只是「UI」——
+    `pagehide` / `visibilitychange` / `beforeunload` / `contextmenu` 这类监听器
+    不在 UI 上，但属于游戏行为。
+42. ⚠️ **`rebuildGuiNow()` 原来无条件 `switchMenu(optionsMenu)`**（为游戏内切语言设计）。
+    外部 `setLanguage()` 会把用户扔进选项菜单。改成记住 `menuSwitch->getActiveComponent()`
+    的名字，重建后切回去（桌面行为不变：用户本来就在选项菜单里点的）。
+43. ⚠️ **验证脚本的选项菜单坐标全部失效**：表格 9 行 → 6 行，行高约 77px → 约 110px。
+    `OPTIONS_OK_BUTTON` 实测新坐标 **画布 (860, 716)**（原 890,727）；`LANGUAGE_ROW` /
+    `LANGUAGE_NEXT` / `LANGUAGE_PREV` 三个常量整体删除（语言行走外部 API）。
+44. ℹ️ **`importSave()` 不 reject 坏文件**：它 resolve `{ok:false, name:null, message}`，
+    验证脚本要按 `ok` 判断，不能用 try/catch。
+45. ℹ️ **`setFont()` / `setLanguage()` 在锁定时抛错**（不是返回 false）；
+    反射属性是 HTML 布尔属性（true 写成空串，false 删属性），断言要看属性值别看字符串。
+46. ℹ️ **run 12 故意触发的 stderr**（`the bytes of the host page are not a font that
+    can be used`）要单独过滤，否则会被「意外错误」断言抓住。
